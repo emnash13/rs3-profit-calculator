@@ -499,6 +499,12 @@
          for them. The contents are checked when you pick one instead. -->
     <input type="file" id="backupFile" hidden>
     <span class="status" id="backupMsg"></span>
+    <button class="plain-btn" id="bankScanBtn" title="Opens the Alt1 bank scanner. Your bank is read on your computer and never uploaded.">🏦 Scan my bank (Alt1)</button>
+    <button class="plain-btn" id="bankPasteBtn" title="Paste a bank code from the bank scanner">📋 Paste bank code</button>
+    <input type="text" id="bankPasteBox" hidden placeholder="Paste your bank code here (starts RS3BANK)" style="min-width:16em">
+    <button class="plain-btn" id="bankKeyBtn" hidden title="Keep your bank count online, so your other devices can load it">🔑 Bank key</button>
+    <span id="bankKeyBox" hidden style="display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center"><input type="text" id="bankKeyInput" placeholder="Paste your bank key (starts rs3k_)" style="min-width:20em" autocomplete="off" spellcheck="false"><button class="plain-btn" id="bankKeyUse">Use this key</button><button class="plain-btn" id="bankKeyNew">Make me a key</button><button class="plain-btn" id="bankKeyCopy">Copy key</button><button class="plain-btn" id="bankKeyDelete" title="Deletes your bank count from the online database">Delete my online bank</button><span class="explain" style="flex-basis:100%">Your bank key is like a password: anyone with it can see your item counts, so keep it private. Only item names and counts are stored (no RuneScape name or login), in a database in London. Use the same key on your other devices. Lost it? Make a new one.</span></span>
+    <button class="plain-btn" id="bankForgetBtn" hidden title="Removes the bank count and bank key from this browser">Forget my bank</button>
     <button class="plain-btn pub-hide" id="bankReloadTop" title="Asks the Bank App for your newest bank scan">🏦 Reload bank count</button>
     <span class="status" id="bankTopMsg"></span>
   </div>
@@ -601,7 +607,7 @@
     </div>
 
     <!-- What your bank can make right now, with nothing to buy -->
-    <div class="panel pub-hide">
+    <div class="panel">
       <h2>🏦 Bank clearout ideas</h2>
       <p class="explain">Profitable things your last bank count can make without buying anything
         (potions and starbloom upgrades). Start one and the batch is filled in from your bank.
@@ -687,7 +693,7 @@
   </div>
 
   <!-- What should I make, from what's in the bank -->
-  <div class="panel pub-hide">
+  <div class="panel">
     <h2>🛠 What should I make? (from my bank)</h2>
     <p class="explain">Looks through every Herblore, Cooking, Crafting, Fletching, Smithing and Runecrafting recipe
       on the RuneScape Wiki for ones your last bank count (bank, backpack and ⚒ metal bank) already has
@@ -827,8 +833,8 @@
       <span class="status" id="herbStatus"></span>
     </div>
     <div class="settings">
-      <span class="status pub-hide" id="bankStatus">🏦 Looking for your bank count…</span>
-      <button class="plain-btn pub-hide" id="bankReload">↻ Reload bank count</button>
+      <span class="status" id="bankStatus">🏦 Looking for your bank count…</span>
+      <button class="plain-btn" id="bankReload">↻ Reload bank count</button>
     </div>
     <details class="fish-section" id="potionList" open>
     <summary>📜 Potion list</summary>
@@ -3094,8 +3100,126 @@
   const BANK_URL = "http://localhost:7291/bank-counts.json";
   let bank = null;   // { saved: "2026-10-18T…", items: { "Clean toadflax": 412, ... } }
 
+  // --- Bank codes: one bank count packed into a short piece of text ---
+  // The same format comes from every bank source (the Alt1 scanner today, the
+  // RuneScape plugin later), so the calculator doesn't care where it came from:
+  //   { app: "bank-valuer-counts", saved: "<ISO time>", source: "alt1", items: { "Coins": 123, ... }, metal: {...} }
+  // Packed as "RS3BANK1." + base64url(deflate(JSON)), or "RS3BANK0." + base64url(JSON)
+  // where the browser can't compress. Nothing is sent anywhere: the code
+  // travels only in the link's #part (never sent to the web server) or the clipboard.
+  const BankCode = (() => {
+    const toB64 = bytes => { let s = ""; bytes.forEach(b => s += String.fromCharCode(b));
+      return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
+    const fromB64 = t => { t = t.replace(/-/g, "+").replace(/_/g, "/"); while (t.length % 4) t += "=";
+      const s = atob(t), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b; };
+    const pipe = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+    async function encode(data) {
+      const raw = new TextEncoder().encode(JSON.stringify(data));
+      if (typeof CompressionStream === "function") {
+        try { return "RS3BANK1." + toB64(await pipe(raw, new CompressionStream("deflate-raw"))); } catch (e) {}
+      }
+      return "RS3BANK0." + toB64(raw);
+    }
+    async function decode(text) {
+      const m = String(text || "").trim().match(/RS3BANK([01])\.([A-Za-z0-9_-]+)/);
+      if (!m) throw new Error("not a bank code");
+      let bytes = fromB64(m[2]);
+      if (m[1] === "1") bytes = await pipe(bytes, new DecompressionStream("deflate-raw"));
+      const data = JSON.parse(new TextDecoder().decode(bytes));
+      if (!data || typeof data.items !== "object" || Array.isArray(data.items)) throw new Error("no items in it");
+      const items = {};
+      Object.entries(data.items).forEach(([k, v]) => { const n = Math.floor(Number(v)); if (k && n > 0) items[String(k).slice(0, 120)] = n; });
+      const metal = {};
+      if (data.metal && typeof data.metal === "object")
+        Object.entries(data.metal).forEach(([k, v]) => { const n = Math.floor(Number(v)); if (k && n > 0) metal[String(k).slice(0, 120)] = n; });
+      return { app: "bank-valuer-counts", saved: isNaN(Date.parse(data.saved)) ? new Date().toISOString() : data.saved,
+               source: String(data.source || "unknown").slice(0, 20), items, metal };
+    }
+    return { encode, decode };
+  })();
+
+  // --- Bank key: keeps one bank count online so any device (and later the RuneScape plugin) can load it ---
+  // Stored in a Supabase database in London. The page only ever calls three functions there
+  // (save_bank, load_bank, delete_bank), and each one needs the player's own secret bank key.
+  // The database keeps only a hash of the key, so nobody can read a bank without its key.
+  const CloudBank = (() => {
+    const URL_ = "https://zikxuuzemwxjcpdinblp.supabase.co";           // filled in by make_public.py
+    const KEY_ = "sb_publishable_KtQ4IMOdRqpvVCrokVNwyw_0_yxftB2";   // public "publishable" key: safe in a web page
+    const LS = "rs3profit-bankkey";
+    const ready = () => !/^__/.test(URL_) && !/^__/.test(KEY_);
+    const valid = k => /^rs3k_[A-Za-z0-9_-]{32,64}$/.test(String(k || "").trim());
+    const getKey = () => { try { const k = localStorage.getItem(LS); return valid(k) ? k : ""; } catch (e) { return ""; } };
+    const setKey = k => { try { k ? localStorage.setItem(LS, k.trim()) : localStorage.removeItem(LS); } catch (e) {} };
+    function makeKey() {
+      const b = crypto.getRandomValues(new Uint8Array(24)); let s = "";
+      b.forEach(x => s += String.fromCharCode(x));
+      return "rs3k_" + btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    }
+    async function rpc(fn, body) {
+      if (!ready()) throw new Error("online bank isn't set up yet");
+      const r = await fetch(URL_ + "/rest/v1/rpc/" + fn, { method: "POST",
+        headers: { "apikey": KEY_, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      if (!r.ok) { let m = "status " + r.status; try { m = (await r.json()).message || m; } catch (e) {} throw new Error(m); }
+      return r.json();
+    }
+    const load = key => rpc("load_bank", { player_key: key || getKey() });
+    const save = (bank, key) => rpc("save_bank", { player_key: key || getKey(),
+      bank: { app: "bank-valuer-counts", saved: bank.saved, source: bank.source || "page", items: bank.items, metal: bank.metal || {} } });
+    const remove = key => rpc("delete_bank", { player_key: key || getKey() });
+    return { ready, valid, getKey, setKey, makeKey, load, save, remove };
+  })();
+
+  // Public copy: where a bank count can come from, tried in order. Each returns a count or null.
+  // To add the RuneScape plugin later, add a source here that returns the same format.
+  const BANK_SOURCES = [
+    { name: "bank link", get: async () => {
+        const m = location.hash.match(/bank=(RS3BANK[01]\.[A-Za-z0-9_-]+)/);
+        if (!m) return null;
+        history.replaceState(null, "", location.pathname + location.search);   // tidy the address bar
+        bankIsNew = true;
+        return BankCode.decode(m[1]); } },
+    { name: "your bank key", get: async () => {
+        if (!CloudBank.ready() || !CloudBank.getKey()) return null;
+        const online = await CloudBank.load();
+        let here = null; try { here = JSON.parse(localStorage.getItem("rs3profit-bank") || "null"); } catch (e) {}
+        if (here && here.items && (!online || Date.parse(here.saved) > Date.parse(online.saved))) { bankIsNew = true; return here; }
+        return online; } },
+    { name: "this browser", get: async () => JSON.parse(localStorage.getItem("rs3profit-bank") || "null") },
+  ];
+  let bankIsNew = false;   // a scan that arrived here (link / paste) and isn't online yet
+  async function loadBankPublic() {
+    const status = document.getElementById("bankStatus");
+    let problem = "";
+    bank = null;
+    for (const src of BANK_SOURCES) {
+      try { const b = await src.get(); if (b && b.items && typeof b.items === "object") { bank = b; break; } }
+      catch (e) { problem = src.name === "bank link" ? "⚠ That bank link didn't work (" + e.message + "). Try 📋 Paste bank code instead. "
+                                                 : "⚠ Couldn't reach your online bank (" + e.message + "). "; }
+    }
+    if (bank) { try { localStorage.setItem("rs3profit-bank", JSON.stringify(bank)); } catch (e) {} }
+    let online = "";
+    if (bank && bankIsNew && CloudBank.ready() && CloudBank.getKey()) {
+      try { await CloudBank.save(bank); bankIsNew = false; online = " Also saved online with your bank key."; }
+      catch (e) { online = " ⚠ Couldn't save it online (" + e.message + ")."; }
+    } else if (bank && CloudBank.ready() && CloudBank.getKey()) online = " Saved online with your bank key.";
+    status.textContent = problem + (bank
+      ? "🏦 Bank count from " + niceTime(bank.saved) + " (" + Object.keys(bank.items).length + " items" +
+        (bank.metal && Object.keys(bank.metal).length ? ", metal bank included" : "") + ")." + (online || " Saved in this browser only.")
+      : "🏦 No bank count yet. Press 🏦 Scan my bank (Alt1) at the top of the page to see what your bank can make.");
+    status.className = "status" + (bank && !problem ? " ok" : " warn");
+    const top = document.getElementById("bankTopMsg");
+    if (top) { top.textContent = bank ? "🏦 " + Object.keys(bank.items).length + " items from " + niceTime(bank.saved) : problem; }
+    const forget = document.getElementById("bankForgetBtn");
+    if (forget) forget.hidden = !bank;
+  }
+
   async function loadBank() {
-    if (PUBLIC_BUILD) { bank = null; return; }
+    if (PUBLIC_BUILD) {
+      await loadBankPublic();
+      renderPotions(); renderSmithing(); renderStarbloom(); renderMakeIdeas();
+      if (!document.getElementById("tabLog").hidden) renderLog();
+      return;
+    }
     const status = document.getElementById("bankStatus");
     try {
       const r = await fetch(BANK_URL, { cache: "no-store" });
@@ -6252,7 +6376,7 @@
   let hiddenSections = [];
   try { hiddenSections = JSON.parse(localStorage.getItem("rs3profit-hidden")) || []; } catch (e) {}
   function jumpSections() {
-    return [...document.querySelectorAll("#tabCalc > .panel")].filter(p => p.id !== "notionPanel" && p.querySelector("h2")).map(p => {
+    return [...document.querySelectorAll("#tabCalc > .panel")].filter(p => p.id !== "notionPanel" && !p.classList.contains("pub-hide") && p.querySelector("h2")).map(p => {
       const head = p.querySelector("h2").textContent.trim();
       const named = JUMP_NAMES.find(([re]) => re.test(head));
       const label = named ? named[1] : head.replace(/\s*\(.*\)$/, "").replace(/ — .*$/, "");
@@ -7692,7 +7816,7 @@
     const tbody = document.getElementById("makeRows"), status = document.getElementById("makeStatus");
     if (!tbody) return;
     const say = (text, kind) => { status.textContent = text; status.className = "status" + (kind ? " " + kind : ""); };
-    if (!bank) { tbody.innerHTML = ""; say("🏦 Scan your bank in Alt1 (with the Bank App running) to see what you can make from it.", "warn"); return; }
+    if (!bank) { tbody.innerHTML = ""; say("🏦 Scan your bank (🏦 Scan my bank at the top) to see what you can make from it.", "warn"); return; }
     if (!Object.keys(prices).length) { say("Waiting for prices…"); return; }
     if (!makeRecipes) { say("Downloading recipes from the wiki…"); loadMakeRecipes(); return; }
     // What you own: bank + backpack (the Bank App already adds the metal bank in)
@@ -7871,7 +7995,7 @@
     const tbody = document.getElementById("watchRows"), status = document.getElementById("watchStatus");
     if (!tbody) return;
     const say = (text, kind) => { status.textContent = text; status.className = "status" + (kind ? " " + kind : ""); };
-    if (!bank) { tbody.innerHTML = ""; say("🏦 Scan your bank in Alt1 (with the Bank App running) to watch its prices.", "warn"); return; }
+    if (!bank) { tbody.innerHTML = ""; say("🏦 Scan your bank (🏦 Scan my bank at the top) to watch its prices.", "warn"); return; }
     if (!Object.keys(prices).length) { say("Waiting for prices…"); return; }
     const names = Object.keys(bank.items).filter(n => !/^coins$/i.test(n));
     if (names.some(n => !priceEntry(n) && !makePriced.has(n))) {
@@ -8202,7 +8326,7 @@
   // --- Bank clearout ideas: profitable things the bank can make outright ---
   function renderClearoutIdeas() {
     const box = document.getElementById("clearoutIdeas");
-    if (!bank) { box.innerHTML = '<p class="status">Scan your bank with the Bank App to see ideas here.</p>'; return; }
+    if (!bank) { box.innerHTML = '<p class="status">Scan your bank (🏦 Scan my bank at the top) to see ideas here.</p>'; return; }
     const ideas = [];
     potionRowsData.forEach(x => {
       if (x.canMake > 0 && x.best.profit > 0 && !x.locked) {
@@ -8482,7 +8606,7 @@
     renderClearoutIdeas();
     document.getElementById("newBatchBankNote").textContent = bank
       ? "🏦 New batches remember your bank count (" + niceTime(bank.saved) + ") so you can compare after you rescan."
-      : "🏦 Scan your bank with the Bank App to fill in what you already own and track what you used.";
+      : "🏦 Scan your bank (🏦 Scan my bank at the top) to fill in what you already own and track what you used.";
     const list = document.getElementById("batchList");
     const show = document.getElementById("logShow").value, skill = document.getElementById("logSkill").value;
     let shown = batches.filter(b => (show === "all" || (show === "open") === !b.done) && (!skill || b.skill === skill));
@@ -8968,6 +9092,75 @@
     await loadBank();
     msg.textContent = document.getElementById("bankStatus").textContent;
   });
+  if (PUBLIC_BUILD) {
+    const BANK_SCANNER = new URL("bank/", location.href).href;
+    document.getElementById("bankScanBtn").addEventListener("click", () => {
+      if (window.alt1) window.open(BANK_SCANNER, "_blank");   // already inside Alt1: open it beside this
+      else location.href = "alt1://addapp/" + BANK_SCANNER + "appconfig.json";
+      const top = document.getElementById("bankTopMsg");
+      top.innerHTML = window.alt1 ? "" : 'Needs <a href="https://runeapps.org/alt1" target="_blank" rel="noopener">Alt1 Toolkit</a>. ' +
+        'Alt1 asks to add the bank scanner: allow it, open your bank in game, press 📸 Scan bank, then 📊 Open in the Profit Calculator. ' +
+        '(<a href="' + BANK_SCANNER + 'index.html" target="_blank" rel="noopener">Scanner page</a>)';
+    });
+    const pasteBox = document.getElementById("bankPasteBox");
+    document.getElementById("bankPasteBtn").addEventListener("click", () => { pasteBox.hidden = !pasteBox.hidden; if (!pasteBox.hidden) pasteBox.focus(); });
+    const usePasted = async () => {
+      const text = pasteBox.value.trim();
+      if (!text) return;
+      const top = document.getElementById("bankTopMsg");
+      try {
+        const b = await BankCode.decode(text);
+        localStorage.setItem("rs3profit-bank", JSON.stringify(b)); bankIsNew = true;
+        pasteBox.value = ""; pasteBox.hidden = true;
+        await loadBank();
+      } catch (e) { top.textContent = "⚠ That isn't a bank code (" + e.message + ")."; }
+    };
+    pasteBox.addEventListener("paste", () => setTimeout(usePasted, 0));
+    // 🔑 Bank key: shown only when the online bank is set up
+    const keyBtn = document.getElementById("bankKeyBtn"), keyBox = document.getElementById("bankKeyBox"), keyIn = document.getElementById("bankKeyInput");
+    const keyMsg = t => { document.getElementById("bankTopMsg").textContent = t; };
+    keyBtn.hidden = !CloudBank.ready();
+    keyBtn.addEventListener("click", () => { keyBox.hidden = !keyBox.hidden; keyIn.value = CloudBank.getKey(); });
+    document.getElementById("bankKeyUse").addEventListener("click", async () => {
+      const k = keyIn.value.trim();
+      if (!CloudBank.valid(k)) { keyMsg("⚠ That isn't a bank key (they start rs3k_)."); return; }
+      CloudBank.setKey(k); keyMsg("Loading your online bank…"); await loadBank();
+    });
+    document.getElementById("bankKeyNew").addEventListener("click", async () => {
+      if (CloudBank.getKey() && !confirmKeyChange()) return;
+      const k = CloudBank.makeKey(); CloudBank.setKey(k); keyIn.value = k; bankIsNew = true;
+      try { await navigator.clipboard.writeText(k); } catch (e) {}
+      await loadBank(); keyMsg("🔑 New bank key made and copied. Save it somewhere safe (a note or password manager). " + document.getElementById("bankStatus").textContent);
+    });
+    // (asks in the page, not a pop-up box)
+    let keyChangeArmed = false;
+    function confirmKeyChange() {
+      if (keyChangeArmed) { keyChangeArmed = false; return true; }
+      keyChangeArmed = true; setTimeout(() => keyChangeArmed = false, 8000);
+      keyMsg("You already have a bank key. Press Make me a key again to replace it (copy the old one first if you still need it).");
+      return false;
+    }
+    document.getElementById("bankKeyCopy").addEventListener("click", async () => {
+      const k = CloudBank.getKey(); if (!k) { keyMsg("No bank key yet."); return; }
+      try { await navigator.clipboard.writeText(k); keyMsg("🔑 Bank key copied."); } catch (e) { keyIn.value = k; keyIn.select(); keyMsg("Select the key in the box and copy it."); }
+    });
+    let deleteArmed = false;
+    document.getElementById("bankKeyDelete").addEventListener("click", async () => {
+      if (!CloudBank.getKey()) { keyMsg("No bank key in this browser."); return; }
+      if (!deleteArmed) { deleteArmed = true; setTimeout(() => deleteArmed = false, 8000); keyMsg("Press Delete my online bank again to delete it for good."); return; }
+      deleteArmed = false;
+      try { await CloudBank.remove(); CloudBank.setKey(""); keyIn.value = ""; await loadBank(); keyMsg("Your online bank is deleted and the key removed from this browser."); }
+      catch (e) { keyMsg("⚠ Couldn't delete it (" + e.message + ")."); }
+    });
+    pasteBox.addEventListener("change", usePasted);
+    document.getElementById("bankForgetBtn").addEventListener("click", () => {
+      try { localStorage.removeItem("rs3profit-bank"); } catch (e) {}
+      CloudBank.setKey("");   // stop loading the online copy here too (it stays online until deleted)
+      loadBank();
+    });
+    window.addEventListener("hashchange", () => { if (/bank=/.test(location.hash)) loadBank(); });
+    window.addEventListener("storage", e => { if (e.key === "rs3profit-bank") loadBank(); });   // scanned in another tab
+  }
   if (document.getElementById("rsnBox").value) loadAccount();
 </script>
 </body>
