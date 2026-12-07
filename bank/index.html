@@ -1,0 +1,3155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RS3 Bank Scanner (Alt1) - unofficial fan tool</title>
+
+<!-- The official Alt1 helper library (screen capture etc.). It shows up
+     as "A1lib" in the code below. -->
+<script src="https://cdn.jsdelivr.net/npm/alt1@0.1.3/dist/base/index.js"></script>
+
+<!-- ============================================================
+     PART 1: STYLE (CSS) - same RuneScape look as the other pages,
+     squeezed down to fit a small Alt1 window.
+     ============================================================ -->
+<style>
+  :root {
+    --bg: #14110d;
+    --panel: #2a241b;
+    --panel-edge: #5c4a2e;
+    --gold: #e8c46a;
+    --gold-dim: #a8893f;
+    --text: #f3ead7;
+    --muted: #b3a688;
+    --input-bg: #1b1712;
+    --green: #4fbf5a;
+    --red: #e5574f;
+    --orange: #f29a2e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 14px;
+    padding: 10px;
+  }
+  h1 { margin: 0 0 2px; color: var(--gold); font-size: 1.3rem; text-shadow: 1px 1px 0 #000; }
+  .sub { color: var(--muted); font-size: .8rem; }
+  .panel {
+    background: linear-gradient(180deg, #332b20, var(--panel));
+    border: 1px solid var(--panel-edge);
+    border-radius: 8px;
+    padding: 10px;
+    margin: 10px 0;
+  }
+  .panel h2 { margin: 0 0 6px; color: var(--gold); font-size: 1rem; }
+  .status { color: var(--muted); font-size: .85rem; margin: 6px 0 0; }
+  .status.ok { color: var(--green); }
+  .status.warn { color: var(--red); }
+  a { color: var(--gold); }
+
+  .btn {
+    padding: 8px 12px;
+    font-family: inherit;
+    font-size: .95rem;
+    font-weight: bold;
+    color: #1b1712;
+    background: linear-gradient(180deg, #f3d98a, var(--gold) 50%, var(--gold-dim));
+    border: 1px solid #6b5426;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .btn:hover { filter: brightness(1.08); }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .plain-btn {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--panel-edge);
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-family: inherit;
+    font-size: .85rem;
+    cursor: pointer;
+  }
+  .plain-btn:hover { color: var(--gold); border-color: var(--gold); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+  input[type="text"] {
+    padding: 5px 7px;
+    font-family: inherit;
+    font-size: .9rem;
+    color: var(--text);
+    background: var(--input-bg);
+    border: 1px solid var(--panel-edge);
+    border-radius: 5px;
+  }
+  input:focus { outline: none; border-color: var(--gold); }
+
+  .total { font-size: 1.6rem; color: var(--gold); font-weight: bold; }
+
+  /* Item list */
+  table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+  th, td { padding: 4px 5px; border-bottom: 1px solid #3d3324; text-align: right; white-space: nowrap; }
+  th { color: var(--gold); border-bottom: 1px solid var(--panel-edge); }
+  td.name, th.name { text-align: left; white-space: normal; }
+  td.icon { width: 40px; padding: 2px; text-align: center; }
+  canvas.icon { image-rendering: pixelated; background: #0e0c09; border-radius: 3px; vertical-align: middle; }
+  .muted { color: var(--muted); }
+  th.sortable { cursor: pointer; }
+  th.sortable:hover { text-decoration: underline; }
+  select {
+    padding: 3px 5px; font-family: inherit; font-size: .85rem;
+    color: var(--text); background: var(--input-bg);
+    border: 1px solid var(--panel-edge); border-radius: 5px;
+  }
+
+  /* "Needs naming" cards */
+  .unknown { display: flex; gap: 8px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid #3d3324; }
+  .unknown canvas.icon { flex: none; }
+  .unknown-right { flex: 1; min-width: 0; }
+  .unknown input { flex: 1; min-width: 0; }
+  .suggestions { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+  .sugg {
+    display: flex; align-items: center; gap: 4px;
+    max-width: 100%;
+    background: var(--input-bg);
+    color: var(--text);
+    border: 1px solid var(--panel-edge);
+    border-radius: 5px;
+    padding: 2px 6px 2px 2px;
+    font-family: inherit;
+    font-size: .78rem;
+    cursor: pointer;
+  }
+  .sugg:hover { border-color: var(--gold); color: var(--gold); }
+  .sugg img { width: 26px; height: 24px; object-fit: contain; }
+  .sugg span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 120px; }
+  /* Our own drop-down of item names (Alt1's browser can't show the built-in one) */
+  .picker { position: relative; flex: 1; min-width: 0; }
+  .picker input { width: 100%; box-sizing: border-box; }
+  .picker-list {
+    position: absolute; left: 0; right: 0; top: 100%; z-index: 10;
+    background: var(--input-bg); border: 1px solid var(--gold-dim); border-radius: 4px;
+    max-height: 200px; overflow-y: auto; margin-top: 2px;
+  }
+  .picker-list div { padding: 4px 8px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .picker-list div:hover, .picker-list div.on { background: var(--panel-edge); color: var(--gold); }
+  /* Value history */
+  .chart { width: 100%; height: auto; display: block; }
+  .up { color: var(--green); }
+  .down { color: var(--red); }
+  .snap-row { display: flex; justify-content: space-between; align-items: center; gap: 8px;
+              padding: 3px 0; border-bottom: 1px solid #3d3324; font-size: .85rem; }
+  .snap-row button { padding: 1px 7px; }
+  #sellList .snap-row span:last-child { white-space: nowrap; }
+  /* Skilling outfits */
+  .outfit { padding: 6px 0; border-bottom: 1px solid #3d3324; font-size: .85rem; }
+  .outfit-head { display: flex; justify-content: space-between; gap: 8px; }
+  .pieces { display: flex; gap: 4px; margin: 4px 0; flex-wrap: wrap; }
+  .piece { width: 38px; height: 36px; display: flex; align-items: center; justify-content: center;
+           background: var(--input-bg); border: 1px solid var(--panel-edge); border-radius: 4px;
+           cursor: pointer; padding: 0; position: relative; }
+  .piece img { max-width: 32px; max-height: 32px; opacity: .3; filter: grayscale(1); }
+  .piece.have { border-color: var(--green); }
+  .piece.have img { opacity: 1; filter: none; }
+  .piece.manual::after { content: "✋"; position: absolute; right: -4px; top: -6px; font-size: 10px; }
+  .outfit ul { margin: 2px 0 0 18px; padding: 0; color: var(--muted); }
+  details.outfits-more summary { cursor: pointer; color: var(--muted); font-size: .85rem; margin-top: 6px; }
+  /* Metal bank */
+  .metal-group { margin: 6px 0; }
+  .metal-group > summary { cursor: pointer; color: var(--gold); font-size: .9rem; }
+  .metal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 4px 8px; margin-top: 4px; }
+  .metal-cell { display: flex; align-items: center; gap: 4px; font-size: .8rem; min-width: 0; }
+  .metal-cell img { width: 26px; height: 24px; object-fit: contain; flex: none; }
+  .metal-cell span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .metal-cell input { width: 62px; flex: none; text-align: right; padding: 3px 5px; }
+  .metal-cell.has span { color: var(--gold); }
+  img.icon { width: 36px; height: 34px; object-fit: contain; vertical-align: middle; background: #0e0c09; border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<!-- ============================================================
+     PART 2: STRUCTURE (HTML)
+     ============================================================ -->
+<h1>💰 Bank Scanner</h1>
+<p class="status" style="text-align:center;margin-top:-6px">For the <a href="../" target="_blank" rel="noopener">RS3 Profit Calculator</a>. Your bank is read on your own computer and never uploaded.</p>
+<div class="sub">Reads your open bank and values it at today's Grand Exchange prices.
+  <span class="muted">· version 2026-10-27a</span></div>
+
+<!-- Alt1 status: are we inside Alt1, and do we have permission to see the screen? -->
+<div class="panel">
+  <div id="alt1Status" class="status"></div>
+  <div class="row" style="margin-top:8px">
+    <button class="btn" id="scanBtn">📸 Scan bank</button>
+    <button class="btn" id="packBtn" title="Reads the backpack panel on the right of your open bank">🎒 Scan backpack</button>
+    <button class="plain-btn" id="shotBtn">🖼 Use a screenshot</button>
+    <button class="plain-btn" id="newCountBtn" title="Clear the items counted so far">↺ New count</button>
+    <button class="plain-btn" id="undoBtn" style="display:none" title="Take back your last name, Ignore or untradeable choice">↶ Undo</button>
+    <input type="file" id="shotFile" accept="image/*" hidden>
+  </div>
+  <!-- The coins you carry live in the Coin Pouch (shown under the backpack in
+       the bank as "Coin Pouch: 72,237,725"), not in a backpack slot, so the
+       scans can't see them — type the amount in instead -->
+  <div class="row" style="margin-top:8px">
+    <label for="pouchBox">👛 Coin pouch:</label>
+    <input type="text" id="pouchBox" placeholder="e.g. 72,237,725 or 72.2m" style="width:170px">
+    <span class="muted" id="pouchNote" style="font-size:.85rem">The coins you carry — 🎒 Scan backpack reads it from under your backpack in the bank ("Coin Pouch"), or type it in. Counted with your coins and remembered.</span>
+  </div>
+  <div id="scanStatus" class="status">Open your bank in RuneScape, move your mouse off it, then press Scan.
+    Scroll down and scan again to add the rest. Your backpack is scanned from the panel on the
+    right of the open bank.</div>
+  <!-- Shown only when a scan fails -->
+  <div id="diagBox" style="display:none; margin-top:8px">
+    <div class="status" id="diagText"></div>
+    <button class="plain-btn" id="diagSave" style="margin-top:6px">💾 Save what Alt1 saw</button>
+  </div>
+</div>
+
+<!-- Results -->
+<div class="panel" id="resultsPanel" style="display:none">
+  <h2>Bank value</h2>
+  <div class="total" id="totalValue">–</div>
+  <div class="status" id="totalNote"></div>
+  <div class="status" id="shareNote"></div>
+  <div class="row" id="handoffRow" style="display:none">
+    <button class="btn" id="openCalcBtn">📊 Open in the Profit Calculator</button>
+    <button class="plain-btn" id="copyCodeBtn" title="Copies a bank code to paste into the calculator's 🏦 Bank box">📋 Copy bank code</button>
+  </div>
+</div>
+
+<div class="panel" id="metalPanel">
+  <h2>⚒ Metal bank <span class="muted" id="metalTotal"></span></h2>
+  <div class="status" style="margin:0 0 6px">Your ores and bars in the metal bank don't show up in the
+    normal bank, so type how many you have of each (open it from any furnace, anvil or ore box, or the
+    bank's metal bank button). You can write <b>12k</b> or <b>1.5m</b>. They're added to your bank value,
+    the Profit page, and "What can I make?" — and remembered until you change them.</div>
+  <div class="row">
+    <button class="btn" id="metalScanBtn" title="Reads the metal bank shown inside your open bank window">📸 Scan metal bank</button>
+    <button class="plain-btn" id="metalShotBtn">🖼 Use a screenshot</button>
+    <input type="file" id="metalShotFile" accept="image/*" hidden>
+  </div>
+  <div class="status" id="metalScanMsg">Or let me read it: open the metal bank (from your bank, a furnace or
+    an anvil), move your mouse off it, then press Scan. If the ores don't all fit, scroll and scan again — each
+    scan only changes the metals it can see.</div>
+  <div id="metalReview"></div>
+  <div id="metalGroups"></div>
+  <div class="row" style="margin-top:6px">
+    <button class="plain-btn" id="metalClear">Clear all</button>
+  </div>
+</div>
+
+<div class="panel" id="unknownPanel" style="display:none">
+  <h2>❓ New items to name <span class="muted" id="unknownCount"></span></h2>
+  <div class="status" style="margin:0 0 6px">I haven't seen these before. Click the matching picture,
+    or type the name — you only do this once per item. Use "Ignore" for things that aren't items
+    (like the mouse-over box).</div>
+  <div class="status" style="margin:0 0 6px">Tip: to skip all your untradeable items at once, press
+    ↺ New count, set the bank's filter to <b>Non-tradeable</b>, scan, then press this button:</div>
+  <button class="plain-btn" id="untradeBtn" style="margin:0 0 8px">🚫 Ignore everything on this list (untradeable)</button>
+  <div id="unknownList"></div>
+  <button class="plain-btn" id="moreBtn" style="margin-top:8px">Show 15 more</button>
+</div>
+
+
+<div class="panel" id="sellPanel" style="display:none">
+  <h2>💹 Sell watch</h2>
+  <div class="status" style="margin:0 0 6px">Checks the last 90 days of Grand Exchange prices for your
+    30 most valuable items: which are unusually high right now, which are falling, and which might be
+    hard to sell because few are traded each day.</div>
+  <div class="row"><button class="plain-btn" id="sellBtn">🔍 Check my items</button></div>
+  <div class="status" id="sellMsg"></div>
+  <div id="sellList"></div>
+</div>
+
+<div class="panel" id="makePanel" style="display:none">
+  <h2>🛠 What can I make?</h2>
+  <div class="status" style="margin:0 0 6px">Looks through every Herblore, Cooking, Crafting, Fletching,
+    Smithing and Runecrafting recipe on the RuneScape Wiki for ones you already have <b>all</b> the
+    ingredients for, and shows which would make the most profit at today's prices. Ores and bars in
+    your ⚒ metal bank count too, so smelting and smithing show up.</div>
+  <div class="row"><button class="plain-btn" id="makeBtn">🔍 Find recipes</button></div>
+  <div class="status" id="makeMsg"></div>
+  <div id="makeList"></div>
+</div>
+
+<div class="panel" id="outfitPanel">
+  <h2>👕 Skilling outfits</h2>
+  <div class="status" style="margin:0 0 6px">Which XP-boosting skilling outfits you have all of, and what's
+    missing from the rest (and how to get it). Scan your bank, then press Check — it spots outfit
+    pieces by their pictures. Pieces you're <b>wearing</b> or keep somewhere else won't be in your bank:
+    click any piece to tick or untick it yourself.</div>
+  <div class="row"><button class="plain-btn" id="outfitBtn">🔍 Check my outfits</button></div>
+  <div class="status" id="outfitMsg"></div>
+  <div id="outfitList"></div>
+</div>
+
+<div class="panel" id="historyPanel">
+  <h2>📈 Value history</h2>
+  <div class="status" style="margin:0 0 6px">Scan <b>all</b> of your bank first (scroll and scan until
+    everything is counted), then save today's value. One save per day — saving again replaces today's.</div>
+  <div class="row"><button class="plain-btn" id="snapBtn">📌 Save today's value</button></div>
+  <div class="status" id="histMsg"></div>
+  <div id="histChart" style="margin-top:8px"></div>
+  <div id="histMovers"></div>
+  <div id="histList" style="margin-top:8px"></div>
+</div>
+
+<div class="panel" id="itemsPanel" style="display:none">
+  <div class="row" style="justify-content:space-between; margin-bottom:6px">
+    <h2 style="margin:0">Items</h2>
+    <label class="muted" style="font-size:.85rem">Sort by
+      <select id="itemSort">
+        <option value="total">Total value</option>
+        <option value="qty">Quantity</option>
+        <option value="each">Price each</option>
+        <option value="name">Name (A–Z)</option>
+      </select>
+    </label>
+  </div>
+  <table>
+    <thead>
+      <tr><th></th><th class="name sortable" data-sort="name">Item</th><th class="sortable" data-sort="qty">Qty</th>
+          <th class="sortable" data-sort="each">Each</th><th class="sortable" data-sort="total">Total</th></tr>
+    </thead>
+    <tbody id="itemRows"></tbody>
+  </table>
+</div>
+
+<div class="panel">
+  <h2>📚 Catalogue</h2>
+  <div class="status" id="catalogueInfo" style="margin:0"></div>
+  <div class="status muted" id="learnInfo" style="margin:0"></div>
+  <div class="row" style="margin-top:6px">
+    <button class="plain-btn" id="catSave">💾 Save catalogue</button>
+    <button class="plain-btn" id="catLoad">📂 Load catalogue</button>
+    <input type="file" id="catFile" accept=".json,application/json" hidden>
+    <button class="plain-btn" id="forgetBtn">Forget all items</button>
+  </div>
+  <div class="status" id="catMsg"></div>
+</div>
+
+<!-- Every Grand Exchange item name, for the suggestions when naming -->
+<datalist id="geNames"></datalist>
+
+
+<!-- ============================================================
+     PART 3: BEHAVIOUR (JavaScript)
+     ============================================================ -->
+<script>
+  // ------------------------------------------------------------
+  // Step 1: Alt1 setup
+  // ------------------------------------------------------------
+  // Inside Alt1 there's a "window.alt1" object. In a normal browser there
+  // isn't, so the page still works there using screenshots instead.
+  const inAlt1 = !!window.alt1;
+  const statusEl = document.getElementById("alt1Status");
+
+  function showAlt1Status() {
+    if (!inAlt1) {
+      const configUrl = new URL("./appconfig.json", location.href).href;
+      statusEl.className = "status warn";
+      statusEl.innerHTML = '<b>This copy is open in a normal web browser</b>, so it can\'t see your game ' +
+        '(that\'s why the Scan buttons are greyed out — screenshots still work). ' +
+        'To scan for real, use the copy <b>inside Alt1</b>: if you haven\'t added it yet, ' +
+        '<a href="alt1://addapp/' + configUrl + '">click here to add it to Alt1</a>, then open ' +
+        '"Bank Valuer" from Alt1\'s toolbar (its gold "gp" coin icon). You can close this browser tab.';
+      return;
+    }
+    // Tells Alt1 this page is an app, so it offers the "Add app" button
+    alt1.identifyAppUrl("./appconfig.json");
+    if (!alt1.permissionPixel) {
+      statusEl.className = "status warn";
+      statusEl.textContent = "Alt1 needs permission to see the game screen: add the app, then tick " +
+                             "\"View screen\" in its permissions.";
+    } else if (!alt1.rsLinked) {
+      statusEl.className = "status warn";
+      statusEl.textContent = "Alt1 can't find the RuneScape window — is the game open?";
+    } else {
+      statusEl.className = "status ok";
+      statusEl.textContent = "✓ Connected to RuneScape.";
+    }
+  }
+  showAlt1Status();
+  document.getElementById("scanBtn").disabled = !inAlt1;
+  document.getElementById("packBtn").disabled = !inAlt1;
+
+  // ------------------------------------------------------------
+  // Step 2: Getting a picture of the bank
+  // ------------------------------------------------------------
+  // In Alt1: grab the whole game window. Anywhere: load a screenshot
+  // file, or paste one with Ctrl+V.
+  const scanStatus = document.getElementById("scanStatus");
+  function setScanStatus(text, kind) {
+    scanStatus.textContent = text;
+    scanStatus.className = "status" + (kind ? " " + kind : "");
+  }
+
+  // --- Alt1's colours vs your screen's colours ---
+  // On your PC, Alt1 captures the game darker than your screen shows it
+  // (the bank's background is 51,46,41 in Alt1 but 98,89,80 on screen —
+  // probably a Windows display setting like HDR brightening the screen).
+  // This table was measured by lining up an Alt1 capture with a Print
+  // Screen of the same moment: for each Alt1 value 0–255, the value your
+  // screen shows. We convert Alt1 pictures with it, so items look the same
+  // as in screenshots (and match your names and the wiki pictures).
+  const ALT1_TO_SCREEN = [0,4,7,11,14,17,19,21,23,26,28,29,31,33,35,36,38,39,41,43,45,47,48,50,51,53,55,57,58,60,62,64,65,67,69,70,72,74,76,77,79,80,82,84,86,87,89,91,93,94,96,98,99,101,103,105,106,108,110,111,113,115,117,118,120,122,123,125,127,129,130,132,134,135,137,139,141,142,144,146,148,149,151,153,154,156,158,160,161,163,165,166,168,170,172,174,175,177,179,180,182,184,186,187,189,191,192,194,196,198,199,201,203,205,206,208,210,212,213,215,217,219,220,222,224,226,227,229,231,233,234,236,238,240,242,243,245,247,248,251,255];
+  while (ALT1_TO_SCREEN.length < 256) ALT1_TO_SCREEN.push(255);
+
+  // Only convert if the picture really is in the darker colours: the bank
+  // area is the darker brown, not the normal one
+  function matchScreenColours(img) {
+    const found = findBankArea(img);
+    if (!found) return img;
+    const c = found.colour;
+    const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 4);
+    if (near(c, BANK_BG)) return img;                                         // already normal
+    if (!near(c.map(v => ALT1_TO_SCREEN[v]), BANK_BG)) return img;            // some other look — leave it
+    const out = new ImageData(img.width, img.height), s = img.data, d = out.data;
+    for (let i = 0; i < s.length; i += 4) {
+      d[i] = ALT1_TO_SCREEN[s[i]]; d[i + 1] = ALT1_TO_SCREEN[s[i + 1]]; d[i + 2] = ALT1_TO_SCREEN[s[i + 2]]; d[i + 3] = 255;
+    }
+    return out;
+  }
+
+  // Take a picture of the game window (as raw pixels) and read it
+  let lastCapture = null;   // the latest picture, kept in case a scan fails
+  async function scanGame(what) {
+    showAlt1Status();
+    if (!alt1.permissionPixel || !alt1.rsLinked) return;
+    await packStylesReady;
+    let pixels;
+    try {
+      pixels = A1lib.captureHoldFullRs().toData();
+    } catch (e) {
+      setScanStatus("Alt1 couldn't take a picture of the game (" + e.message + "). Is RuneScape minimised?", "warn");
+      return;
+    }
+    lastCapture = pixels;
+    processScreen(matchScreenColours(pixels), what);
+  }
+
+  // --- Help for when a scan fails ---
+  // Describes the picture Alt1 gave us, and lets you save it to a file,
+  // so the problem can be looked at.
+  function describeCapture(img) {
+    const d = img.data, n = img.width * img.height;
+    let black = 0, bankBrown = 0, nearBrown = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i] + d[i + 1] + d[i + 2] < 10) black++;
+      const dr = Math.abs(d[i] - BANK_BG[0]), dg = Math.abs(d[i + 1] - BANK_BG[1]), db = Math.abs(d[i + 2] - BANK_BG[2]);
+      if (dr <= 3 && dg <= 3 && db <= 3) bankBrown++;
+      else if (dr <= 12 && dg <= 12 && db <= 12) nearBrown++;
+    }
+    const pct = v => (v / n * 100).toFixed(1) + "%";
+    return "Picture from Alt1: " + img.width + "×" + img.height + " pixels, " + pct(black) + " black, " +
+           pct(bankBrown) + " bank-brown, " + pct(nearBrown) + " nearly bank-brown.";
+  }
+  const diagBox = document.getElementById("diagBox");
+  function showDiagnostics() {
+    if (!lastCapture) { diagBox.style.display = "none"; return; }
+    diagBox.style.display = "block";
+    document.getElementById("diagText").textContent = describeCapture(lastCapture);
+  }
+  document.getElementById("diagSave").addEventListener("click", () => {
+    if (!lastCapture) return;
+    const c = document.createElement("canvas");
+    c.width = lastCapture.width; c.height = lastCapture.height;
+    c.getContext("2d").putImageData(lastCapture, 0, 0);
+    c.toBlob(blob => {
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = "alt1-capture.png";
+      document.body.appendChild(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      document.getElementById("diagText").textContent += " ✓ Saved as alt1-capture.png" +
+        (inAlt1 ? " (Alt1 puts it in Pictures → Screenshots 1)." : " in your Downloads folder.");
+    }, "image/png");
+  });
+  document.getElementById("scanBtn").addEventListener("click", () => scanGame("bank"));
+  document.getElementById("packBtn").addEventListener("click", () => scanGame("pack"));
+
+  const shotFile = document.getElementById("shotFile");
+  document.getElementById("shotBtn").addEventListener("click", () => shotFile.click());
+  shotFile.addEventListener("change", () => {
+    if (shotFile.files[0]) loadImageFile(shotFile.files[0]);
+    shotFile.value = "";
+  });
+  document.addEventListener("paste", (e) => {
+    const item = [...(e.clipboardData || {}).items || []].find(i => i.type.startsWith("image/"));
+    if (item) loadImageFile(item.getAsFile());
+  });
+
+  // Turns an image file into raw pixels (ImageData). Normally it's read as a
+  // bank/backpack; the metal bank passes its own reader as "handler".
+  function loadImageFile(file, handler) {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = async () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = img.width; canvas.height = img.height;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0);
+      URL.revokeObjectURL(url);
+      await packStylesReady;
+      lastCapture = ctx.getImageData(0, 0, img.width, img.height);
+      if (handler) return handler(matchScreenColours(lastCapture));
+      processScreen(matchScreenColours(lastCapture), "both");   // a screenshot may show either (and may be an Alt1 one)
+    };
+    img.onerror = () => setScanStatus("Couldn't open that image.", "warn");
+    img.src = url;
+  }
+
+  // ------------------------------------------------------------
+  // Step 3: Reading the bank
+  // ------------------------------------------------------------
+  // readBank(pixels) finds the bank on screen and returns one entry per
+  // item slot: { icon, qty, print, digits }.  How it works:
+  //   1. The bank's item area is one big patch of the same brown colour
+  //      (98, 89, 80), with every item sitting inside it. We find the
+  //      biggest such patch.
+  //   2. Items sit in evenly spaced columns, so we measure the spacing
+  //      and line up the columns.
+  //   3. Going down each column, anything item-sized is an item. (The
+  //      "Tab 2" labels and divider lines are too short to count.) Items
+  //      in the same row are lined up to a shared height.
+  //   4. For each slot we read the number in its top-left corner, and
+  //      take a "fingerprint" of the picture so we can recognise it later.
+  // The bank's background colour in your first screenshot. In Alt1 it came
+  // out darker (51, 46, 41), so the actual colour is now worked out on
+  // every scan (see findBankArea) and this is just the "standard" colour
+  // every slot picture gets painted onto, so fingerprints stay comparable.
+  const BANK_BG = [98, 89, 80];
+
+  // Biggest patch of one flat colour (checking every 2nd pixel for speed)
+  function biggestPatch(img, colour) {
+    const W = img.width, H = img.height, d = img.data;
+    const isBg = (x, y) => {
+      const i = (y * W + x) * 4;
+      return Math.abs(d[i] - colour[0]) <= 3 && Math.abs(d[i + 1] - colour[1]) <= 3 && Math.abs(d[i + 2] - colour[2]) <= 3;
+    };
+    const S = 2, gw = Math.ceil(W / S), gh = Math.ceil(H / S);
+    const seen = new Uint8Array(gw * gh);
+    let area = null;
+    for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
+      const k0 = gy * gw + gx;
+      if (seen[k0] || !isBg(gx * S, gy * S)) continue;
+      let n = 0, x0 = gx, x1 = gx, y0 = gy, y1 = gy;
+      const stack = [k0]; seen[k0] = 1;
+      while (stack.length) {
+        const k = stack.pop(); n++;
+        const cx = k % gw, cy = (k / gw) | 0;
+        if (cx < x0) x0 = cx; if (cx > x1) x1 = cx; if (cy < y0) y0 = cy; if (cy > y1) y1 = cy;
+        const near = [k - 1, k + 1, k - gw, k + gw];
+        for (let j = 0; j < 4; j++) {
+          const nk = near[j];
+          if (nk < 0 || nk >= gw * gh || seen[nk]) continue;
+          if ((j === 0 && cx === 0) || (j === 1 && cx === gw - 1)) continue;
+          if (isBg((nk % gw) * S, ((nk / gw) | 0) * S)) { seen[nk] = 1; stack.push(nk); }
+        }
+      }
+      if (!area || n > area.n) area = { n, x0: x0 * S, y0: y0 * S, x1: x1 * S, y1: y1 * S };
+    }
+    return area;
+  }
+
+  // Which flat colour is the bank's background? Try the most common colours
+  // on screen and pick the one forming the biggest bank-shaped patch.
+  function findBankArea(img) {
+    const d = img.data, counts = {};
+    for (let i = 0; i < d.length; i += 4 * 7) {
+      const r = d[i], g = d[i + 1], b = d[i + 2];
+      if (r + g + b < 30 || r + g + b > 700) continue;   // skip black and white
+      const k = r + "," + g + "," + b;
+      counts[k] = (counts[k] || 0) + 1;
+    }
+    const candidates = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 6)
+      .map(e => e[0].split(",").map(Number));
+    if (!candidates.some(c => c.every((v, i) => Math.abs(v - BANK_BG[i]) <= 3))) candidates.push(BANK_BG);
+    let best = null;
+    for (const colour of candidates) {
+      const area = biggestPatch(img, colour);
+      if (!area || area.n < 5000) continue;
+      const w = area.x1 - area.x0, h = area.y1 - area.y0;
+      if (w < 200 || h < 150) continue;   // too small to be the bank
+      if (!best || area.n > best.area.n) best = { colour, area };
+    }
+    return best;
+  }
+
+  function readBank(img) {
+    const W = img.width, H = img.height, d = img.data;
+
+    // 1. The bank: the biggest patch of one flat background colour
+    const found = findBankArea(img);
+    if (!found) return null;
+    const bg = found.colour, area = found.area;
+    const isBg = (x, y) => {
+      const i = (y * W + x) * 4;
+      return Math.abs(d[i] - bg[0]) <= 3 && Math.abs(d[i + 1] - bg[1]) <= 3 && Math.abs(d[i + 2] - bg[2]) <= 3;
+    };
+    const X0 = area.x0, Y0 = area.y0, X1 = area.x1, Y1 = area.y1;
+
+    // 2. Column spacing: how much "stuff" is in each column of pixels,
+    //    then find the spacing that repeats best (autocorrelation)
+    const prof = [];
+    for (let x = X0; x <= X1; x++) {
+      let n = 0;
+      for (let y = Y0; y <= Y1; y++) if (!isBg(x, y)) n++;
+      prof.push(n);
+    }
+    const mean = prof.reduce((a, b) => a + b, 0) / prof.length;
+    const q = prof.map(v => v - mean);
+    const score = p => {
+      let s = 0;
+      for (let i = 0; i + p < q.length; i++) s += q[i] * q[i + p];
+      return s / (q.length - p);
+    };
+    let P = 0, bestScore = -Infinity;
+    for (let p = 24; p <= 90; p++) {
+      const s = score(p);
+      if (s > bestScore) { bestScore = s; P = p; }
+    }
+    // A spacing of 88 also "fits" slots that are 44 apart (every second
+    // column lines up too) — so if half or a third of it fits nearly as
+    // well, that's the real spacing
+    for (const div of [3, 2]) {
+      const p = Math.round(P / div);
+      if (p < 24) continue;
+      let best = p, bs = -Infinity;
+      for (let t = p - 1; t <= p + 1; t++) { const s = score(t); if (s > bs) { bs = s; best = t; } }
+      if (bs >= bestScore * 0.6) { P = best; break; }
+    }
+    // ...then fine-tune it to a fraction of a pixel, together with where
+    // the first column starts. (Slots can be e.g. 44.5 pixels apart; using
+    // 45 would drift ~15 pixels off by the right-hand side of the bank.)
+    const fit = (p, ph) => {     // average "stuff" near each column centre
+      let s = 0, n = 0;
+      for (let c = ph; c < prof.length; c += p) {
+        for (let k = -Math.round(p / 5); k <= Math.round(p / 5); k++) s += prof[Math.round(c + k)] || 0;
+        n++;
+      }
+      return n ? s / n : 0;
+    };
+    // Start with the whole-number spacing; only switch to a fractional one
+    // if it lines up clearly better (by more than 2%)
+    let phase = 0, bestFit = -1, Pf = P;
+    for (let ph = 0; ph < P; ph++) {
+      const s = fit(P, ph);
+      if (s > bestFit) { bestFit = s; phase = ph; }
+    }
+    let fine = { s: -1 };
+    for (let p = P - 1; p <= P + 1.001; p += 0.05) {
+      for (let ph = 0; ph < p; ph += 0.5) {
+        const s = fit(p, ph);
+        if (s > fine.s) fine = { s, p, ph };
+      }
+    }
+    if (fine.s > bestFit * 1.02) { Pf = fine.p; phase = fine.ph; }
+    const cols = [];
+    for (let c = phase; X0 + c + Pf / 2 <= X1 + 2; c += Pf) cols.push(X0 + c);
+
+    // 3. Item-sized shapes going down each column → row heights
+    const centres = [];
+    for (const cx of cols) {
+      let run = null;
+      for (let y = Y0; y <= Y1 + 1; y++) {
+        let hit = false;
+        if (y <= Y1) for (let x = Math.round(cx - P / 5); x <= cx + P / 5; x++) if (!isBg(x, y)) { hit = true; break; }
+        if (hit) { if (!run) run = { y0: y, y1: y }; else run.y1 = y; }
+        else if (run) {
+          const h = run.y1 - run.y0 + 1;
+          if (h >= 0.5 * P && h <= 1.2 * P) centres.push((run.y0 + run.y1) / 2);
+          run = null;
+        }
+      }
+    }
+    centres.sort((a, b) => a - b);
+    const rows = [];
+    let group = [];
+    centres.forEach(c => {
+      if (group.length && c - group[group.length - 1] > P / 3) { rows.push(group); group = []; }
+      group.push(c);
+    });
+    if (group.length) rows.push(group);
+    const rowYs = rows.map(g => g.reduce((a, b) => a + b, 0) / g.length);
+
+    // 4. Every row × column cell with something in it is an item slot
+    const slots = [];
+    const half = Math.floor(P / 2);
+    rowYs.forEach((cy, row) => cols.forEach((cx, col) => {
+      const bx = Math.round(cx - half), by = Math.round(cy - half);
+      if (bx < X0 - 2 || bx + P > X1 + 3 || by < Y0 - 2 || by + P > Y1 + 3) return;
+      let n = 0;
+      for (let y = by + 2; y < by + P - 2; y++) for (let x = bx + 2; x < bx + P - 2; x++) if (!isBg(x, y)) n++;
+      if (n < P * 0.6) return;   // empty
+      const box = new ImageData(P, P);
+      for (let y = 0; y < P; y++) {
+        const src = ((by + y) * W + bx) * 4;
+        box.data.set(d.subarray(src, src + P * 4), y * P * 4);
+      }
+      // Repaint the background in the standard bank colour
+      const bd = box.data;
+      for (let i = 0; i < bd.length; i += 4) {
+        if (Math.abs(bd[i] - bg[0]) <= 3 && Math.abs(bd[i + 1] - bg[1]) <= 3 && Math.abs(bd[i + 2] - bg[2]) <= 3) {
+          bd[i] = BANK_BG[0]; bd[i + 1] = BANK_BG[1]; bd[i + 2] = BANK_BG[2];
+        }
+      }
+      const text = readNumber(box);
+      slots.push({ icon: box, qty: text.qty, print: fingerprint(box), x: bx, y: by, row, col });
+    }));
+
+    // The bank's scrollbar can look like an extra column of "items". Each
+    // one is a thin strip running the full height of the slot, which real
+    // items never are — drop any column that's mostly strips like that
+    const byCol = {};
+    slots.forEach(s => (byCol[s.col] = byCol[s.col] || []).push(s));
+    const isStrip = s => s.print && s.print.h >= P - 3 && s.print.w <= P * 0.35;
+    const dropCols = new Set(Object.keys(byCol).filter(c => {
+      const list = byCol[c];
+      return list.length >= 3 && list.filter(isStrip).length >= list.length * 0.6;
+    }).map(Number));
+    const kept = slots.filter(s => !dropCols.has(s.col));
+
+    // Remember each slot's left-hand neighbour: items that share a picture
+    // can then be told apart by what sits next to them in your bank
+    kept.forEach(s => {
+      const left = kept.find(o => o.row === s.row && o.col === s.col - 1);
+      s.left = left ? left.print : null;
+    });
+    return { slots: kept, P, area };
+  }
+
+  // ------------------------------------------------------------
+  // Step 3b: Reading the backpack
+  // ------------------------------------------------------------
+  // Backpack slots sit in a grid of framed squares, separated by thin
+  // lines of one colour. Empty slots show an emblem. We:
+  //   1. find the biggest patch of the line colour (that's the grid),
+  //   2. find the lines running all the way across it → the squares,
+  //   3. skip squares that look exactly like an empty slot,
+  //   4. lift each item (and its number) off its square onto a plain
+  //      bank-coloured square — so the bank's number reader works, and
+  //      items you've named in the bank are recognised here too.
+  // Each style is one way the backpack can look on screen. Only the
+  // backpack panel inside the bank window is supported: the backpack's own
+  // window has see-through slots, which this method can't separate from
+  // the item pictures reliably.
+  const PACK_STYLES = [
+    { name: "backpack panel in the bank", line: [139, 120, 74], empty: "./empty-slot-bank-backpack.png" }
+  ];
+
+  // Load each style's "empty slot" picture, and make a blank version of it
+  // (with the emblem in the middle painted over in the slot's main colour)
+  async function loadPackStyles() {
+    for (const st of PACK_STYLES) {
+      try {
+        const bmp = await createImageBitmap(await (await fetch(st.empty)).blob());
+        const c = document.createElement("canvas");
+        c.width = bmp.width; c.height = bmp.height;
+        const g = c.getContext("2d");
+        g.drawImage(bmp, 0, 0);
+        st.emptyImg = g.getImageData(0, 0, bmp.width, bmp.height);
+        // The slot's main colour = its most common colour
+        const counts = {};
+        const e = st.emptyImg.data;
+        for (let i = 0; i < e.length; i += 4) { const k = e[i] + "," + e[i + 1] + "," + e[i + 2]; counts[k] = (counts[k] || 0) + 1; }
+        const fill = Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0].split(",").map(Number);
+        const blank = new Uint8ClampedArray(e);
+        const W = bmp.width, H = bmp.height;
+        for (let y = 6; y < H - 6; y++) for (let x = 6; x < W - 6; x++) {
+          const i = (y * W + x) * 4;
+          blank[i] = fill[0]; blank[i + 1] = fill[1]; blank[i + 2] = fill[2];
+        }
+        st.blank = blank;
+      } catch (e) { st.emptyImg = null; }
+    }
+  }
+  const packStylesReady = loadPackStyles();
+
+  function readBackpack(img) {
+    for (const st of PACK_STYLES) {
+      if (!st.emptyImg) continue;
+      const result = readFramedGrid(img, st);
+      if (result) return result;
+    }
+    return null;
+  }
+
+  function readFramedGrid(img, st) {
+    const W = img.width, H = img.height, d = img.data;
+    const isLine = (x, y) => {
+      const i = (y * W + x) * 4;
+      return Math.abs(d[i] - st.line[0]) <= 3 && Math.abs(d[i + 1] - st.line[1]) <= 3 && Math.abs(d[i + 2] - st.line[2]) <= 3;
+    };
+
+    // 1. Biggest connected patch of the line colour
+    const seen = new Uint8Array(W * H);
+    let best = null;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const k0 = y * W + x;
+      if (seen[k0] || !isLine(x, y)) continue;
+      let n = 0, x0 = x, x1 = x, y0 = y, y1 = y;
+      const stack = [k0]; seen[k0] = 1;
+      while (stack.length) {
+        const k = stack.pop(); n++;
+        const cx = k % W, cy = (k / W) | 0;
+        if (cx < x0) x0 = cx; if (cx > x1) x1 = cx; if (cy < y0) y0 = cy; if (cy > y1) y1 = cy;
+        if (cx > 0 && !seen[k - 1] && isLine(cx - 1, cy)) { seen[k - 1] = 1; stack.push(k - 1); }
+        if (cx < W - 1 && !seen[k + 1] && isLine(cx + 1, cy)) { seen[k + 1] = 1; stack.push(k + 1); }
+        if (cy > 0 && !seen[k - W] && isLine(cx, cy - 1)) { seen[k - W] = 1; stack.push(k - W); }
+        if (cy < H - 1 && !seen[k + W] && isLine(cx, cy + 1)) { seen[k + W] = 1; stack.push(k + W); }
+      }
+      if (!best || n > best.n) best = { n, x0, x1, y0, y1 };
+    }
+    if (!best || best.n < 500) return null;
+
+    // 2. Lines running (almost) all the way across → gaps between squares
+    const runs = (len, test) => {
+      const out = [];
+      for (let i = 0; i < len; i++) {
+        if (!test(i)) continue;
+        if (out.length && i - out[out.length - 1][1] <= 1) out[out.length - 1][1] = i; else out.push([i, i]);
+      }
+      return out;
+    };
+    const { x0, x1, y0, y1 } = best;
+    const colGaps = runs(x1 - x0 + 1, i => { let c = 0; for (let y = y0; y <= y1; y++) if (isLine(x0 + i, y)) c++; return c > 0.8 * (y1 - y0 + 1); })
+      .map(g => [g[0] + x0, g[1] + x0]);
+    const rowGaps = runs(y1 - y0 + 1, i => { let c = 0; for (let x = x0; x <= x1; x++) if (isLine(x, y0 + i)) c++; return c > 0.8 * (x1 - x0 + 1); })
+      .map(g => [g[0] + y0, g[1] + y0]);
+    if (colGaps.length < 2 || rowGaps.length < 2) return null;
+
+    // 3 & 4. Each square between the lines
+    const E = st.emptyImg, eW = E.width, eH = E.height;
+    const slots = [];
+    let total = 0;
+    for (let r = 0; r + 1 < rowGaps.length; r++) for (let c = 0; c + 1 < colGaps.length; c++) {
+      const sx = colGaps[c][1] + 1, sy = rowGaps[r][1] + 1;
+      const sw = colGaps[c + 1][0] - sx, sh = rowGaps[r + 1][0] - sy;
+      if (Math.abs(sw - eW) > 1 || Math.abs(sh - eH) > 1) continue;   // not the size we know
+      total++;
+      const px = (x, y) => ((sy + y) * W + sx + x) * 4;
+
+      // Empty? (looks like the empty-slot picture almost everywhere)
+      let differ = 0;
+      for (let y = 0; y < eH; y++) for (let x = 0; x < eW; x++) {
+        const i = px(x, y), j = (y * eW + x) * 4;
+        if (Math.abs(d[i] - E.data[j]) + Math.abs(d[i + 1] - E.data[j + 1]) + Math.abs(d[i + 2] - E.data[j + 2]) > 12) differ++;
+      }
+      if (differ < 15) continue;
+
+      // Lift the item off its square onto a plain bank-coloured 44×44 square
+      const P = 44, ox = Math.floor((P - eW) / 2) - 1, oy = P - eH - 3;
+      const box = new ImageData(P, P);
+      for (let i = 0; i < P * P; i++) { box.data[i * 4] = BANK_BG[0]; box.data[i * 4 + 1] = BANK_BG[1]; box.data[i * 4 + 2] = BANK_BG[2]; box.data[i * 4 + 3] = 255; }
+      for (let y = 0; y < eH; y++) for (let x = 0; x < eW; x++) {
+        const i = px(x, y), j = (y * eW + x) * 4;
+        const isBlank = Math.abs(d[i] - st.blank[j]) <= 4 && Math.abs(d[i + 1] - st.blank[j + 1]) <= 4 && Math.abs(d[i + 2] - st.blank[j + 2]) <= 4;
+        if (isBlank) continue;
+        const o = ((y + oy) * P + x + ox) * 4;
+        box.data[o] = d[i]; box.data[o + 1] = d[i + 1]; box.data[o + 2] = d[i + 2];
+      }
+      const text = readNumber(box);
+      slots.push({ icon: box, qty: text.qty, print: fingerprint(box), row: r, col: c });
+    }
+    if (!total) return null;
+    slots.forEach(s => {
+      const left = slots.find(o => o.row === s.row && o.col === s.col - 1);
+      s.left = left ? left.print : null;
+    });
+    return { slots, total, style: st.name, area: { x0, x1, y0, y1 } };
+  }
+
+  // --- The Coin Pouch under the backpack ---
+  // Inside the bank, "Coin Pouch: 72,237,725" is written in green just under
+  // the backpack. That's a different font from the slot numbers, so its
+  // characters are learned: the ones below came from your own screen, and
+  // whenever a scan meets one it doesn't know, typing the amount into the
+  // 👛 Coin pouch box once teaches it (saved in "bankvaluer-pouch-glyphs").
+  // Each character is stored as its size plus a row-by-row map of its
+  // bright green pixels ("1" = green).
+  // (These came from your Oct 18 screen, "72,237,725" — the other digits get learned)
+  const POUCH_GLYPHS_SEEN = {
+    "6:9:0:111111000011000010000110000110000100001100001000011000": "7",
+    "5:9:0:111101001100001000110001000110011001100011111": "2",
+    "5:9:0:111101001100001000110111000011000011001111110": "3",
+    "5:9:0:111111000010000111100001100001000111001111110": "5",
+    "2:3:8:011111": ","
+  };
+  let pouchGlyphs = {};
+  try { pouchGlyphs = JSON.parse(localStorage.getItem("bankvaluer-pouch-glyphs")) || {}; } catch (e) {}
+  const isPouchGreen = (d, i) => d[i + 1] >= 170 && d[i] < 150 && d[i + 2] < 110 && d[i + 1] - d[i] > 80;
+
+  // Cut the green text under the backpack into characters: [{ key, bits... }]
+  function pouchCharacters(img, area) {
+    const W = img.width, H = img.height, d = img.data;
+    const xa = Math.max(0, area.x0 - 10), xb = Math.min(W - 1, area.x1 + 10);
+    const ya = Math.min(H - 1, area.y1 + 1), yb = Math.min(H - 1, area.y1 + 45);
+    const green = (x, y) => isPouchGreen(d, (y * W + x) * 4);
+    // The line of text: the first run of rows with green in them
+    let top = -1, bottom = -1;
+    for (let y = ya; y <= yb; y++) {
+      let n = 0;
+      for (let x = xa; x <= xb; x++) if (green(x, y)) n++;
+      if (n >= 2) { if (top < 0) top = y; bottom = y; }
+      else if (top >= 0 && y - bottom > 1) break;
+    }
+    if (top < 0 || bottom - top < 5) return null;
+    // Characters = groups of touching green pixels. (Not "split at empty
+    // columns": the font slants, so a comma tucks in under a 7's top bar.)
+    const yb2 = Math.min(H - 1, bottom + 3);
+    const seen = new Set(), parts = [];
+    for (let y = top; y <= yb2; y++) for (let x = xa; x <= xb; x++) {
+      if (seen.has(y * W + x) || !green(x, y)) continue;
+      const p = { x0: x, x1: x, y0: y, y1: y, px: [] }, stack = [[x, y]];
+      seen.add(y * W + x);
+      while (stack.length) {
+        const [cx, cy] = stack.pop();
+        p.px.push([cx, cy]);
+        if (cx < p.x0) p.x0 = cx; if (cx > p.x1) p.x1 = cx; if (cy < p.y0) p.y0 = cy; if (cy > p.y1) p.y1 = cy;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const nx = cx + dx, ny = cy + dy;
+          if (nx < xa || nx > xb || ny < top || ny > yb2 || seen.has(ny * W + nx) || !green(nx, ny)) continue;
+          seen.add(ny * W + nx); stack.push([nx, ny]);
+        }
+      }
+      parts.push(p);
+    }
+    // A digit that came apart in two pieces (side by side, sharing several rows) is put back together
+    parts.sort((a, b) => a.x0 - b.x0);
+    const merged = [];
+    parts.forEach(p => {
+      const m = merged.find(q => p.x0 <= q.x1 && q.x0 <= p.x1 && Math.min(p.y1, q.y1) - Math.max(p.y0, q.y0) >= 2);
+      if (!m) return merged.push(p);
+      m.x0 = Math.min(m.x0, p.x0); m.x1 = Math.max(m.x1, p.x1); m.y0 = Math.min(m.y0, p.y0); m.y1 = Math.max(m.y1, p.y1);
+      m.px.push(...p.px);
+    });
+    const chars = merged.map(p => {
+      const w = p.x1 - p.x0 + 1, h = p.y1 - p.y0 + 1, on = new Set(p.px.map(([x, y]) => (y - p.y0) * w + x - p.x0));
+      let bits = "";
+      for (let i = 0; i < w * h; i++) bits += on.has(i) ? "1" : "0";
+      return { x: p.x0, w, h, top: p.y0 - top, bits };
+    });
+    return chars.length ? chars : null;
+  }
+
+  // Which character is this? Same size, at most 2 pixels different
+  function pouchCharFor(c) {
+    let best = null;
+    for (const [key, ch] of Object.entries({ ...POUCH_GLYPHS_SEEN, ...pouchGlyphs })) {
+      const [w, h, top, bits] = key.split(":");
+      if (+w !== c.w || +h !== c.h || Math.abs(+top - c.top) > 1) continue;
+      let diff = 0;
+      for (let i = 0; i < bits.length; i++) if (bits[i] !== c.bits[i]) diff++;
+      if (diff <= 2 && (!best || diff < best.diff)) best = { ch, diff };
+    }
+    return best ? best.ch : null;
+  }
+  const pouchKey = c => c.w + ":" + c.h + ":" + c.top + ":" + c.bits;
+
+  // Read it: { qty } when every character is known, { unknown: chars } when not
+  let pouchToLearn = null;   // the characters of the last Coin Pouch we couldn't read
+  function readCoinPouch(img, area) {
+    const chars = area && pouchCharacters(img, area);
+    if (!chars) return null;
+    const text = chars.map(pouchCharFor);
+    if (text.some(t => t === null)) return { unknown: chars };
+    const digits = text.join("").replace(/,/g, "");
+    return /^\d+$/.test(digits) ? { qty: Number(digits) } : { unknown: chars };
+  }
+
+  // You typed the amount after a scan couldn't read it: learn its characters
+  function learnPouchGlyphs(amount) {
+    if (!pouchToLearn) return false;
+    const want = gp(amount);   // "72,237,725" — the same characters as on screen
+    if (want.length !== pouchToLearn.length) return false;
+    pouchToLearn.forEach((c, i) => { pouchGlyphs[pouchKey(c)] = want[i]; });
+    try { localStorage.setItem("bankvaluer-pouch-glyphs", JSON.stringify(pouchGlyphs)); } catch (e) {}
+    pouchToLearn = null;
+    return true;
+  }
+
+  // Pixel helpers for a single slot picture
+  const isBgPx  = (a, i) => Math.abs(a[i] - BANK_BG[0]) <= 3 && Math.abs(a[i + 1] - BANK_BG[1]) <= 3 &&
+                            Math.abs(a[i + 2] - BANK_BG[2]) <= 3;
+  // The stack number's colours: yellow (under 100K), white (K), green (M)
+  // (Inside Alt1 the green comes out as 62,255,0 rather than 0,255,0, so the
+  // "low" colours get plenty of room. Yellow and green can't be mixed up:
+  // yellow's red is always above 230.)
+  const isTextPx = (a, i) => (a[i] > 230 && a[i + 1] > 230 && a[i + 2] < 100) ||      // yellow
+                             (a[i] > 240 && a[i + 1] > 240 && a[i + 2] > 240) ||      // white
+                             (a[i] < 100 && a[i + 1] > 230 && a[i + 2] < 100);        // green
+
+  // --- The number in the top-left corner ---
+  // RuneScape always draws it on the same 8-pixel-tall line near the
+  // top-left of the slot, in a tiny font. We slide along that line
+  // matching digit shapes (GLYPHS below) one after another. The COLOUR
+  // tells us the size: yellow = as-is, white = thousands (K),
+  // green = millions (M) — so we only ever need to read the digits.
+  function readNumber(box) {
+    const P = box.width, a = box.data;
+    // Which number colour (if any) is this pixel?
+    const colourAt = (x, y) => {
+      if (x < 0 || y < 0 || x >= P || y >= P) return null;
+      const i = (y * P + x) * 4;
+      if (!isTextPx(a, i)) return null;
+      return a[i + 2] > 240 ? "white" : a[i] < 100 ? "green" : "yellow";
+    };
+
+    // Does a digit shape fit here, in this colour? We check two things:
+    //   - every pixel of the digit is the number's colour, and
+    //   - the black shadow RuneScape draws 1 pixel down-right of it is there.
+    // We don't mind what's around the digit otherwise, because an item of
+    // the same colour can sit right behind the number (e.g. yellow digits
+    // on a yellow item). When several digits fit, the one with the most
+    // pixels wins (so an "8" isn't mistaken for the "0" hiding inside it).
+    const dark = (x, y) => {
+      if (x < 0 || y < 0 || x >= P || y >= P) return false;
+      const i = (y * P + x) * 4;
+      return a[i] + a[i + 1] + a[i + 2] < 30;
+    };
+    const matchAt = (x, y, colour) => {
+      let best = null;
+      for (const g of glyphList) {
+        const lit = (xx, yy) => xx >= 0 && yy >= 0 && xx < g.w && yy < g.h && g.bits[yy * g.w + xx] === "1";
+        let bad = 0, pixels = 0;
+        for (let yy = 0; yy <= g.h && bad <= 1; yy++) for (let xx = 0; xx <= g.w; xx++) {
+          if (lit(xx, yy)) { pixels++; if (colourAt(x + xx, y + yy) !== colour) bad++; }
+          else if (lit(xx - 1, yy - 1) && !dark(x + xx, y + yy)) bad++;   // its shadow is missing
+        }
+        if (bad <= 1 && (!best || bad < best.bad || (bad === best.bad && pixels > best.pixels))) best = { ...g, bad, pixels };
+      }
+      return best;
+    };
+
+    // Find where the number starts (it's always near the top-left)
+    const xs = [], ys = [];
+    for (let x = Math.round(P * 0.08); x <= Math.round(P * 0.22); x++) xs.push(x);
+    for (let y = Math.round(P * 0.12); y <= Math.round(P * 0.28); y++) ys.push(y);
+    let start = null;
+    search:
+    for (const y of ys) for (const x of xs) for (const colour of ["green", "white", "yellow"]) {
+      const m = matchAt(x, y, colour);
+      if (m) { start = { x, y, m, colour }; break search; }
+    }
+
+    if (!start) {
+      // No digits found. If there's clearly text there — number-coloured
+      // pixels WITH the black shadow numbers have — it's a number we
+      // couldn't read, so say so. (Shiny white or yellow bits of an item
+      // picture don't have that shadow, so they're just an item: count 1.)
+      let shadowed = 0;
+      for (let y = 0; y < Math.round(P * 0.4); y++) for (let x = 0; x < Math.round(P * 0.6); x++)
+        if (colourAt(x, y) && dark(x + 1, y + 1)) shadowed++;
+      return { qty: shadowed > 10 ? null : 1, unknown: [] };
+    }
+
+    // Read digits left to right until something that isn't a digit
+    let digits = "", x = start.x, m = start.m;
+    while (m) {
+      digits += m.ch;
+      x += m.w;
+      let next = null;
+      for (const gap of [1, 0, 2]) { if (matchAt(x + gap, start.y, start.colour)) { next = x + gap; break; } }  // digits are 1 pixel apart
+      if (next === null) break;
+      x = next;
+      m = matchAt(x, start.y, start.colour);
+    }
+
+    // The colour says how big: white = thousands (K), green = millions (M)
+    const n = Number(digits);
+    const colour = start.colour;
+    return { qty: n * (colour === "white" ? 1e3 : colour === "green" ? 1e6 : 1), unknown: [], digits, colour };
+  }
+
+  // --- Fingerprint of the item picture ---
+  // We ignore the background and the number, find the edges of the
+  // picture itself, and shrink it to an 8×8 grid of average colours.
+  // The same item always gives (almost) the same 64 colours.
+  function fingerprint(box) {
+    const P = box.width, a = box.data;
+    const top = Math.round(P * 0.4);
+    // Slots right under a "Tab 2" heading have the tab's divider line
+    // running across them. Skip any row that's one colour all the way across.
+    const lineRow = [];
+    for (let y = 0; y < P; y++) {
+      const i0 = y * P * 4;
+      let same = 0;
+      for (let x = 0; x < P; x++) {
+        const i = (y * P + x) * 4;
+        if (Math.abs(a[i] - a[i0]) <= 4 && Math.abs(a[i + 1] - a[i0 + 1]) <= 4 && Math.abs(a[i + 2] - a[i0 + 2]) <= 4) same++;
+      }
+      lineRow.push(same >= P * 0.9 && !isBgPx(a, i0));
+    }
+    const use = (x, y) => {
+      const i = (y * P + x) * 4;
+      if (lineRow[y] || isBgPx(a, i)) return false;
+      if (a[i] + a[i + 1] + a[i + 2] < 15) return false;          // black outlines and the number's shadow
+      if (y < top && isTextPx(a, i)) return false;                 // the number itself
+      return true;
+    };
+    let x0 = P, x1 = -1, y0 = P, y1 = -1;
+    for (let y = 0; y < P; y++) for (let x = 0; x < P; x++)
+      if (use(x, y)) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 < 0) return null;
+    const N = 8, v = [];
+    for (let gy = 0; gy < N; gy++) for (let gx = 0; gx < N; gx++) {
+      const ax = x0 + (x1 - x0 + 1) * gx / N, bx = x0 + (x1 - x0 + 1) * (gx + 1) / N;
+      const ay = y0 + (y1 - y0 + 1) * gy / N, by = y0 + (y1 - y0 + 1) * (gy + 1) / N;
+      let r = 0, g = 0, b = 0, n = 0;
+      for (let y = Math.floor(ay); y < Math.ceil(by); y++) for (let x = Math.floor(ax); x < Math.ceil(bx); x++) {
+        if (!use(x, y)) continue;
+        const i = (y * P + x) * 4; r += a[i]; g += a[i + 1]; b += a[i + 2]; n++;
+      }
+      v.push(n ? Math.round(r / n) : -1, n ? Math.round(g / n) : -1, n ? Math.round(b / n) : -1);
+    }
+    return { w: x1 - x0 + 1, h: y1 - y0 + 1, v };
+  }
+
+  // How different two fingerprints are (0 = identical)
+  function printDistance(p, q) {
+    if (!p || !q) return Infinity;
+    let sum = 0, n = 0;
+    for (let i = 0; i < p.v.length; i++) {
+      const a = p.v[i], b = q.v[i];
+      if (a < 0 && b < 0) continue;
+      sum += (a < 0 || b < 0) ? 120 : Math.abs(a - b);
+      n++;
+    }
+    return (n ? sum / n : Infinity) + Math.abs(p.w - q.w) * 2 + Math.abs(p.h - q.h) * 2;
+  }
+
+  // The digit shapes, copied pixel-by-pixel from your bank screenshot
+  // ("1" = a lit pixel). Each is width × 8 pixels tall. These match the
+  // default interface size; if you change RuneScape's interface scaling
+  // the numbers may stop reading (the app will tell you).
+  const GLYPHS = {
+    "0": ["5x8:0010001010100011000110001100010101000100"],
+    "1": ["3x8:010110010010010010010111"],
+    "2": ["5x8:0111010001000010001000100010001000011111"],
+    "3": ["4x8:01101001000101100001000110010110"],
+    "4": ["4x8:10001000100010101010111100100010"],
+    "5": ["4x8:11111000100011100001000110010110"],
+    "6": ["5x8:0011001001100001011011001100011000101110"],
+    "7": ["4x8:11110001001000100100010010001000"],
+    "8": ["5x8:0111010001100010111010001100011000101110"],
+    "9": ["5x8:0111010001100010100100111000010000100001"]
+  };
+  const glyphList = [];
+  Object.entries(GLYPHS).forEach(([ch, codes]) => codes.forEach(code => {
+    const [dims, bits] = code.split(":");
+    const [w, h] = dims.split("x").map(Number);
+    glyphList.push({ ch, w, h, bits });
+  }));
+
+  // ------------------------------------------------------------
+  // Step 4: The catalogue - which icon is which item
+  // ------------------------------------------------------------
+  // Each icon has a "fingerprint". The first time we see a new one you
+  // name it; after that it's recognised automatically. Each entry is
+  // { name, print, left } — "left" is the fingerprint of the item next to
+  // it, used to tell apart different items that share the same picture.
+  // Saved in this browser (Alt1 keeps it between sessions).
+  const MATCH = 4;   // how close two fingerprints must be to count as the same picture
+                     // (a little room, because Alt1's colours, once converted, are close but not exact)
+  const CLOSE = 12;  // "probably the same picture", if nothing else is anywhere near (see identify)
+  let catalogue = [];
+  try { catalogue = JSON.parse(localStorage.getItem("bankvaluer-catalogue")) || []; } catch (e) {}
+  if (!Array.isArray(catalogue)) catalogue = [];
+  // First visit: start from the shared starter catalogue (about 1,000 common items already named)
+  if (!catalogue.length) {
+    fetch("./starter-catalogue.json").then(r => r.ok ? r.json() : null).then(async d => {
+      if (!d || !Array.isArray(d.catalogue) || catalogue.length) return;
+      catalogue = d.catalogue;
+      saveCatalogue();
+    }).catch(() => {});
+  }
+  function saveCatalogue() {
+    try {
+      localStorage.setItem("bankvaluer-catalogue", JSON.stringify(catalogue));
+      calibrate();   // re-learn your game's colours from the updated names
+    } catch (e) {
+      const m = document.getElementById("catMsg");
+      m.className = "status warn";
+      m.textContent = "⚠ Couldn't save your names in this browser (storage full?). Press 💾 Save catalogue to keep them in a file.";
+    }
+    showCatalogueInfo();
+  }
+  // Names that mean "don't count this": not an item, or can't be sold
+  function isSkipped(name) { return name === "(ignore)" || name === "(untradeable)"; }
+  // When the way pictures are fingerprinted improves, re-make the
+  // fingerprints of items you've named from the small picture saved with
+  // each one (FP_VERSION says which way they were made). Entries without a
+  // picture keep their old fingerprint — "probably the same" matching (CLOSE)
+  // usually still recognises them.
+  const FP_VERSION = 2;   // 2: number colours as seen inside Alt1 (green 62,255,0)
+  async function refreshPrints() {
+    let changed = 0;
+    for (const c of catalogue) {
+      if (!c.pic || c.fp === FP_VERSION) continue;
+      try {
+        const bmp = await createImageBitmap(await (await fetch(c.pic)).blob());
+        const cv = new OffscreenCanvas(bmp.width, bmp.height), g = cv.getContext("2d");
+        g.drawImage(bmp, 0, 0);
+        const p = fingerprint(g.getImageData(0, 0, bmp.width, bmp.height));
+        if (p) { if (printDistance(p, c.print) > 0.5) changed++; c.print = p; }
+        c.fp = FP_VERSION;
+      } catch (e) {}
+    }
+    if (changed) saveCatalogue();
+    return changed;
+  }
+
+  function showCatalogueInfo() {
+    const n = catalogue.filter(c => !isSkipped(c.name)).length;
+    const u = catalogue.filter(c => c.name === "(untradeable)").length;
+    document.getElementById("catalogueInfo").textContent =
+      (n ? "I know " + n + " item" + (n === 1 ? "" : "s") + "." : "No items learned yet.") +
+      (u ? " (Plus " + u + " untradeable pictures I skip.)" : "");
+  }
+  showCatalogueInfo();
+  refreshPrints();   // (quietly brings older saved fingerprints up to date)
+  // Buttons that do something you can't undo ask you to click them twice.
+  // (Pop-up "Are you sure?" boxes are blocked in some windows, so the
+  // question goes on the button itself, for 5 seconds.)
+  function clickTwice(button, question, action) {
+    const label = button.textContent;
+    let armed = null;
+    button.addEventListener("click", () => {
+      if (!armed) {
+        button.textContent = question;
+        button.style.color = "var(--red)";
+        button.style.borderColor = "var(--red)";
+        armed = setTimeout(() => { button.textContent = label; button.style.color = ""; button.style.borderColor = ""; armed = null; }, 5000);
+        return;
+      }
+      clearTimeout(armed); armed = null;
+      button.textContent = label; button.style.color = ""; button.style.borderColor = "";
+      action();
+    });
+  }
+  clickTwice(document.getElementById("forgetBtn"), "Click again to forget them all", () => {
+    catalogue = [];
+    saveCatalogue();
+    clearUndo();
+    newCount();
+    catMsg.className = "status ok";
+    catMsg.textContent = "Forgot all items. (A saved catalogue file can bring them back.)";
+  });
+
+  // Save the catalogue to a file (in your Downloads folder), or load one
+  // back — so all your naming work is safe even if Alt1 gets reinstalled.
+  const catMsg = document.getElementById("catMsg");
+  document.getElementById("catSave").addEventListener("click", () => {
+    // (The value history goes in the same file, so one backup keeps everything)
+    const file = new Blob([JSON.stringify({ app: "bank-valuer-catalogue", version: 2, catalogue, history, outfits: outfitState, metal })],
+                          { type: "application/json" });
+    const d = new Date();
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(file);
+    link.download = "bank-catalogue-" + d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") +
+                    "-" + String(d.getDate()).padStart(2, "0") + ".json";
+    document.body.appendChild(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    catMsg.className = "status ok";
+    catMsg.textContent = "✓ Saved " + catalogue.length + " entries and " + history.length + " value saves" +
+      (inAlt1 ? " (Alt1 puts files in Pictures → Screenshots 1)." : " to your Downloads folder.");
+  });
+  const catFile = document.getElementById("catFile");
+  document.getElementById("catLoad").addEventListener("click", () => catFile.click());
+  catFile.addEventListener("change", async () => {
+    const f = catFile.files[0];
+    catFile.value = "";
+    if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      if (data.app !== "bank-valuer-catalogue" || !Array.isArray(data.catalogue)) throw new Error("not ours");
+      // (Choosing the file is the "yes" — no extra question needed)
+      const replaced = catalogue.length;
+      catalogue = data.catalogue;
+      await refreshPrints();
+      saveCatalogue();
+      clearUndo();
+      // Value history in the file is added to what's here (one save per day; the later one wins)
+      let added = 0;
+      if (Array.isArray(data.history)) {
+        const byDay = {};
+        history.concat(data.history).forEach(s => {
+          const d = dayOf(s.t);
+          if (!byDay[d] || s.t > byDay[d].t) byDay[d] = s;
+        });
+        const before = history.length;
+        history = Object.values(byDay).sort((a, b) => a.t < b.t ? -1 : 1);
+        added = history.length - before;
+        saveHistory();
+        showHistory();
+      }
+      // Outfit pieces found / ticked in the file are added to what's here
+      if (data.outfits && typeof data.outfits === "object") {
+        Object.assign(outfitState.found, data.outfits.found || {});
+        Object.assign(outfitState.manual, data.outfits.manual || {});
+        saveOutfitState();
+        loadOutfits().then(showOutfits).catch(() => {});
+      }
+      // The metal bank in the file is used if nothing's typed in here yet
+      if (data.metal && typeof data.metal === "object" && !Object.keys(metal).length) {
+        metal = data.metal;
+        saveMetal();
+        buildMetalPanel();
+      }
+      catMsg.className = "status ok";
+      catMsg.textContent = "✓ Loaded " + data.catalogue.length + " entries" +
+        (replaced ? " (replacing the " + replaced + " you had)" : "") +
+        (added > 0 ? ", plus " + added + " value saves" : "") + ". Scan again to use it.";
+      newCount();
+    } catch (e) {
+      catMsg.className = "status warn";
+      catMsg.textContent = "That file isn't a Bank Valuer catalogue.";
+    }
+  });
+
+  // Which item is this slot? Returns a name, or null if we don't know it yet.
+  function identify(slot) {
+    return identifyHow(slot).name;
+  }
+  // The same, plus how close the match was (d: 0 = identical picture)
+  function identifyHow(slot) {
+    if (!slot.print) return { name: null, d: Infinity };
+    const scored = catalogue.map(c => ({ c, d: printDistance(c.print, slot.print) }));
+    const close = scored.filter(x => x.d < MATCH);
+    if (close.length) {
+      const names = new Set(close.map(x => x.c.name));
+      if (names.size === 1) return { name: close[0].c.name, d: Math.min(...close.map(x => x.d)) };
+      // Several items share this picture: pick the one whose neighbour matches
+      close.sort((a, b) => printDistance(a.c.left, slot.left) - printDistance(b.c.left, slot.left));
+      return { name: close[0].c.name, d: close[0].d };
+    }
+    // No near-perfect match. Pictures can come out a little different from
+    // one scan to the next (colours shift slightly), so also accept the
+    // closest one if it's still close (under CLOSE), and clearly closer
+    // than any other item — at least twice as close. (Tested on an older
+    // screenshot: this found 50 more of your items, all correct, and
+    // refused look-alikes like Clean vs Grimy toadflax.)
+    let best = null, second = null;
+    for (const x of scored) {
+      if (!best || x.d < best.d) {
+        if (best && best.c.name !== x.c.name) second = best;
+        best = x;
+      } else if (x.c.name !== best.c.name && (!second || x.d < second.d)) second = x;
+    }
+    if (best && best.d < CLOSE && (!second || second.d > best.d * 2)) return { name: best.c.name, d: best.d };
+    return { name: null, d: Infinity };
+  }
+
+  // ------------------------------------------------------------
+  // Step 5: Grand Exchange prices and item names
+  // ------------------------------------------------------------
+  // Same sources as the Profit Calculator: the RuneScape Wiki's price
+  // service, and its list of every tradeable item.
+  const priceCache = {};   // item name → { price, volume } (or null if not on the GE)
+
+  // Things that aren't sold on the GE but still have a fixed value
+  const FIXED_PRICES = { "Coins": 1 };
+
+  async function getPrices(names) {
+    const wanted = [...new Set(names)].filter(n => n && !(n in priceCache) && !(n in FIXED_PRICES));
+    for (let i = 0; i < wanted.length; i += 50) {
+      const batch = wanted.slice(i, i + 50);
+      try {
+        const r = await fetch("https://api.weirdgloop.org/exchange/history/rs/latest?name=" +
+                              encodeURIComponent(batch.join("|")));
+        const data = await r.json();
+        batch.forEach(n => { priceCache[n] = data[n] || null; });
+      } catch (e) { return false; }
+    }
+    return true;
+  }
+
+  let geNames = null;
+  async function loadGeNames() {
+    if (geNames) return;
+    try {
+      const r = await fetch("https://runescape.wiki/?title=Module:GEPrices/data.json&action=raw");
+      geNames = new Set(Object.keys(await r.json()).filter(n => !n.startsWith("%")));
+      Object.keys(FIXED_PRICES).forEach(n => geNames.add(n));   // so "Coins" shows up as a suggestion too
+      const list = document.getElementById("geNames");
+      list.innerHTML = [...geNames].sort().map(n => {
+        const o = document.createElement("option"); o.value = n; return o.outerHTML;
+      }).join("");
+    } catch (e) { geNames = null; }
+  }
+
+  // ------------------------------------------------------------
+  // Step 6: Putting it together
+  // ------------------------------------------------------------
+  // Your bank is too big to fit on screen, so bank scans ADD UP: scroll,
+  // scan, scroll, scan... Each bank item is counted once (your bank holds
+  // each item in one place), using its latest quantity.
+  // The backpack always fits on screen, so each backpack scan simply
+  // replaces the last one — and there the same item CAN be in several
+  // slots (e.g. 9 sharks), so those are added together.
+  let counted = { bank: {}, pack: {} };   // item name → { name, qty, icon }
+  let lastPack = [];                      // the slots from the latest backpack scan
+  let toName = [];                        // slots we don't recognise yet
+  let seenBank = [];                      // every bank slot scanned in this count
+  // The metal bank (typed in by hand — see Step 10): item name → quantity.
+  // Unlike scans it isn't cleared by ↺ New count.
+  let metal = {};
+  try { metal = JSON.parse(localStorage.getItem("bankvaluer-metal")) || {}; } catch (e) {}
+  if (!metal || typeof metal !== "object" || Array.isArray(metal)) metal = {};
+  // The coin pouch (typed in by hand, kept like the metal bank): how many coins you carry
+  let pouch = 0;
+  try { pouch = Math.max(0, Number(localStorage.getItem("bankvaluer-pouch")) || 0); } catch (e) {}
+
+  function newCount() {
+    counted = { bank: {}, pack: {} };
+    lastPack = [];
+    toName = [];
+    seenBank = [];
+    showResults();
+    setScanStatus("Started a new count. Open your bank or backpack and scan.", "");
+  }
+  document.getElementById("newCountBtn").addEventListener("click", newCount);
+
+  // Add up the backpack from its latest scan
+  function tallyPack() {
+    counted.pack = {};
+    lastPack.forEach(s => {
+      const name = identify(s);
+      if (!name || isSkipped(name)) return;
+      const it = counted.pack[name] || (counted.pack[name] = { name, qty: 0, icon: s.icon });
+      it.qty += s.qty === null ? 1 : s.qty;
+    });
+  }
+
+  // Put a slot on the "to name" list (unless an identical one is already
+  // there). In the bank, two lookalike items next to different neighbours
+  // are different items; in the backpack, identical pictures are the same item.
+  function needsName(s) {
+    const same = u => printDistance(u.print, s.print) < MATCH &&
+                      (s.where === "pack" || u.where === "pack" || printDistance(u.left, s.left) < MATCH);
+    if (!toName.some(same)) toName.push(s);
+  }
+
+  // what: "bank", "pack" (backpack) or "both" (a screenshot could show either)
+  function processScreen(pixels, what) {
+    const messages = [];
+    let found = false;
+
+    if (what === "bank" || what === "both") {
+      const result = readBank(pixels);
+      if (result && result.slots.length) {
+        found = true;
+        let fresh = 0, unread = 0;
+        // Each item is in your bank only once — so if two slots come out as
+        // the same item, one is a look-alike. Keep the closer match; the other
+        // goes on the "to name" list. (Otherwise e.g. a 1-coin-looking token
+        // could replace your real coin stack.)
+        const bestSlot = {};   // name → { s, d }
+        let skippedEmpty = 0;
+        result.slots.forEach(s => {
+          s.where = "bank";
+          // Not really items: an empty space with just a tab's divider line
+          // across it (no picture left once the line is removed), or a bank
+          // placeholder (a faded item showing "0", kept for something you took out)
+          if (!s.print || s.qty === 0) { skippedEmpty++; return; }
+          seenBank.push(s);   // every picture, even untradeable ones (for the outfit check)
+          if (s.qty === null) unread++;
+          const { name, d } = identifyHow(s);
+          if (isSkipped(name)) return;
+          if (!name) return needsName(s);
+          const other = bestSlot[name];
+          if (!other) bestSlot[name] = { s, d };
+          else if (d < other.d) { needsName(other.s); bestSlot[name] = { s, d }; }
+          else needsName(s);
+        });
+        Object.entries(bestSlot).forEach(([name, { s, d }]) => {
+          const old = counted.bank[name];
+          // A looser match from a later scroll doesn't replace a better one
+          if (old && d > old.d + 3) return;
+          if (!old) fresh++;
+          counted.bank[name] = { name, qty: s.qty === null ? (old ? old.qty : 1) : s.qty, icon: s.icon, d };
+        });
+        messages.push("Bank: read " + (result.slots.length - skippedEmpty) + " slots (" + fresh + " new items counted" +
+          (skippedEmpty ? "; skipped " + skippedEmpty + " empty spaces and placeholders" : "") + ")." +
+          (unread ? " Couldn't read the number on " + unread + " — was the mouse over the bank?" : "") +
+          " Scroll and scan again to add more.");
+      } else if (what === "bank") messages.push("Couldn't find an open bank.");
+    }
+
+    if (what === "pack" || what === "both") {
+      const result = readBackpack(pixels);
+      if (result) {
+        found = true;
+        lastPack = result.slots;
+        lastPack.forEach(s => { s.where = "pack"; const n = identify(s); if (!n) needsName(s); });
+        tallyPack();
+        messages.push("Backpack: " + result.slots.length + " of " + result.total + " slots in use.");
+        // The Coin Pouch, written under the backpack
+        const coins = readCoinPouch(pixels, result.area);
+        if (coins && coins.qty !== undefined) {
+          setPouch(coins.qty);
+          messages.push("👛 Coin pouch: " + gp(coins.qty) + ".");
+        } else if (coins) {
+          pouchToLearn = coins.unknown;
+          messages.push("👛 Couldn't read all of your Coin Pouch number yet — type it into the Coin pouch box once and I'll learn those digits.");
+        }
+      } else if (what === "pack") messages.push("Couldn't find your backpack. Open your bank — your backpack shows on its right-hand side — and try again.");
+    }
+
+    if (!found && !messages.length) messages.push("Couldn't find an open bank in that picture.");
+    setScanStatus((found ? "✓ " : "") + messages.join(" "), found ? "ok" : "warn");
+    if (found) { showResults(); diagBox.style.display = "none"; }
+    else showDiagnostics();
+  }
+
+  // Small helper: draw an icon (ImageData) into a little canvas
+  function iconCanvas(icon) {
+    const c = document.createElement("canvas");
+    c.width = icon.width; c.height = icon.height;
+    c.className = "icon";
+    c.getContext("2d").putImageData(icon, 0, 0);
+    return c;
+  }
+  function gp(n) { return Math.round(n).toLocaleString("en-US"); }
+  function shortGp(n) {
+    const a = Math.abs(n);
+    if (a >= 1e9) return (n / 1e9).toFixed(2) + "B";
+    if (a >= 1e6) return (n / 1e6).toFixed(1) + "M";
+    if (a >= 1e3) return (n / 1e3).toFixed(1) + "K";
+    return String(Math.round(n));
+  }
+
+  // --- Bank codes: one bank count packed into a short piece of text ---
+  // The same format comes from every bank source (the Alt1 scanner today, the
+  // RuneScape plugin later), so the calculator doesn't care where it came from:
+  //   { app: "bank-valuer-counts", saved: "<ISO time>", source: "alt1", items: { "Coins": 123, ... }, metal: {...} }
+  // Packed as "RS3BANK1." + base64url(deflate(JSON)), or "RS3BANK0." + base64url(JSON)
+  // where the browser can't compress. Nothing is sent anywhere: the code
+  // travels only in the link's #part (never sent to the web server) or the clipboard.
+  const BankCode = (() => {
+    const toB64 = bytes => { let s = ""; bytes.forEach(b => s += String.fromCharCode(b));
+      return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
+    const fromB64 = t => { t = t.replace(/-/g, "+").replace(/_/g, "/"); while (t.length % 4) t += "=";
+      const s = atob(t), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b; };
+    const pipe = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+    async function encode(data) {
+      const raw = new TextEncoder().encode(JSON.stringify(data));
+      if (typeof CompressionStream === "function") {
+        try { return "RS3BANK1." + toB64(await pipe(raw, new CompressionStream("deflate-raw"))); } catch (e) {}
+      }
+      return "RS3BANK0." + toB64(raw);
+    }
+    async function decode(text) {
+      const m = String(text || "").trim().match(/RS3BANK([01])\.([A-Za-z0-9_-]+)/);
+      if (!m) throw new Error("not a bank code");
+      let bytes = fromB64(m[2]);
+      if (m[1] === "1") bytes = await pipe(bytes, new DecompressionStream("deflate-raw"));
+      const data = JSON.parse(new TextDecoder().decode(bytes));
+      if (!data || typeof data.items !== "object" || Array.isArray(data.items)) throw new Error("no items in it");
+      const items = {};
+      Object.entries(data.items).forEach(([k, v]) => { const n = Math.floor(Number(v)); if (k && n > 0) items[String(k).slice(0, 120)] = n; });
+      const metal = {};
+      if (data.metal && typeof data.metal === "object")
+        Object.entries(data.metal).forEach(([k, v]) => { const n = Math.floor(Number(v)); if (k && n > 0) metal[String(k).slice(0, 120)] = n; });
+      return { app: "bank-valuer-counts", saved: isNaN(Date.parse(data.saved)) ? new Date().toISOString() : data.saved,
+               source: String(data.source || "unknown").slice(0, 20), items, metal };
+    }
+    return { encode, decode };
+  })();
+
+  // Gets the latest count ready for the Profit Calculator. Nothing is uploaded:
+  // it's kept in this browser (the calculator reads it when it's opened inside Alt1 too)
+  // and packed into a bank code for the calculator in your normal browser.
+  const CALC_URL = new URL("../index.html", location.href).href;
+  let lastBankCode = "";
+  async function shareCounts(items) {
+    if (!items.length) return;
+    // Only once the bank or backpack has been scanned (a metal-bank-only count isn't a full count)
+    if (!Object.keys(counted.bank).length && !Object.keys(counted.pack).length) return;
+    const counts = {};
+    items.forEach(it => { counts[it.name] = it.qty; });
+    const data = { app: "bank-valuer-counts", saved: new Date().toISOString(), source: "alt1", items: counts, metal };
+    try { localStorage.setItem("rs3profit-bank", JSON.stringify(data)); } catch (e) {}
+    const note = document.getElementById("shareNote");
+    try { lastBankCode = await BankCode.encode(data); } catch (e) { lastBankCode = ""; }
+    document.getElementById("handoffRow").style.display = lastBankCode ? "" : "none";
+    note.textContent = "✓ " + Object.keys(counts).length + " items ready for the Profit Calculator. Nothing has left your computer.";
+    note.className = "status ok";
+  }
+  document.getElementById("openCalcBtn").addEventListener("click", () => {
+    if (!lastBankCode) return;
+    const url = CALC_URL + "#bank=" + lastBankCode;
+    if (inAlt1 && typeof alt1.openBrowser === "function") alt1.openBrowser(url);
+    else window.open(url, "_blank", "noopener");
+  });
+  document.getElementById("copyCodeBtn").addEventListener("click", async () => {
+    if (!lastBankCode) return;
+    const note = document.getElementById("shareNote");
+    let ok = false;
+    try { await navigator.clipboard.writeText(lastBankCode); ok = true; } catch (e) {}
+    if (!ok) {
+      const t = document.createElement("textarea");
+      t.value = lastBankCode; document.body.appendChild(t); t.select();
+      try { ok = document.execCommand("copy"); } catch (e) {}
+      t.remove();
+    }
+    note.textContent = ok ? "✓ Copied. In the calculator, press 🏦 Paste bank code and paste it." : "⚠ Couldn't copy here — use 📊 Open in the Profit Calculator instead.";
+    note.className = "status" + (ok ? " ok" : " warn");
+  });
+
+  async function showResults() {
+    const unknown = toName;
+
+    // Combine bank, backpack and metal bank: one row per item, remembering where it is
+    const merged = {};
+    const add = (name, qty, where, icon) => {
+      const m = merged[name] || (merged[name] = { name, qty: 0, bank: 0, pack: 0, metal: 0, pouch: 0, icon: null });
+      m.qty += qty;
+      m[where] += qty;
+      if (icon && !m.icon) m.icon = icon;
+    };
+    for (const where of ["bank", "pack"]) Object.values(counted[where]).forEach(it => add(it.name, it.qty, where, it.icon));
+    Object.entries(metal).forEach(([name, qty]) => { if (qty > 0) add(name, qty, "metal", null); });
+    if (pouch > 0) add("Coins", pouch, "pouch", null);
+    await getPrices(Object.keys(merged));
+    const priceOf = name => name in FIXED_PRICES ? FIXED_PRICES[name] : (priceCache[name] ? priceCache[name].price : null);
+    const items = Object.values(merged).map(it => {
+      const each = priceOf(it.name);
+      return { ...it, each, total: each === null ? 0 : each * it.qty };
+    }).sort((a, b) => b.total - a.total);
+    const total = items.reduce((sum, it) => sum + it.total, 0);
+    const partTotal = where => items.reduce((sum, it) => sum + (it.each === null ? 0 : it.each * it[where]), 0);
+    const bankTotal = partTotal("bank"), packTotal = partTotal("pack"), metalTotal = partTotal("metal"), pouchTotal = partTotal("pouch");
+    current = { items, total, bank: bankTotal, pack: packTotal, metal: metalTotal };   // for "Save today's value" and Sell watch
+    showMetalTotal();
+    shareCounts(items);
+    document.getElementById("sellPanel").style.display = items.length ? "block" : "none";
+    document.getElementById("makePanel").style.display = items.length ? "block" : "none";
+
+    // Total
+    document.getElementById("resultsPanel").style.display = (items.length || unknown.length) ? "block" : "none";
+    document.getElementById("totalValue").textContent = shortGp(total) + " gp";
+    // Coins are counted at 1 gp each — shown separately so you can see what your items are worth
+    const coins = items.filter(it => it.name === "Coins").reduce((s, it) => s + it.total, 0);
+    document.getElementById("totalNote").textContent =
+      (coins ? "🪙 Coins " + shortGp(coins) + " · 📦 Items " + shortGp(total - coins) + " — " : "") +
+      "🏦 Bank " + shortGp(bankTotal) + " · 🎒 Backpack " + shortGp(packTotal) +
+      (metalTotal ? " · ⚒ Metal bank " + shortGp(metalTotal) : "") +
+      (pouchTotal ? " · 👛 Coin pouch " + shortGp(pouchTotal) : "") +
+      " — " + gp(total) + " gp from " + items.length + " items" +
+      (unknown.length ? ", plus " + unknown.length + " not named yet." : ".");
+
+    // Item list
+    document.getElementById("itemsPanel").style.display = items.length ? "block" : "none";
+    renderItemRows();
+
+    // Items that need naming (shown a page at a time)
+    const ul = document.getElementById("unknownList");
+    document.getElementById("unknownPanel").style.display = unknown.length ? "block" : "none";
+    document.getElementById("unknownCount").textContent = unknown.length ? "(" + unknown.length + " left)" : "";
+    ul.innerHTML = "";
+    if (unknown.length) { loadGeNames(); await loadSpriteIndex(); }
+    unknown.slice(0, namingPage).forEach(s => {
+      const div = document.createElement("div");
+      div.className = "unknown";
+      div.appendChild(iconCanvas(s.icon));
+      const right = document.createElement("div");
+      right.className = "unknown-right";
+      // "Looks like…" — the closest-looking items from the wiki's pictures
+      const sugg = document.createElement("div");
+      sugg.className = "suggestions";
+      suggest(s).forEach(name => {
+        const b = document.createElement("button");
+        b.className = "sugg";
+        b.title = name;
+        const im = document.createElement("img");
+        im.src = wikiImage(name);
+        im.alt = "";
+        const label = document.createElement("span");
+        label.textContent = name;
+        b.append(im, label);
+        b.addEventListener("click", () => learn(s, name));
+        sugg.appendChild(b);
+      });
+      const row = document.createElement("div");
+      row.className = "row";
+      const input = document.createElement("input");
+      input.type = "text";
+      input.placeholder = "Item name (×" + (s.qty === null ? "?" : gp(s.qty)) + ")";
+      const picker = namePicker(input);
+      const save = document.createElement("button");
+      save.className = "plain-btn"; save.textContent = "Save";
+      const skip = document.createElement("button");
+      skip.className = "plain-btn"; skip.textContent = "Ignore"; skip.title = "Not an item (e.g. an empty slot or placeholder)";
+      const note = document.createElement("div");
+      note.className = "status";
+      let warned = "";
+      save.addEventListener("click", () => {
+        let name = input.value.trim();
+        if (!name) return;
+        // Fix the capitals if it matches a GE item ("coins" → "Coins")
+        if (geNames && !geNames.has(name)) {
+          const match = [...geNames].find(n => n.toLowerCase() === name.toLowerCase());
+          if (match) name = match;
+        }
+        // Not a GE item? Say so once, and save if they press Save again
+        if (geNames && !geNames.has(name) && warned !== name) {
+          warned = name;
+          note.className = "status warn";
+          note.textContent = "\"" + name + "\" isn't sold on the Grand Exchange, so it won't have a value. " +
+                             "Press Save again to keep it anyway.";
+          return;
+        }
+        learn(s, name);
+      });
+      skip.addEventListener("click", () => learn(s, "(ignore)"));
+      input.addEventListener("keydown", e => { if (e.key === "Enter") save.click(); });
+      row.append(picker, save, skip);
+      right.append(sugg, row, note);
+      div.appendChild(right);
+      ul.appendChild(div);
+    });
+    const more = document.getElementById("moreBtn");
+    more.style.display = unknown.length > namingPage ? "inline-block" : "none";
+  }
+
+  // --- The drop-down list of item names under each name box ---
+  // As you type, it lists matching Grand Exchange names (names that start
+  // with what you typed come first). Click one, or use ↑ ↓ and Enter.
+  // Items already found in this count are left out, like the picture suggestions.
+  function namePicker(input) {
+    const wrap = document.createElement("div");
+    wrap.className = "picker";
+    const list = document.createElement("div");
+    list.className = "picker-list";
+    list.style.display = "none";
+    wrap.append(input, list);
+    let shown = [], on = -1;
+    function close() { list.style.display = "none"; shown = []; on = -1; }
+    function choose(name) { input.value = name; close(); input.focus(); }
+    function highlight(i) {
+      on = i;
+      [...list.children].forEach((d, j) => d.classList.toggle("on", j === on));
+      if (list.children[on]) list.children[on].scrollIntoView({ block: "nearest" });
+    }
+    function update() {
+      const typed = input.value.trim().toLowerCase();
+      if (!typed || !geNames) return close();
+      const named = alreadyFound();
+      const starts = [], contains = [];
+      for (const n of geNames) {
+        if (named.has(n)) continue;
+        const l = n.toLowerCase();
+        if (l.startsWith(typed)) starts.push(n); else if (l.includes(typed)) contains.push(n);
+      }
+      shown = starts.sort().concat(contains.sort()).slice(0, 50);
+      if (!shown.length) return close();
+      list.innerHTML = "";
+      shown.forEach(n => {
+        const d = document.createElement("div");
+        d.textContent = n;
+        // mousedown (not click), so it happens before the box loses focus
+        d.addEventListener("mousedown", e => { e.preventDefault(); choose(n); });
+        list.appendChild(d);
+      });
+      list.style.display = "block";
+      highlight(-1);
+    }
+    input.addEventListener("input", () => { loadGeNames().then(update); });
+    input.addEventListener("blur", close);
+    input.addEventListener("keydown", e => {
+      if (!shown.length) return;
+      if (e.key === "ArrowDown") { e.preventDefault(); highlight(Math.min(on + 1, shown.length - 1)); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); highlight(Math.max(on - 1, 0)); }
+      else if (e.key === "Escape") close();
+      else if (e.key === "Enter" && on >= 0) {
+        // Enter on a highlighted name fills it in; press Enter again to save
+        e.preventDefault(); e.stopImmediatePropagation();
+        choose(shown[on]);
+      }
+    });
+    return wrap;
+  }
+
+  // Names to leave out of the suggestions: items already found in THIS
+  // count of your bank (each bank item is in one place, so another slot
+  // can't be it). Items you've named before but that weren't recognised
+  // this time are still offered — the picture might just look a little different.
+  function alreadyFound() {
+    return new Set(Object.keys(counted.bank));
+  }
+
+  // --- The item table, in the order you picked ---
+  // (Your choice is remembered for next time.)
+  const sortBox = document.getElementById("itemSort");
+  try { const saved = localStorage.getItem("bankvaluer-sort"); if (saved) sortBox.value = saved; } catch (e) {}
+  const SORTS = {
+    total: (a, b) => b.total - a.total,
+    qty:   (a, b) => b.qty - a.qty,
+    each:  (a, b) => (b.each ?? -1) - (a.each ?? -1),
+    name:  (a, b) => a.name.localeCompare(b.name)
+  };
+  function renderItemRows() {
+    const rows = document.getElementById("itemRows");
+    rows.innerHTML = "";
+    if (!current) return;
+    const sorted = current.items.slice().sort(SORTS[sortBox.value] || SORTS.total);
+    // Underline the column it's sorted by
+    document.querySelectorAll("#itemsPanel th.sortable").forEach(th =>
+      th.style.textDecoration = th.dataset.sort === sortBox.value ? "underline" : "");
+    sorted.forEach(it => {
+      const tr = document.createElement("tr");
+      const iconTd = document.createElement("td"); iconTd.className = "icon";
+      if (it.icon) iconTd.appendChild(iconCanvas(it.icon));
+      else {   // metal bank items have no scanned picture — use the wiki's
+        const im = document.createElement("img");
+        im.className = "icon"; im.src = wikiImage(it.name); im.alt = "";
+        iconTd.appendChild(im);
+      }
+      tr.appendChild(iconTd);
+      tr.insertAdjacentHTML("beforeend",
+        '<td class="name"></td><td>' + gp(it.qty) + '</td>' +
+        '<td>' + (it.each === null ? '<span class="muted">not on GE</span>' : gp(it.each)) + '</td>' +
+        '<td>' + (it.each === null ? '–' : shortGp(it.total)) + '</td>');
+      tr.querySelector(".name").textContent = it.name;
+      // Show where it is when it's (also) in the backpack, metal bank or coin pouch
+      if (it.pack || it.metal || it.pouch) {
+        const where = document.createElement("div");
+        where.className = "muted";
+        where.style.fontSize = ".75rem";
+        const parts = [];
+        if (it.bank) parts.push("bank " + gp(it.bank));
+        if (it.pack) parts.push("backpack " + gp(it.pack));
+        if (it.metal) parts.push("metal bank " + gp(it.metal));
+        if (it.pouch) parts.push("coin pouch " + gp(it.pouch));
+        where.textContent = parts.length > 1 ? parts.join(" · ") : it.pack ? "🎒 backpack" : it.pouch ? "👛 coin pouch" : "⚒ metal bank";
+        tr.querySelector(".name").appendChild(where);
+      }
+      rows.appendChild(tr);
+    });
+  }
+  function setSort(how) {
+    sortBox.value = how;
+    try { localStorage.setItem("bankvaluer-sort", how); } catch (e) {}
+    renderItemRows();
+  }
+  sortBox.addEventListener("change", () => setSort(sortBox.value));
+  // Clicking a column heading sorts by it too
+  document.querySelectorAll("#itemsPanel th.sortable").forEach(th =>
+    th.addEventListener("click", () => setSort(th.dataset.sort)));
+
+  let namingPage = 15;   // how many "new items" to show at once
+  document.getElementById("moreBtn").addEventListener("click", () => { namingPage += 15; showResults(); });
+
+  // --- "Looks like…" suggestions ---
+  // item-prints.json (in this folder) has a fingerprint of every Grand
+  // Exchange item's picture from the RuneScape Wiki: its colours, and its
+  // outline. Lookalikes still happen, so it suggests rather than names —
+  // but the right one is usually first. (Jagex's own GE website icons were
+  // tried too, and matched worse.)
+  // Stackable things (seeds, arrows, runes…) look different depending on
+  // how many you have, so they have up to 5 pictures, saved as "Name#1"…"Name#5".
+  // Coins work the same way ("Coins#1" … "Coins#10000").
+  let spriteIndex = null;
+  async function loadSpriteIndex() {
+    if (spriteIndex) return;
+    try { spriteIndex = await (await fetch("./item-prints.json")).json(); } catch (e) { spriteIndex = {}; }
+    // The wiki's coin pictures (Coins_1.png … Coins_10000.png), turned into fingerprints
+    for (const n of STACK_SIZES) {
+      try {
+        const bmp = await createImageBitmap(await (await fetch("https://runescape.wiki/images/Coins_" + n + ".png")).blob());
+        const c = new OffscreenCanvas(bmp.width, bmp.height);
+        const g = c.getContext("2d");
+        g.drawImage(bmp, 0, 0);
+        const img = g.getImageData(0, 0, bmp.width, bmp.height);
+        const p = spritePrint(img);
+        if (p) { p.shape = spriteShape(img); spriteIndex["Coins#" + n] = p; }
+      } catch (e) {}
+    }
+    calibrate();
+  }
+  // Fingerprint of a wiki picture (see-through background instead of bank brown)
+  function spritePrint(img) {
+    const W = img.width, H = img.height, a = img.data;
+    const use = (x, y) => { const i = (y * W + x) * 4; return a[i + 3] >= 128 && a[i] + a[i + 1] + a[i + 2] >= 15; };
+    let x0 = W, x1 = -1, y0 = H, y1 = -1;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++)
+      if (use(x, y)) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 < 0) return null;
+    const N = 8, v = [];
+    for (let gy = 0; gy < N; gy++) for (let gx = 0; gx < N; gx++) {
+      const ax = x0 + (x1 - x0 + 1) * gx / N, bx = x0 + (x1 - x0 + 1) * (gx + 1) / N;
+      const ay = y0 + (y1 - y0 + 1) * gy / N, by = y0 + (y1 - y0 + 1) * (gy + 1) / N;
+      let r = 0, g = 0, b = 0, n = 0;
+      for (let y = Math.floor(ay); y < Math.ceil(by); y++) for (let x = Math.floor(ax); x < Math.ceil(bx); x++) {
+        if (!use(x, y)) continue;
+        const i = (y * W + x) * 4; r += a[i]; g += a[i + 1]; b += a[i + 2]; n++;
+      }
+      v.push(n ? Math.round(r / n) : -1, n ? Math.round(g / n) : -1, n ? Math.round(b / n) : -1);
+    }
+    return { w: x1 - x0 + 1, h: y1 - y0 + 1, v };
+  }
+  // --- Comparing SHAPES ---
+  // The wiki's pictures are drawn at exactly the same size as the game's,
+  // so we can lay an item's outline over each wiki picture's outline and
+  // count how much they overlap. Shape matters most; colour only helps
+  // tell apart same-shaped items (feathers, talismans…). The game draws
+  // things brighter than the wiki, so colour is compared as a mix of
+  // red/green/blue (the hue), not by brightness.
+  // (Tested on 30 of your named items: right answer first for 25, and
+  // always in the top 10 — colour alone managed 7 and 16.)
+  //
+  // An outline is a grid around the picture, 1px bigger on each side:
+  // 1 = part of the item, 0 = empty, 2 = can't tell (under the number).
+  function itemShape(box) {
+    const P = box.width, a = box.data, top = Math.round(P * 0.4);
+    const lineRow = [];      // divider lines under tab headings (see fingerprint)
+    for (let y = 0; y < P; y++) {
+      const i0 = y * P * 4;
+      let same = 0;
+      for (let x = 0; x < P; x++) {
+        const i = (y * P + x) * 4;
+        if (Math.abs(a[i] - a[i0]) <= 4 && Math.abs(a[i + 1] - a[i0 + 1]) <= 4 && Math.abs(a[i + 2] - a[i0 + 2]) <= 4) same++;
+      }
+      lineRow.push(same >= P * 0.9 && !isBgPx(a, i0));
+    }
+    const isText = (i, y) => y < top && (isTextPx(a, i) || a[i] + a[i + 1] + a[i + 2] < 15);
+    let x0 = P, x1 = -1, y0 = P, y1 = -1;      // edges of the coloured part, as in fingerprint()
+    for (let y = 0; y < P; y++) for (let x = 0; x < P; x++) {
+      const i = (y * P + x) * 4;
+      if (lineRow[y] || isBgPx(a, i) || a[i] + a[i + 1] + a[i + 2] < 15 || isText(i, y)) continue;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    if (x1 < 0) return null;
+    const w = x1 - x0 + 3, h = y1 - y0 + 3, m = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const px = x0 - 1 + x, py = y0 - 1 + y;
+      if (px < 0 || py < 0 || px >= P || py >= P) continue;
+      const i = (py * P + px) * 4;
+      m[y * w + x] = lineRow[py] || isText(i, py) ? 2 : isBgPx(a, i) ? 0 : 1;
+    }
+    return { w, h, m };
+  }
+  // The same, for a wiki picture (see-through background)
+  function spriteShape(img) {
+    const W = img.width, H = img.height, a = img.data;
+    const solid = (x, y) => x >= 0 && y >= 0 && x < W && y < H && a[(y * W + x) * 4 + 3] >= 128;
+    let x0 = W, x1 = -1, y0 = H, y1 = -1;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4;
+      if (a[i + 3] < 128 || a[i] + a[i + 1] + a[i + 2] < 15) continue;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    if (x1 < 0) return null;
+    const w = x1 - x0 + 3, h = y1 - y0 + 3, m = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) m[y * w + x] = solid(x0 - 1 + x, y0 - 1 + y) ? 1 : 0;
+    return { w, h, m };
+  }
+  // item-prints.json stores each outline packed as "width,height,bits"
+  function unpackShape(text) {
+    const [w, h, b64] = text.split(",");
+    const bytes = atob(b64), m = new Uint8Array(w * h);
+    for (let i = 0; i < m.length; i++) m[i] = (bytes.charCodeAt(i >> 3) >> (i & 7)) & 1;
+    return { w: +w, h: +h, m };
+  }
+  // 0 = same outline, 1 = no overlap at all. Tries nudging by 1 pixel.
+  function shapeDistance(g, s) {
+    if (Math.abs(s.w - g.w) + Math.abs(s.h - g.h) > 8) return 1;   // far too different in size
+    let best = 1;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      let both = 0, either = 0;
+      for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) {
+        const gv = g.m[y * g.w + x];
+        if (gv === 2) continue;
+        const sx = x + dx, sy = y + dy;
+        const sv = sx >= 0 && sy >= 0 && sx < s.w && sy < s.h ? s.m[sy * s.w + sx] : 0;
+        if (gv || sv) either++;
+        if (gv && sv) both++;
+      }
+      // wiki pixels that stick out past the game picture count against it too
+      for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
+        const gx = x - dx, gy = y - dy;
+        if ((gx < 0 || gy < 0 || gx >= g.w || gy >= g.h) && s.m[y * s.w + x]) either++;
+      }
+      if (either) best = Math.min(best, 1 - both / either);
+    }
+    return best;
+  }
+  // Hue of each of the 64 squares in a fingerprint (brightness removed)
+  function hues(p) {
+    const out = [];
+    for (let i = 0; i < p.v.length; i += 3) {
+      if (p.v[i] < 0) { out.push(-1, -1); continue; }
+      const sum = p.v[i] + p.v[i + 1] + p.v[i + 2] + 30;
+      out.push(p.v[i] / sum, p.v[i + 1] / sum);
+    }
+    return out;
+  }
+  function hueDistance(a, b) {
+    let sum = 0, n = 0;
+    for (let i = 0; i < a.length; i += 2) {
+      if (a[i] < 0 || b[i] < 0) continue;
+      sum += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]);
+      n++;
+    }
+    return n ? sum / n : 1;
+  }
+  function colourDistance(a, b) {   // like printDistance's colour part
+    let sum = 0, n = 0;
+    for (let i = 0; i < a.length; i++) {
+      if (a[i] < 0 && b[i] < 0) continue;
+      sum += (a[i] < 0 || b[i] < 0) ? 120 : Math.abs(a[i] - b[i]);
+      n++;
+    }
+    return n ? sum / n : 120;
+  }
+
+  // --- Learning your game's colours ---
+  // The game draws items brighter than the wiki does. Every item you name
+  // is an example of "this game colour = that wiki colour", so the app
+  // works out the conversion from your own catalogue, and updates it each
+  // time you name something. COLOUR_START is the conversion learned from
+  // the first 376 items you named, used until you've named 20 here.
+  // Each list: the wiki brightness for game brightness 4, 12, 20 … 252
+  // (red, green, blue).
+  const COLOUR_START = [
+    [0,5,10,13,16,21,26,30,35,40,46,51,54,59,63,68,73,77,82,86,91,96,100,105,110,115,120,125,130,137,144,173],
+    [0,6,9,12,16,20,23,31,36,41,45,49,54,59,63,68,73,77,82,87,91,96,100,105,110,115,119,124,130,136,143,172],
+    [0,6,9,13,16,20,24,31,35,40,45,49,54,59,63,68,73,77,82,87,92,96,100,106,110,115,119,124,129,135,142,172]
+  ];
+  let colourCurve = COLOUR_START;
+  let curveFrom = 0;   // how many of your named items the conversion was learned from
+  function calibrate() {
+    if (!spriteIndex) return;
+    const bins = [0, 1, 2].map(() => Array.from({ length: 32 }, () => []));
+    let used = 0;
+    for (const c of catalogue) {
+      if (!c.print || isSkipped(c.name)) continue;
+      // The wiki picture for that name (for stacks: the one closest in size)
+      let wiki = null, best = Infinity;
+      for (const key of pictureKeys(c.name)) {
+        const q = spriteIndex[key], d = Math.abs(q.w - c.print.w) + Math.abs(q.h - c.print.h);
+        if (d < best) { best = d; wiki = q; }
+      }
+      if (!wiki || best > 3) continue;   // too different to compare
+      used++;
+      for (let i = 0; i < c.print.v.length; i++)
+        if (c.print.v[i] >= 0 && wiki.v[i] >= 0) bins[i % 3][c.print.v[i] >> 3].push(wiki.v[i]);
+    }
+    const info = document.getElementById("learnInfo");
+    if (used < 20) {
+      colourCurve = COLOUR_START; curveFrom = 0;
+      info.textContent = "🎨 Suggestions use built-in colour settings until you've named 20 items (" + used + " so far).";
+      return;
+    }
+    info.textContent = "🎨 Suggestions have learned your game's colours from " + used + " of your named items.";
+    // The middle value in each brightness band; fill empty bands in between
+    colourCurve = bins.map((channel, ch) => {
+      const mid = channel.map(b => b.length >= 5 ? b.sort((x, y) => x - y)[b.length >> 1] : null);
+      const out = mid.map((v, i) => v !== null ? v : COLOUR_START[ch][i]);
+      for (let i = 1; i < 32; i++) if (out[i] < out[i - 1]) out[i] = out[i - 1];   // brighter stays brighter
+      return out;
+    });
+    curveFrom = used;
+  }
+  function toWikiColours(v) {
+    return v.map((x, i) => {
+      if (x < 0) return -1;
+      const ch = colourCurve[i % 3], f = x / 8 - 0.5;
+      const a = Math.max(0, Math.min(31, Math.floor(f))), b = Math.min(31, a + 1), w = Math.max(0, Math.min(1, f - a));
+      return ch[a] * (1 - w) + ch[b] * w;
+    });
+  }
+
+  // The 10 closest-looking items.
+  // Step 1 (slow, done once per slot): compare outlines with every wiki
+  // picture and keep the 300 best. Step 2 (quick, redone as the app
+  // learns your colours): sort those by outline + colour.
+  // (Tested on 376 of your named items: the right one came first for 322
+  // and was in the top 10 for 348.)
+  function suggest(slot) {
+    if (!spriteIndex || !slot.print) return [];
+    if (!slot.shortlist) {
+      const shape = itemShape(slot.icon), all = [];
+      for (const key in spriteIndex) {
+        const q = spriteIndex[key];
+        if (!q.shape && q.s) q.shape = unpackShape(q.s);
+        const d = (shape && q.shape ? shapeDistance(shape, q.shape) : 1) +
+                  (Math.abs(slot.print.w - q.w) + Math.abs(slot.print.h - q.h)) * 0.01;
+        all.push({ key, d });
+      }
+      all.sort((a, b) => a.d - b.d);
+      slot.shortlist = all.slice(0, 300);
+    }
+    const mine = toWikiColours(slot.print.v), myHues = hues(slot.print);
+    const named = alreadyFound();
+    const best = {};
+    for (const { key, d } of slot.shortlist) {
+      const name = key.split("#")[0];
+      if (named.has(name)) continue;
+      const q = spriteIndex[key];
+      if (!q.hues) q.hues = hues(q);
+      const score = d + colourDistance(mine, q.v) * 0.004 + hueDistance(myHues, q.hues) * 0.25;
+      if (!(name in best) || score < best[name]) best[name] = score;
+    }
+    return Object.keys(best).sort((a, b) => best[a] - best[b]).slice(0, 10);
+  }
+  // The pictures we have for an item: "Name", and/or its stack pictures "Name#1"…
+  const STACK_SIZES = [1, 2, 3, 4, 5, 25, 100, 250, 1000, 10000];
+  function pictureKeys(name) {
+    if (!spriteIndex) return [];
+    return [name, ...STACK_SIZES.map(k => name + "#" + k)].filter(key => key in spriteIndex);
+  }
+  // Web address of an item's wiki picture ("Willow seed" → Willow_seed_5.png
+  // when it only has stack pictures; "/" in names becomes "-" in file names)
+  function wikiImage(name) {
+    const keys = pictureKeys(name);
+    let file = keys.includes(name) || !keys.length ? name : keys[keys.length - 1];
+    if (name === "Coins") file = "Coins#10000";
+    file = file.replace("#", "_").replace(/\//g, "-").replace(/ /g, "_");
+    return "https://runescape.wiki/images/" + encodeURIComponent(file + ".png");
+  }
+
+  // Remember a newly named item, count it, and take it off the to-name list
+  // A small copy of a slot's picture, kept with each name so your names can
+  // be carried over if the way pictures are fingerprinted ever improves
+  function slotPicture(slot) {
+    try {
+      const c = document.createElement("canvas");
+      c.width = slot.icon.width; c.height = slot.icon.height;
+      c.getContext("2d").putImageData(slot.icon, 0, 0);
+      return c.toDataURL("image/png");
+    } catch (e) { return null; }
+  }
+  function learn(slot, name) {
+    catalogue.push({ name, print: slot.print, left: slot.left, pic: slotPicture(slot), fp: FP_VERSION });
+    saveCatalogue();
+    // Anything else on the list that's now recognised comes off it too
+    const removed = toName.filter(u => u === slot || identify(u) !== null);
+    toName = toName.filter(u => !removed.includes(u));
+    remember({ entries: 1, slots: removed, name });
+    if (!isSkipped(name) && slot.where === "bank") counted.bank[name] = { name, qty: slot.qty === null ? 1 : slot.qty, icon: slot.icon };
+    tallyPack();
+    showResults();
+  }
+
+  // ------------------------------------------------------------
+  // Step 6: Value history
+  // ------------------------------------------------------------
+  // Each save remembers the date, the totals, and every item's quantity
+  // and price that day: { t, total, bank, pack, items: { name: [qty, price] } }.
+  // Comparing two saves shows what changed — and whether it was because
+  // you gained/used items, or because Grand Exchange prices moved.
+  let current = null;   // the latest count (filled in by showResults)
+  let history = [];
+  try { history = JSON.parse(localStorage.getItem("bankvaluer-history")) || []; } catch (e) {}
+  if (!Array.isArray(history)) history = [];
+  const histMsg = document.getElementById("histMsg");
+  function saveHistory() {
+    try { localStorage.setItem("bankvaluer-history", JSON.stringify(history)); }
+    catch (e) { histMsg.className = "status warn"; histMsg.textContent = "⚠ Couldn't save the history in this browser. Press 💾 Save catalogue to keep it in a file."; }
+  }
+  const dayOf = t => t.slice(0, 10);
+  function niceDate(t) {
+    return new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  }
+  function signedGp(n) { return (n >= 0 ? "+" : "−") + shortGp(Math.abs(n)); }
+
+  document.getElementById("snapBtn").addEventListener("click", () => {
+    if (!current || !current.items.length) {
+      histMsg.className = "status warn";
+      histMsg.textContent = "Scan your bank first — there's nothing counted yet.";
+      return;
+    }
+    const snap = { t: new Date().toISOString(), total: Math.round(current.total),
+                   bank: Math.round(current.bank), pack: Math.round(current.pack),
+                   metal: Math.round(current.metal || 0), items: {} };
+    current.items.forEach(it => { snap.items[it.name] = [it.qty, it.each]; });
+    const today = dayOf(snap.t);
+    const replaced = history.length && dayOf(history[history.length - 1].t) === today;
+    if (replaced) history[history.length - 1] = snap; else history.push(snap);
+    saveHistory();
+    histMsg.className = "status ok";
+    histMsg.textContent = "✓ " + (replaced ? "Updated" : "Saved") + " today's value: " + shortGp(snap.total) +
+                          " gp (" + current.items.length + " items).";
+    showHistory();
+  });
+
+  function showHistory() {
+    const chart = document.getElementById("histChart");
+    const movers = document.getElementById("histMovers");
+    const list = document.getElementById("histList");
+    chart.innerHTML = movers.innerHTML = list.innerHTML = "";
+    if (!history.length) {
+      list.innerHTML = '<div class="status">No saved values yet.</div>';
+      return;
+    }
+
+    // The chart: one dot per save, joined by a line
+    if (history.length >= 2) {
+      // Drawn at the panel's actual width, so the writing isn't stretched
+      const W = Math.max(250, Math.round(chart.clientWidth || 400)), H = 120, padL = 6, padR = 6, padT = 8, padB = 18;
+      const totals = history.map(s => s.total);
+      const lo = Math.min(...totals), hi = Math.max(...totals), span = hi - lo || 1;
+      const t0 = new Date(history[0].t).getTime(), t1 = new Date(history[history.length - 1].t).getTime(), tspan = t1 - t0 || 1;
+      const pts = history.map(s => [
+        padL + (new Date(s.t).getTime() - t0) / tspan * (W - padL - padR),
+        padT + (1 - (s.total - lo) / span) * (H - padT - padB)
+      ]);
+      chart.innerHTML =
+        '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Bank value over time">' +
+        '<polyline fill="none" stroke="var(--gold)" stroke-width="2" points="' + pts.map(p => p.join(",")).join(" ") + '"/>' +
+        pts.map(p => '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="3" fill="var(--gold)"/>').join("") +
+        '<text x="' + padL + '" y="' + (H - 4) + '" fill="var(--muted)" font-size="10">' + niceDate(history[0].t) + '</text>' +
+        '<text x="' + (W - padR) + '" y="' + (H - 4) + '" fill="var(--muted)" font-size="10" text-anchor="end">' +
+        niceDate(history[history.length - 1].t) + '</text></svg>' +
+        '<div class="status" style="margin:2px 0 0">Highest ' + shortGp(hi) + ' · lowest ' + shortGp(lo) + '</div>';
+    }
+
+    // Biggest changes between the last two saves
+    if (history.length >= 2) {
+      const a = history[history.length - 2], b = history[history.length - 1];
+      const rows = [];
+      let fromItems = 0, fromPrices = 0;
+      new Set([...Object.keys(a.items), ...Object.keys(b.items)]).forEach(name => {
+        const [q0, p0] = a.items[name] || [0, null];
+        const [q1, p1] = b.items[name] || [0, null];
+        const pNow = p1 ?? p0 ?? 0, pThen = p0 ?? p1 ?? 0;
+        const byQty = (q1 - q0) * pNow;            // you gained or used some
+        const byPrice = q0 * (pNow - pThen);       // the price moved on what you already had
+        fromItems += byQty; fromPrices += byPrice;
+        if (byQty || byPrice) rows.push({ name, q0, q1, pThen, pNow, byQty, byPrice, change: byQty + byPrice });
+      });
+      rows.sort((x, y) => Math.abs(y.change) - Math.abs(x.change));
+      const cls = n => n >= 0 ? "up" : "down";
+      const diff = fromItems + fromPrices;
+      let html = '<div class="status" style="margin-top:8px">Since ' + niceDate(a.t) + ': <b class="' + cls(diff) + '">' +
+        signedGp(diff) + '</b> — items gained/used <span class="' + cls(fromItems) + '">' + signedGp(fromItems) +
+        '</span>, price changes <span class="' + cls(fromPrices) + '">' + signedGp(fromPrices) + '</span>.</div>';
+      const top = rows.slice(0, 8);
+      if (top.length) {
+        html += '<table style="margin-top:4px"><thead><tr><th class="name">Biggest changes</th><th>Change</th></tr></thead><tbody>' +
+          top.map(r => '<tr><td class="name"></td><td class="' + cls(r.change) + '">' + signedGp(r.change) + '</td></tr>').join("") +
+          '</tbody></table>' +
+          '<div class="status">Items missing from a save count as "all gone" — so always scan the whole bank before saving.</div>';
+      }
+      movers.innerHTML = html;
+      // Item names go in as plain text (safe with any characters), with why it changed
+      movers.querySelectorAll("td.name").forEach((td, i) => {
+        const r = top[i], why = [];
+        if (r.q1 !== r.q0) why.push((r.q1 > r.q0 ? "+" : "−") + gp(Math.abs(r.q1 - r.q0)) +
+                                    (r.q1 === 0 ? " (all gone)" : r.q0 === 0 ? " (new)" : ""));
+        if (r.pThen && r.pNow !== r.pThen) why.push("price " + (r.pNow > r.pThen ? "+" : "−") +
+                                                    Math.abs((r.pNow - r.pThen) / r.pThen * 100).toFixed(1) + "%");
+        td.textContent = r.name + (why.length ? " · " + why.join(", ") : "");
+      });
+    }
+
+    // The list of saves (newest first), each with a remove button
+    history.slice().reverse().forEach(s => {
+      const row = document.createElement("div");
+      row.className = "snap-row";
+      row.innerHTML = '<span>' + niceDate(s.t) + '</span><span class="muted">' + Object.keys(s.items).length +
+                      ' items</span><b>' + shortGp(s.total) + ' gp</b>';
+      const del = document.createElement("button");
+      del.className = "plain-btn"; del.textContent = "✕"; del.title = "Remove this save";
+      clickTwice(del, "Remove?", () => { history = history.filter(h => h !== s); saveHistory(); showHistory(); });
+      row.appendChild(del);
+      list.appendChild(row);
+    });
+  }
+  showHistory();
+
+  // ------------------------------------------------------------
+  // Step 7: Sell watch
+  // ------------------------------------------------------------
+  // For your 30 most valuable items, fetch 90 days of daily prices
+  // (one item per request — the price service only allows one at a time)
+  // and flag:
+  //   📈 high now   — price is 10%+ above its 30-day average
+  //   📉 falling    — price is 10%+ lower than a week ago
+  //   🐢 hard to sell — you own more than a whole day's trading
+  // Price histories are remembered for the day, so checking again is quick.
+  const SELL_TOP = 30, HIGH = 0.10, FALL = -0.10;
+  const trendCache = {};   // name → { day, now, weekAgo, avg30, vol30 } (or null if no history)
+  async function getTrend(name) {
+    const today = new Date().toISOString().slice(0, 10);
+    if (trendCache[name] && trendCache[name].day === today) return trendCache[name];
+    try {
+      const r = await fetch("https://api.weirdgloop.org/exchange/history/rs/last90d?name=" + encodeURIComponent(name));
+      const days = (await r.json())[name];
+      if (!Array.isArray(days) || days.length < 8) return (trendCache[name] = null);
+      const last = days[days.length - 1], weekAgo = days[Math.max(0, days.length - 8)];
+      const month = days.slice(-30);
+      const avg = list => list.reduce((s, d) => s + d, 0) / list.length;
+      const vols = month.map(d => d.volume).filter(v => typeof v === "number");
+      return (trendCache[name] = {
+        day: today, now: last.price, weekAgo: weekAgo.price,
+        avg30: avg(month.map(d => d.price)),
+        vol30: vols.length ? avg(vols) : null
+      });
+    } catch (e) { return null; }
+  }
+
+  document.getElementById("sellBtn").addEventListener("click", async () => {
+    const msg = document.getElementById("sellMsg"), list = document.getElementById("sellList");
+    if (!current) return;
+    const top = current.items.filter(it => it.each && !(it.name in FIXED_PRICES)).slice(0, SELL_TOP);
+    list.innerHTML = "";
+    msg.className = "status";
+    const flags = [];
+    for (let i = 0; i < top.length; i++) {
+      msg.textContent = "Checking prices… " + (i + 1) + " of " + top.length;
+      const it = top[i], t = await getTrend(it.name);
+      if (!t) continue;
+      const vsAvg = (t.now - t.avg30) / t.avg30, week = (t.now - t.weekAgo) / t.weekAgo;
+      if (vsAvg >= HIGH) flags.push({ it, kind: "📈", gp: it.qty * (t.now - t.avg30),
+        text: "price is " + Math.round(vsAvg * 100) + "% above its 30-day average (" + shortGp(t.avg30) + " → " + shortGp(t.now) + ")" });
+      if (week <= FALL) flags.push({ it, kind: "📉", gp: it.qty * (t.now - t.weekAgo),
+        text: "price fell " + Math.round(-week * 100) + "% this week (" + shortGp(t.weekAgo) + " → " + shortGp(t.now) + ")" });
+      if (t.vol30 !== null && it.qty > t.vol30) flags.push({ it, kind: "🐢", gp: it.total,
+        text: "you have " + gp(it.qty) + ", but only about " + gp(Math.round(t.vol30)) + " trade per day — selling them all could take a while" });
+    }
+    flags.sort((a, b) => Math.abs(b.gp) - Math.abs(a.gp));
+    msg.className = "status ok";
+    msg.textContent = flags.length
+      ? "✓ Checked " + top.length + " items — " + flags.length + " worth a look:"
+      : "✓ Checked " + top.length + " items — nothing unusual right now.";
+    flags.forEach(f => {
+      const row = document.createElement("div");
+      row.className = "snap-row";
+      const left = document.createElement("span");
+      left.innerHTML = f.kind + " <b></b> <span class=\"muted\"></span>";
+      left.querySelector("b").textContent = f.it.name;
+      left.querySelector(".muted").textContent = "— " + f.text;
+      const right = document.createElement("span");
+      right.className = f.kind === "🐢" ? "muted" : f.gp >= 0 ? "up" : "down";
+      right.textContent = f.kind === "🐢" ? shortGp(f.gp) : signedGp(f.gp);
+      right.title = f.kind === "🐢" ? "Total value of these" : "What the price change means for the ones you own";
+      row.append(left, right);
+      list.appendChild(row);
+    });
+  });
+
+  // ------------------------------------------------------------
+  // Step 8: What can I make?
+  // ------------------------------------------------------------
+  // The wiki's skill calculators list every recipe: what goes in, and
+  // what comes out (the same data the Skill Tracker's activity picker uses).
+  // We keep the ones you have all the ingredients for, and work out the
+  // profit: (what you make × its price) − (what you use × their prices).
+  const MAKE_SKILLS = ["Herblore", "Cooking", "Crafting", "Fletching", "Smithing", "Runecrafting"];
+  let recipes = null;   // [{ skill, level, product, qty, inputs: [{ name, count }] }]
+
+  async function loadRecipes() {
+    if (recipes) return recipes;
+    const all = [];
+    for (const skill of MAKE_SKILLS) {
+      try {
+        const r = await fetch("https://runescape.wiki/?title=" +
+                              encodeURIComponent("Module:Skill calc/" + skill + "/data") + "&action=raw");
+        if (r.ok) all.push(...parseRecipes(await r.text(), skill));
+      } catch (e) {}
+    }
+    return (recipes = all);
+  }
+
+  // The wiki's data is written in a language called Lua. We only need each
+  // recipe's name, level, product, how many it makes, and its ingredients.
+  function parseRecipes(lua, skill) {
+    lua = lua.replace(/--\[(=*)\[[\s\S]*?\]\1\]/g, "").replace(/--[^\n]*/g, "");   // drop comments
+    const unescape = s => s.replace(/\\(.)/g, "$1");
+    const number = t => { t = String(t).trim(); return /^[\d.]+(\s*\/\s*[\d.]+)?$/.test(t) ? t.split("/").map(Number).reduce((a, b) => a / b) : NaN; };
+    const names = [...lua.matchAll(/\bname\s*=\s*"((?:[^"\\]|\\.)*)"/g)];
+    const out = [];
+    names.forEach((m, i) => {
+      const end = i + 1 < names.length ? names[i + 1].index : m.index + 2000;
+      const chunk = lua.slice(m.index, end);
+      if (!/\bxp\s*=/.test(chunk) || /\bcurrency\s*=|\btrade\s*=\s*0/.test(chunk)) return;
+      const inputs = [];
+      // Most skills: material = {15, "Rune arrowheads", 15, "Headless shaft"}
+      const mat = chunk.match(/\bmaterial\s*=\s*\{([^}]*)\}/);
+      if (mat) {
+        let count = 1;
+        mat[1].split(",").forEach(token => {
+          token = token.trim();
+          const str = token.match(/^"((?:[^"\\]|\\.)*)"$/);
+          if (str) { inputs.push({ name: unescape(str[1]), count }); count = 1; }
+          else if (token) { const n = number(token); if (!isNaN(n)) count = n; }
+        });
+      }
+      // Herblore: mats = { { name = "...", qty = 1 }, ... }
+      const matsAt = chunk.search(/\bmats\s*=\s*\{/);
+      if (matsAt >= 0)
+        [...matchingBraces(lua, m.index + chunk.indexOf("{", matsAt)).matchAll(/name\s*=\s*"((?:[^"\\]|\\.)*)"\s*,\s*qty\s*=\s*([\d.]+)/g)]
+          .forEach(x => inputs.push({ name: unescape(x[1]), count: Number(x[2]) }));
+      const productMatch = chunk.match(/\bproduct\s*=\s*"((?:[^"\\]|\\.)*)"/);
+      const product = unescape(productMatch ? productMatch[1] : m[1]);
+      const mult = chunk.match(/\bmultiplier\s*=\s*([\d.\/\s]+)/);
+      const level = chunk.match(/\blevel\s*=\s*(\d+)/);
+      if (!inputs.length || inputs.some(x => x.name === product)) return;   // nothing goes in, or it uses itself up
+      out.push({ skill, product, qty: mult ? (number(mult[1]) || 1) : 1,
+                 level: level ? Number(level[1]) : 1, inputs });
+    });
+    return out;
+  }
+
+  // Given the position of a "{", returns everything up to its matching "}"
+  function matchingBraces(text, start) {
+    let depth = 0;
+    for (let i = start; i < text.length; i++) {
+      if (text[i] === "{") depth++;
+      else if (text[i] === "}" && --depth === 0) return text.slice(start, i + 1);
+    }
+    return text.slice(start);
+  }
+
+  document.getElementById("makeBtn").addEventListener("click", async () => {
+    const msg = document.getElementById("makeMsg"), list = document.getElementById("makeList");
+    if (!current) return;
+    list.innerHTML = "";
+    msg.className = "status";
+    msg.textContent = "Downloading recipes from the wiki…";
+    await loadRecipes();
+    // What you own (bank + backpack + metal bank together)
+    const own = {};
+    current.items.forEach(it => { own[it.name] = it.qty; });
+    const possible = recipes.filter(r => r.inputs.every(x => (own[x.name] || 0) >= x.count));
+    msg.textContent = "Checking prices…";
+    await getPrices(possible.flatMap(r => [r.product, ...r.inputs.map(x => x.name)]));
+    const priceOf = n => n in FIXED_PRICES ? FIXED_PRICES[n] : priceCache[n] ? priceCache[n].price : null;
+    const seen = new Set();
+    const results = [];
+    possible.forEach(r => {
+      const sell = priceOf(r.product);
+      if (sell === null) return;                    // can't be sold on the GE
+      const key = r.product + "|" + r.inputs.map(x => x.name).join("+");
+      if (seen.has(key)) return;                    // the same recipe listed twice
+      seen.add(key);
+      const cost = r.inputs.reduce((s, x) => s + (priceOf(x.name) || 0) * x.count, 0);
+      const each = sell * r.qty - cost;
+      const times = Math.floor(Math.min(...r.inputs.map(x => own[x.name] / x.count)));
+      if (each > 0 && times > 0) results.push({ r, each, times, total: each * times });
+    });
+    results.sort((a, b) => b.total - a.total);
+    msg.className = "status ok";
+    msg.textContent = results.length
+      ? "✓ " + results.length + " profitable recipe" + (results.length === 1 ? "" : "s") +
+        " you have everything for (best first). Each line is a separate choice — many use the same " +
+        "ingredients, so you can't do them all. Check you have the level, and any quest or tool it needs!"
+      : "✓ Nothing profitable you can make with only what's in your bank right now.";
+    results.slice(0, 15).forEach(x => {
+      const row = document.createElement("div");
+      row.className = "snap-row";
+      const left = document.createElement("span");
+      const title = document.createElement("b");
+      title.textContent = "Make " + gp(x.times * x.r.qty) + " × " + x.r.product;
+      const detail = document.createElement("div");
+      detail.className = "muted";
+      detail.style.fontSize = ".78rem";
+      detail.textContent = x.r.skill + " level " + x.r.level + " · uses " +
+        x.r.inputs.map(i => gp(Math.ceil(i.count * x.times)) + " " + i.name).join(", ") +
+        " · " + signedGp(x.each) + " each time" +
+        (x.r.inputs.some(i => metal[i.name] > 0) ? " · ⚒ takes from your metal bank (do it at a furnace or anvil)" : "");
+      left.append(title, detail);
+      // Warn when you'd make far more than the GE trades in a day (could be slow to sell)
+      const made = x.times * x.r.qty, vol = priceCache[x.r.product] && priceCache[x.r.product].volume;
+      if (typeof vol === "number" && made > vol) {
+        const warn = document.createElement("div");
+        warn.style.fontSize = ".78rem";
+        warn.style.color = "var(--orange)";
+        warn.textContent = "🐢 Only about " + gp(vol) + " are traded per day — selling " + gp(made) + " could take a while.";
+        left.appendChild(warn);
+      }
+      const right = document.createElement("span");
+      right.className = "up";
+      right.style.whiteSpace = "nowrap";
+      right.textContent = signedGp(x.total);
+      row.append(left, right);
+      list.appendChild(row);
+    });
+  });
+
+  // ------------------------------------------------------------
+  // Step 9: Skilling outfits
+  // ------------------------------------------------------------
+  // The wiki's "Experience-boosting set" page has a table of every skilling
+  // outfit: its skill, pieces, XP boost and how to get it. Outfit pieces
+  // can't be sold, so they're usually marked "(untradeable)" — instead of
+  // names, we compare each scanned picture with the pieces' wiki pictures
+  // (outline + colour, as for suggestions). In testing, real matches scored
+  // 0.08–0.13 and wrong ones 0.19 or more, so PIECE_MATCH = 0.15.
+  // What's found is remembered between scans; your own ticks (✋) win.
+  const PIECE_MATCH = 0.15;
+  let outfits = null;          // [{ name, skill, boost, pieces: [...], how: [...] }]
+  const piecePics = {};        // piece name → wiki fingerprint + outline
+  let outfitState = { found: {}, manual: {} };   // piece → true / piece → true|false
+  try { outfitState = JSON.parse(localStorage.getItem("bankvaluer-outfits")) || outfitState; } catch (e) {}
+  function saveOutfitState() {
+    try { localStorage.setItem("bankvaluer-outfits", JSON.stringify(outfitState)); } catch (e) {}
+  }
+  // Items that count as a piece: e.g. "Modified blacksmith's helmet" for
+  // "Blacksmith's helmet" (from the wiki's "Skill outfit add-ons" page), or
+  // "Silverhawk boots" for "Nimble boots" (from the outfit's notes)
+  let alternates = {};         // piece → [other items that count as it]
+  const ownedVersion = p => outfitState.found[p] ? p : (alternates[p] || []).find(a => outfitState.found[a]) || null;
+  const havePiece = p => p in outfitState.manual ? outfitState.manual[p] : !!ownedVersion(p);
+
+  // Wiki text → plain text ("[[Archaeology Guild Shop]]" → "Archaeology Guild Shop")
+  function wikiToText(s) {
+    return s.replace(/<ref[^>]*\/>|<ref[\s\S]*?<\/ref>/g, "")
+            .replace(/\[\[(?:[^\]|]*\|)?([^\]]+)\]\]/g, "$1")
+            .replace(/\{\{([^{}]*)\}\}/g, (m, inner) => {
+              const parts = inner.split("|");
+              return /^coins$/i.test(parts[0]) ? parts[1] + " coins" : /^(sc|plinkp?)$/i.test(parts[0]) ? "" : parts[parts.length - 1];
+            })
+            .replace(/'{2,}/g, "").replace(/\s+/g, " ").trim();
+  }
+
+  async function loadOutfits() {
+    if (outfits) return outfits;
+    const r = await fetch("https://runescape.wiki/api.php?action=parse&page=Experience-boosting_set&prop=wikitext&format=json&origin=*");
+    const wt = (await r.json()).parse.wikitext["*"];
+    const start = wt.indexOf("===Outfits==="), end = wt.indexOf("===", start + 14);
+    outfits = wt.slice(start, end).split(/\n\|-/).slice(1).map(row => {
+      const pieces = (row.match(/\{\{plinkp multiple\|([^}]+)\}\}/i) || [, ""])[1].split("|").filter(Boolean);
+      const name = row.match(/\|\|\s*\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/);
+      const boost = row.match(/\n\|\s*([^\n|]*%[^\n|]*)\n/);
+      return {
+        skill: (row.match(/\{\{Sc\|([^}]+)\}\}/) || [, ""])[1],
+        name: name ? (name[2] || name[1]) : pieces.join(", "),
+        boost: boost ? boost[1].trim() : "",
+        pieces,
+        how: row.split("\n").filter(l => l.startsWith("*")).map(l => wikiToText(l.slice(1)))
+      };
+    }).filter(o => o.pieces.length);
+    // Stand-ins mentioned in the notes: "[[Silverhawk boots]] can be used instead of the [[Nimble boots]]"
+    alternates = {};
+    const addAlt = (piece, alt) => { (alternates[piece] = alternates[piece] || []).push(alt); };
+    for (const m of wt.slice(start, end).matchAll(/\[\[([^\]|]+)\]\][^\n]*?instead of the \[\[([^\]|]+)\]\]/g)) addAlt(m[2], m[1]);
+    // Modified headgear: each row of the add-ons table lists the headpiece, its add-on, and the modified version
+    try {
+      const r2 = await fetch("https://runescape.wiki/api.php?action=parse&page=Skill_outfit_add-ons&prop=wikitext&format=json&origin=*");
+      const wt2 = (await r2.json()).parse.wikitext["*"];
+      wt2.split(/\n\|-/).forEach(row => {
+        const items = [...row.matchAll(/\{\{plink\|([^}|]+)/gi)].map(m => m[1]);
+        if (items.length >= 3 && /^Modified /i.test(items[2])) addAlt(items[0], items[2]);
+      });
+    } catch (e) {}
+    // Each piece's (and stand-in's) wiki picture, for spotting it in your bank
+    await Promise.all(outfits.flatMap(o => o.pieces.concat(...o.pieces.map(p => alternates[p] || []))).map(async p => {
+      try {
+        const r = await fetch(wikiImage(p));
+        const bmp = await createImageBitmap(await r.blob());
+        const c = new OffscreenCanvas(bmp.width, bmp.height), g = c.getContext("2d");
+        g.drawImage(bmp, 0, 0);
+        const img = g.getImageData(0, 0, bmp.width, bmp.height);
+        const print = spritePrint(img);
+        if (print) piecePics[p] = { print, shape: spriteShape(img), hues: hues(print) };
+      } catch (e) {}
+    }));
+    return outfits;
+  }
+
+  // Which outfit piece is this slot? (null if none is a close enough match)
+  function outfitPieceOf(slot) {
+    if ("piece" in slot) return slot.piece;           // worked out already
+    slot.piece = null;
+    const named = identify(slot);
+    if (named && named in piecePics) return (slot.piece = named);   // you named it yourself
+    if (!slot.print) return null;
+    const shape = itemShape(slot.icon), mine = toWikiColours(slot.print.v), myHues = hues(slot.print);
+    let best = null;
+    for (const p in piecePics) {
+      const q = piecePics[p];
+      const d = (shape && q.shape ? shapeDistance(shape, q.shape) : 1) + colourDistance(mine, q.print.v) * 0.004 +
+                hueDistance(myHues, q.hues) * 0.25 + (Math.abs(slot.print.w - q.print.w) + Math.abs(slot.print.h - q.print.h)) * 0.01;
+      if (!best || d < best.d) best = { p, d };
+    }
+    if (best && best.d < PIECE_MATCH) slot.piece = best.p;
+    return slot.piece;
+  }
+
+  document.getElementById("outfitBtn").addEventListener("click", async () => {
+    const msg = document.getElementById("outfitMsg");
+    msg.className = "status";
+    msg.textContent = "Downloading the outfit list from the wiki…";
+    try { await loadOutfits(); } catch (e) {
+      msg.className = "status warn"; msg.textContent = "Couldn't reach the RuneScape Wiki — try again in a moment."; return;
+    }
+    await loadSpriteIndex();   // (sets up the colour learning used for matching)
+    const slots = seenBank.concat(lastPack);
+    let spotted = 0;
+    for (let i = 0; i < slots.length; i++) {
+      if (i % 50 === 0) { msg.textContent = "Looking for outfit pieces… " + i + " of " + slots.length; await new Promise(r => setTimeout(r, 0)); }
+      const p = outfitPieceOf(slots[i]);
+      if (p) { if (!outfitState.found[p]) spotted++; outfitState.found[p] = true; }
+    }
+    saveOutfitState();
+    msg.className = "status ok";
+    msg.textContent = slots.length
+      ? "✓ Checked " + slots.length + " slots" + (spotted ? " — found " + spotted + " new outfit piece" + (spotted === 1 ? "" : "s") : "") + "."
+      : "Scan your bank first to find outfit pieces automatically (you can still tick pieces yourself).";
+    showOutfits();
+  });
+
+  function showOutfits() {
+    const list = document.getElementById("outfitList");
+    list.innerHTML = "";
+    if (!outfits) return;
+    const rows = outfits.map(o => ({ o, have: o.pieces.filter(havePiece) }));
+    const complete = rows.filter(r => r.have.length === r.o.pieces.length);
+    const partial = rows.filter(r => r.have.length && r.have.length < r.o.pieces.length)
+                        .sort((a, b) => (a.o.pieces.length - a.have.length) - (b.o.pieces.length - b.have.length));
+    const none = rows.filter(r => !r.have.length);
+    const summary = document.createElement("div");
+    summary.className = "status";
+    summary.innerHTML = "✅ <b>" + complete.length + "</b> complete · 🧩 <b>" + partial.length + "</b> in progress · ⬜ <b>" +
+                        none.length + "</b> not started";
+    list.appendChild(summary);
+
+    const draw = (r, into) => {
+      const div = document.createElement("div");
+      div.className = "outfit";
+      const head = document.createElement("div");
+      head.className = "outfit-head";
+      const title = document.createElement("b");
+      title.textContent = r.o.name;
+      const meta = document.createElement("span");
+      meta.className = "muted";
+      meta.textContent = r.o.skill + (r.o.boost ? " · " + r.o.boost + " XP" : "") + " · " + r.have.length + "/" + r.o.pieces.length;
+      head.append(title, meta);
+      div.appendChild(head);
+      // The pieces: bright with a green edge if you have it; click to change
+      const pieces = document.createElement("div");
+      pieces.className = "pieces";
+      r.o.pieces.forEach(p => {
+        const b = document.createElement("button");
+        b.className = "piece" + (havePiece(p) ? " have" : "") + (p in outfitState.manual ? " manual" : "");
+        // If what you have is a stand-in (e.g. the modified helmet), show that one
+        const version = !(p in outfitState.manual) && ownedVersion(p);
+        const shown = version || p;
+        b.title = p + (havePiece(p) ? " — you have it" + (version && version !== p ? " (as " + version + ")" : "") : " — missing") +
+                  ((alternates[p] || []).length && !havePiece(p) ? " — " + alternates[p].join(" or ") + " also counts" : "") +
+                  " (click to change)";
+        const im = document.createElement("img");
+        im.src = wikiImage(shown); im.alt = shown;
+        b.appendChild(im);
+        b.addEventListener("click", () => {
+          const now = !havePiece(p);
+          // Back to automatic if that's what the scan says anyway
+          if (now === !!ownedVersion(p)) delete outfitState.manual[p]; else outfitState.manual[p] = now;
+          saveOutfitState();
+          showOutfits();
+        });
+        pieces.appendChild(b);
+      });
+      div.appendChild(pieces);
+      const missing = r.o.pieces.filter(p => !havePiece(p));
+      if (missing.length) {
+        const m = document.createElement("div");
+        m.textContent = "Missing: " + missing.map(p => (alternates[p] || []).length ? p + " (or " + alternates[p].join(" / ") + ")" : p).join(", ");
+        div.appendChild(m);
+        if (r.o.how.length) {
+          const how = document.createElement("div");
+          how.className = "muted";
+          how.textContent = "How to get it:";
+          const ul = document.createElement("ul");
+          r.o.how.forEach(h => { const li = document.createElement("li"); li.textContent = h; ul.appendChild(li); });
+          div.append(how, ul);
+        }
+      } else {
+        const ok = document.createElement("div");
+        ok.className = "up";
+        ok.textContent = "✓ Complete" + (r.o.boost ? " — " + r.o.boost + " " + r.o.skill + " XP when you wear it all" : "");
+        div.appendChild(ok);
+      }
+      into.appendChild(div);
+    };
+    partial.forEach(r => draw(r, list));
+    complete.forEach(r => draw(r, list));
+    if (none.length) {
+      const more = document.createElement("details");
+      more.className = "outfits-more";
+      more.innerHTML = "<summary>Not started (" + none.length + ")</summary>";
+      none.forEach(r => draw(r, more));
+      list.appendChild(more);
+    }
+  }
+  // If outfits were found before, show them straight away (needs the wiki list)
+  if (Object.keys(outfitState.found).length || Object.keys(outfitState.manual).length)
+    loadOutfits().then(showOutfits).catch(() => {});
+
+  // --- Undo ---
+  // Each naming choice is remembered (newest last) so ↶ Undo can take it
+  // back: its catalogue entries come off the end, and its pictures go back
+  // on the to-name list. Works until you load or forget the catalogue.
+  let undoSteps = [];
+  const undoBtn = document.getElementById("undoBtn");
+  function remember(step) {
+    undoSteps.push(step);
+    undoBtn.style.display = "inline-block";
+  }
+  function clearUndo() {
+    undoSteps = [];
+    undoBtn.style.display = "none";
+  }
+  undoBtn.addEventListener("click", () => {
+    const step = undoSteps.pop();
+    if (!step) return;
+    catalogue.splice(catalogue.length - step.entries, step.entries);
+    saveCatalogue();
+    toName = step.slots.concat(toName);
+    // Stop counting it, unless another picture still has that name
+    if (!isSkipped(step.name) && !catalogue.some(c => c.name === step.name)) delete counted.bank[step.name];
+    tallyPack();
+    showResults();
+    if (!undoSteps.length) undoBtn.style.display = "none";
+    setScanStatus("↶ Undid \"" + step.name + "\"" + (step.entries > 1 ? " (" + step.entries + " items)" : "") +
+                  " — " + (step.slots.length === 1 ? "it's" : "they're") + " back on the to-name list.", "ok");
+  });
+
+  // "Ignore everything on this list" — for a scan made with the bank's
+  // Non-tradeable filter on. Every picture on the list is remembered as
+  // "(untradeable)", so it's skipped from now on. Pictures are left out
+  // here to keep the saved catalogue small.
+  clickTwice(document.getElementById("untradeBtn"), "Click again — only do this for a Non-tradeable scan!", () => {
+    const n = toName.length;
+    toName.forEach(s => catalogue.push({ name: "(untradeable)", print: s.print, left: s.left, pic: null }));
+    remember({ entries: n, slots: toName, name: "(untradeable)" });
+    toName = [];
+    saveCatalogue();
+    tallyPack();
+    showResults();
+    setScanStatus("✓ Skipping " + n + " untradeable items from now on. Now press ↺ New count, " +
+                  "switch the bank filter to Tradeable, and scan again.", "ok");
+  });
+
+  // ------------------------------------------------------------
+  // Step 10: The metal bank
+  // ------------------------------------------------------------
+  // Ores and bars kept in the metal bank (from the wiki's "Metal bank"
+  // page). You type the amounts; they're saved in this browser and added
+  // to everything else as if they were in your bank.
+  const METAL_GROUPS = [
+    { title: "Ores", open: true, items: ["Copper ore", "Tin ore", "Iron ore", "Coal", "Mithril ore", "Adamantite ore",
+      "Luminite", "Runite ore", "Orichalcite ore", "Drakolith", "Necrite ore", "Phasmatite", "Banite ore",
+      "Light animica", "Dark animica", "Silver ore", "Gold ore", "Platinum ore"] },
+    { title: "Bars", open: true, items: ["Bronze bar", "Iron bar", "Steel bar", "Mithril bar", "Adamant bar", "Rune bar",
+      "Orikalkum bar", "Necronium bar", "Bane bar", "Elder rune bar", "Silver bar", "Gold bar", "Platinum bar"] },
+    { title: "Primal ores and bars", items: ["Novite ore", "Bathus ore", "Marmaros ore", "Kratonium ore", "Fractite ore",
+      "Zephyrium ore", "Argonite ore", "Katagon ore", "Gorgonite ore", "Promethium ore", "Primal bar"] },
+    { title: "Masterwork bars", items: ["Concentrated alloy bar", "Enriched alloy bar", "Immaculate alloy bar",
+      "Glorious bar", "Primed glorious bar"] }
+  ];
+  function saveMetal() {
+    try { localStorage.setItem("bankvaluer-metal", JSON.stringify(metal)); } catch (e) {}
+  }
+  // "12k" → 12000, "1.5m" → 1500000, "2,500" → 2500. Blank → 0. Rubbish → null.
+  function parseAmount(text) {
+    const t = text.trim().toLowerCase().replace(/[,\s]/g, "");
+    if (!t) return 0;
+    const m = t.match(/^(\d+(?:\.\d+)?)([kmb]?)$/);
+    if (!m) return null;
+    return Math.round(Number(m[1]) * ({ k: 1e3, m: 1e6, b: 1e9 }[m[2]] || 1));
+  }
+
+  // --- The coin pouch box (next to the scan buttons) ---
+  const pouchBox = document.getElementById("pouchBox"), pouchNote = document.getElementById("pouchNote");
+  const pouchHelp = pouchNote.textContent;
+  pouchBox.value = pouch > 0 ? gp(pouch) : "";
+  // Set by a backpack scan, or typed in
+  function setPouch(n) {
+    pouch = n;
+    try { localStorage.setItem("bankvaluer-pouch", String(pouch)); } catch (e) {}
+    pouchBox.value = pouch > 0 ? gp(pouch) : "";
+  }
+  pouchBox.addEventListener("change", () => {
+    const n = parseAmount(pouchBox.value);
+    if (n === null) { pouchNote.textContent = "⚠ Couldn't read that — type a number like 72,237,725 or 72.2m."; return; }
+    setPouch(n);
+    // Typed after a scan that couldn't read it: learn the digits for next time
+    pouchNote.textContent = learnPouchGlyphs(n) ? "✓ Learned those digits — next time 🎒 Scan backpack reads your Coin Pouch by itself." : pouchHelp;
+    if (current || Object.keys(counted.bank).length || Object.keys(counted.pack).length) showResults();
+  });
+
+  function buildMetalPanel() {
+    const box = document.getElementById("metalGroups");
+    box.innerHTML = "";
+    METAL_GROUPS.forEach(g => {
+      const det = document.createElement("details");
+      det.className = "metal-group";
+      det.open = g.open || g.items.some(n => metal[n] > 0);
+      const sum = document.createElement("summary");
+      sum.textContent = g.title;
+      const grid = document.createElement("div");
+      grid.className = "metal-grid";
+      g.items.forEach(name => {
+        const cell = document.createElement("label");
+        cell.className = "metal-cell" + (metal[name] > 0 ? " has" : "");
+        cell.title = name;
+        const im = document.createElement("img");
+        im.src = wikiImage(name); im.alt = "";
+        const label = document.createElement("span");
+        label.textContent = name;
+        const input = document.createElement("input");
+        input.type = "text";
+        input.inputMode = "decimal";
+        input.placeholder = "0";
+        input.value = metal[name] > 0 ? gp(metal[name]) : "";
+        input.addEventListener("input", () => {
+          const n = parseAmount(input.value);
+          input.style.borderColor = n === null ? "var(--red)" : "";
+          if (n === null) return;
+          if (n > 0) metal[name] = n; else delete metal[name];
+          cell.classList.toggle("has", n > 0);
+          saveMetal();
+          metalChanged();
+        });
+        // Tidy it up when you leave the box ("12k" → "12,000")
+        input.addEventListener("blur", () => {
+          if (parseAmount(input.value) !== null) input.value = metal[name] > 0 ? gp(metal[name]) : "";
+        });
+        cell.append(im, label, input);
+        grid.appendChild(cell);
+      });
+      det.append(sum, grid);
+      box.appendChild(det);
+    });
+    metalChanged();
+  }
+
+  // Recount everything shortly after you stop typing
+  let metalTimer = null;
+  function metalChanged() {
+    clearTimeout(metalTimer);
+    metalTimer = setTimeout(() => {
+      if (Object.keys(metal).length || current) showResults();
+      else showMetalTotal();
+    }, 600);
+  }
+
+  // The value shown in the panel's heading
+  async function showMetalTotal() {
+    const el = document.getElementById("metalTotal");
+    const names = Object.keys(metal).filter(n => metal[n] > 0);
+    if (!names.length) { el.textContent = ""; return; }
+    await getPrices(names);
+    let total = 0, unpriced = 0;
+    names.forEach(n => { const p = priceCache[n]; if (p) total += p.price * metal[n]; else unpriced++; });
+    el.textContent = "— " + shortGp(total) + " gp" + (unpriced ? " (" + unpriced + " not on the GE)" : "");
+  }
+
+  clickTwice(document.getElementById("metalClear"), "Click again to clear the metal bank", () => {
+    metal = {};
+    saveMetal();
+    buildMetalPanel();
+  });
+  buildMetalPanel();
+
+  // --- Finding the metal bank's slots ---
+  // The metal bank is its own window (METAL BANK: Core Ores, Core Metals,
+  // Masterwork), not the bank's brown grid. Measured from your screenshot
+  // (19 Oct 2026): every slot is a 1-pixel square frame, 40 pixels across,
+  // ORANGE if you have some and GREY if you have none, with black around it.
+  // The amount is always shown, in the bank's yellow digits, 5 pixels in from
+  // the frame's top-left corner — so with a 2-pixel margin each slot becomes
+  // a 44×44 square laid out like a bank slot, and the bank's number reader
+  // (readNumber) works on it unchanged.
+  const METAL_FRAMES = [[255, 171, 27], [139, 127, 120]];   // orange (have some), grey (none)
+  function readMetalWindow(img) {
+    const W = img.width, H = img.height, d = img.data;
+    const frameAt = (x, y, c) => {
+      if (x < 0 || y < 0 || x >= W || y >= H) return false;
+      const i = (y * W + x) * 4;
+      return Math.abs(d[i] - c[0]) <= 6 && Math.abs(d[i + 1] - c[1]) <= 6 && Math.abs(d[i + 2] - c[2]) <= 6;
+    };
+    // 1. Square outlines in a frame colour (any size from 30 to 64, in case
+    //    the interface is scaled — though the digits only read at normal size)
+    const found = [];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      for (let k = 0; k < METAL_FRAMES.length; k++) {
+        const c = METAL_FRAMES[k];
+        if (!frameAt(x, y, c) || frameAt(x - 1, y, c) || frameAt(x, y - 1, c)) continue;   // not a top-left corner
+        let run = 0;
+        while (run < 70 && frameAt(x + run, y, c)) run++;
+        // The grey frames have softened corners (a different shade), so their
+        // top edge starts 1 pixel in: try the square both ways
+        for (const [sx, L] of [[x, run], [x - 1, run + 2]]) {
+          if (L < 30 || L > 64) continue;
+          let hits = 0;
+          for (let t = 1; t < L - 1; t++) hits += frameAt(sx, y + t, c) + frameAt(sx + L - 1, y + t, c) + frameAt(sx + t, y + L - 1, c);
+          if (hits >= (L - 2) * 3 * 0.9) { found.push({ x: sx, y, L, none: k === 1 }); break; }
+        }
+      }
+    }
+    if (!found.length) return null;
+    // Keep the commonest size (anything else is some other square on screen)
+    const sizes = {};
+    found.forEach(f => { sizes[f.L] = (sizes[f.L] || 0) + 1; });
+    const L = Number(Object.entries(sizes).sort((a, b) => b[1] - a[1])[0][0]);
+    const frames = found.filter(f => f.L === L);
+    const P = L + 4;
+    // 2. Each slot as a P×P picture (frame 2 pixels in), and its amount
+    const raw = frames.map(f => {
+      const box = new ImageData(P, P);
+      for (let y = 0; y < P; y++) for (let x = 0; x < P; x++) {
+        const sx = f.x - 2 + x, sy = f.y - 2 + y, o = (y * P + x) * 4;
+        if (sx < 0 || sy < 0 || sx >= W || sy >= H) { box.data[o + 3] = 255; continue; }
+        const i = (sy * W + sx) * 4;
+        box.data[o] = d[i]; box.data[o + 1] = d[i + 1]; box.data[o + 2] = d[i + 2]; box.data[o + 3] = 255;
+      }
+      return { f, box, qty: readNumber(box).qty };
+    });
+    // 3. Paint out the slot's own shaded background so only the item is left
+    //    (for recognising it). The background is the same in every slot with
+    //    the same frame colour, so at each pixel the middle value across those
+    //    slots is the background there; pixels close to it, and greyish, go.
+    const median = list => {
+      const out = new Uint8ClampedArray(P * P * 3);
+      for (let p = 0; p < P * P; p++) for (let ch = 0; ch < 3; ch++) {
+        const v = list.map(r => r.box.data[p * 4 + ch]).sort((a, b) => a - b);
+        out[p * 3 + ch] = v[v.length >> 1];
+      }
+      return out;
+    };
+    const all = median(raw);
+    const bgFor = {};
+    [false, true].forEach(none => {
+      const group = raw.filter(r => r.f.none === none);
+      bgFor[none] = group.length >= 3 ? median(group) : all;
+    });
+    const slots = raw.map(r => {
+      const bg = bgFor[r.f.none], a = r.box.data;
+      for (let y = 0; y < P; y++) for (let x = 0; x < P; x++) {
+        const o = (y * P + x) * 4, b = (y * P + x) * 3;
+        const inside = x > 2 && y > 2 && x < P - 3 && y < P - 3;
+        const sat = Math.max(a[o], a[o + 1], a[o + 2]) - Math.min(a[o], a[o + 1], a[o + 2]);
+        const nearBg = Math.abs(a[o] - bg[b]) <= 14 && Math.abs(a[o + 1] - bg[b + 1]) <= 14 && Math.abs(a[o + 2] - bg[b + 2]) <= 14;
+        if (!inside || (nearBg && sat < 30)) { a[o] = BANK_BG[0]; a[o + 1] = BANK_BG[1]; a[o + 2] = BANK_BG[2]; }
+      }
+      return { icon: r.box, qty: r.qty, print: fingerprint(r.box), x: r.f.x, y: r.f.y, none: r.f.none };
+    });
+    // Each slot's left-hand neighbour (to tell apart look-alikes, as in the bank)
+    const step = L + 11;
+    slots.forEach(s => {
+      const left = slots.find(o => Math.abs(o.y - s.y) <= 2 && Math.abs(s.x - o.x - step) <= 3);
+      s.left = left ? left.print : null;
+    });
+    return { slots, P };
+  }
+  // Alt1 captures the game darker than your screen shows it (see
+  // ALT1_TO_SCREEN). The bank check in matchScreenColours can't tell here,
+  // so if no slots turn up, we try again with the colours converted.
+  function screenColours(img) {
+    const out = new ImageData(img.width, img.height), s = img.data, o = out.data;
+    for (let i = 0; i < s.length; i += 4) {
+      o[i] = ALT1_TO_SCREEN[s[i]]; o[i + 1] = ALT1_TO_SCREEN[s[i + 1]]; o[i + 2] = ALT1_TO_SCREEN[s[i + 2]]; o[i + 3] = 255;
+    }
+    return out;
+  }
+
+  // --- Reading the metal bank ---
+  // readMetalWindow finds the slots and reads the amounts. To say
+  // which metal each slot is, we only compare it with the ~45 metal pictures
+  // from the wiki (outline + colour, as for outfit pieces), which is far
+  // easier than picking from every item in the game. Ones you've named
+  // before are recognised from your catalogue first. Anything it isn't sure
+  // of goes on a list for you to check — and your answer is remembered.
+  // Ores (and bars) all share one outline, so colour does the work here —
+  // compared in ways that don't depend on brightness (the game draws
+  // brighter than the wiki): the hue, and each part's colour relative to
+  // the whole picture's. (Tested on made-up metal banks built from the
+  // wiki pictures: 31 of 31 right at wiki brightness, 27 of 31 brightened
+  // like the game — the misses were look-alikes like silver/platinum, which
+  // were close calls and so went on the "check these" list. On your real
+  // metal bank the first guess was right for most core ores and bars; the
+  // primal ores all look alike and need naming once.)
+  const METAL_NAMES = METAL_GROUPS.flatMap(g => g.items);
+  const METAL_SURE = 0.3;    // a match this close (or closer)...
+  const METAL_GAP = 0.02;    // ...and clearly closer than any other metal still available is taken as right
+  let metalPics = null;      // metal name → wiki fingerprint + outline
+  let metalToCheck = [];     // [{ slot, guesses: [names, best first] }]
+
+  async function loadMetalPics() {
+    if (metalPics) return;
+    const pics = {};
+    await Promise.all(METAL_NAMES.map(async name => {
+      try {
+        const bmp = await createImageBitmap(await (await fetch(wikiImage(name))).blob());
+        const c = new OffscreenCanvas(bmp.width, bmp.height), g = c.getContext("2d");
+        g.drawImage(bmp, 0, 0);
+        const img = g.getImageData(0, 0, bmp.width, bmp.height);
+        const print = spritePrint(img);
+        if (print) pics[name] = { print, shape: spriteShape(img), hues: hues(print) };
+      } catch (e) {}
+    }));
+    Object.values(pics).forEach(q => { q.rel = relativeColours(q.print.v); });
+    if (Object.keys(pics).length) metalPics = pics;
+  }
+
+  // A fingerprint's colours divided by its average brightness
+  function relativeColours(v) {
+    let sum = 0, n = 0;
+    v.forEach(x => { if (x >= 0) { sum += x; n++; } });
+    const mean = sum / n || 1;
+    return v.map(x => x < 0 ? -1 : x / mean * 100);
+  }
+
+  // The metals this slot looks most like, closest first: [{ name, d }]
+  function rankMetals(slot) {
+    const shape = itemShape(slot.icon), myHues = hues(slot.print), mine = relativeColours(slot.print.v);
+    return Object.entries(metalPics).map(([name, q]) => ({ name,
+      d: (shape && q.shape ? shapeDistance(shape, q.shape) : 1) + hueDistance(myHues, q.hues) +
+         colourDistance(mine, q.rel) * 0.004
+    })).sort((a, b) => a.d - b.d);
+  }
+
+  const metalMsg = document.getElementById("metalScanMsg");
+  function setMetalMsg(text, kind) { metalMsg.textContent = text; metalMsg.className = "status" + (kind ? " " + kind : ""); }
+
+  async function readMetalBank(img) {
+    setMetalMsg("Reading the metal bank…");
+    await loadSpriteIndex();   // (sets up the colour learning used for matching)
+    await loadMetalPics();
+    if (!metalPics) { setMetalMsg("Couldn't download the metal pictures from the RuneScape Wiki — try again in a moment.", "warn"); return; }
+    const result = readMetalWindow(img) || readMetalWindow(screenColours(img));
+    if (!result || !result.slots.length) {
+      setMetalMsg("Couldn't find the metal bank in that picture. Open it (from your bank, a furnace or an anvil) and " +
+                  "move the mouse off it. If it still fails, use \"💾 Save what Alt1 saw\" at the top and send me the picture.", "warn");
+      showDiagnostics();
+      return;
+    }
+    // Which metal is each slot?
+    //  1. Ones you've named before (from your catalogue) are settled first.
+    //  2. Each metal is shown only once, so the rest are handed out closest
+    //     match first: a slot can't take a metal another slot fits better.
+    //     That gives each slot its best guess.
+    //  3. A guess is "sure" if it's close, and clearly closer than every other
+    //     metal (except ones settled in step 1); otherwise it goes on the
+    //     "check these" list. (Comparing with only the metals left over made
+    //     one wrong guess push the next slot into another, confidently.)
+    const sure = {};   // name → slot
+    const unsure = [];
+    let skipped = 0;
+    const open = [];   // { slot, ranked }
+    result.slots.forEach(slot => {
+      if (!slot.print) return;
+      const known = identifyHow(slot);
+      if (known.name && isSkipped(known.name)) { skipped++; return; }
+      if (known.name && METAL_NAMES.includes(known.name) && !sure[known.name]) {
+        if (slot.qty === null) unsure.push({ slot, guesses: [known.name, ...METAL_NAMES.filter(n => n !== known.name)] });   // number unreadable
+        else sure[known.name] = slot;
+        return;
+      }
+      open.push({ slot, ranked: rankMetals(slot) });
+    });
+    const pairs = open.flatMap(o => o.ranked.map(r => ({ o, name: r.name, d: r.d }))).sort((a, b) => a.d - b.d);
+    const settled = new Set(Object.keys(sure));
+    const taken = new Set(settled);
+    const claim = new Map();   // open entry → { name, d }
+    pairs.forEach(p => {
+      if (claim.has(p.o) || taken.has(p.name)) return;
+      claim.set(p.o, p); taken.add(p.name);
+    });
+    open.forEach(o => {
+      const c = claim.get(o);
+      const others = o.ranked.filter(r => (!c || r.name !== c.name) && !settled.has(r.name));
+      const ok = c && c.d <= METAL_SURE && (!others.length || others[0].d - c.d >= METAL_GAP);
+      if (ok && o.slot.qty !== null) { sure[c.name] = o.slot; return; }
+      if (o.slot.qty === 0) return;   // an empty metal we couldn't name: nothing to count
+      // Best guess first, then the rest in order
+      const guesses = o.ranked.map(r => r.name);
+      if (c) guesses.sort((a, b) => (b === c.name) - (a === c.name));
+      unsure.push({ slot: o.slot, guesses });
+    });
+    // Fill in the sure ones (a greyed-out "0" means you have none)
+    Object.entries(sure).forEach(([name, slot]) => { if (slot.qty > 0) metal[name] = slot.qty; else delete metal[name]; });
+    saveMetal();
+    buildMetalPanel();
+    metalToCheck = unsure;
+    showMetalReview();
+    const n = Object.values(sure).filter(s => s.qty > 0).length, none = Object.keys(sure).length - n;
+    setMetalMsg((n || none ? "✓ " : "") + "Read " + result.slots.length + " slots: filled in " + n + " metal" + (n === 1 ? "" : "s") +
+                (none ? " (plus " + none + " you have none of)" : "") +
+                (unsure.length ? ", and " + unsure.length + " to check below" : "") +
+                (skipped ? " (skipped " + skipped + " you told me to ignore)" : "") + ".", n || unsure.length ? "ok" : "warn");
+  }
+
+  // The "please check these" list: the slot's picture, a choice of metal
+  // (best guesses first) and the amount read
+  function showMetalReview() {
+    const box = document.getElementById("metalReview");
+    box.innerHTML = "";
+    if (!metalToCheck.length) return;
+    const head = document.createElement("div");
+    head.className = "status";
+    head.style.margin = "6px 0 2px";
+    head.innerHTML = "<b>Check these:</b> I wasn't sure which metal they are (or couldn't read the number). " +
+                     "Pick the right one — I'll remember it for next time.";
+    box.appendChild(head);
+    metalToCheck.forEach(entry => {
+      const { slot, guesses } = entry;
+      const div = document.createElement("div");
+      div.className = "unknown";
+      div.appendChild(iconCanvas(slot.icon));
+      const right = document.createElement("div");
+      right.className = "unknown-right row";
+      const pick = document.createElement("select");
+      const top = guesses.slice(0, 5);
+      const opt = (value, text) => { const o = document.createElement("option"); o.value = value; o.textContent = text; return o; };
+      top.forEach(n => pick.appendChild(opt(n, n)));
+      const rest = document.createElement("optgroup");
+      rest.label = "All metals";
+      METAL_NAMES.filter(n => !top.includes(n)).forEach(n => rest.appendChild(opt(n, n)));
+      pick.appendChild(rest);
+      pick.appendChild(opt("(ignore)", "Not a metal — ignore it"));
+      const qty = document.createElement("input");
+      qty.type = "text";
+      qty.style.width = "80px";
+      qty.placeholder = "amount";
+      qty.value = slot.qty === null ? "" : gp(slot.qty);
+      const save = document.createElement("button");
+      save.className = "plain-btn"; save.textContent = "Save";
+      save.addEventListener("click", () => {
+        const name = pick.value;
+        const n = parseAmount(qty.value);
+        if (name !== "(ignore)" && n === null) { qty.style.borderColor = "var(--red)"; return; }
+        catalogue.push({ name, print: slot.print, left: slot.left, pic: slotPicture(slot), fp: FP_VERSION });
+        saveCatalogue();
+        if (name !== "(ignore)") { if (n > 0) metal[name] = n; else delete metal[name]; saveMetal(); buildMetalPanel(); }
+        metalToCheck = metalToCheck.filter(e => e !== entry);
+        showMetalReview();
+      });
+      right.append(pick, qty, save);
+      div.appendChild(right);
+      box.appendChild(div);
+    });
+  }
+
+  const metalScanBtn = document.getElementById("metalScanBtn");
+  metalScanBtn.disabled = !inAlt1;
+  metalScanBtn.addEventListener("click", async () => {
+    showAlt1Status();
+    if (!alt1.permissionPixel || !alt1.rsLinked) return;
+    let pixels;
+    try { pixels = A1lib.captureHoldFullRs().toData(); }
+    catch (e) { setMetalMsg("Alt1 couldn't take a picture of the game (" + e.message + "). Is RuneScape minimised?", "warn"); return; }
+    lastCapture = pixels;
+    readMetalBank(matchScreenColours(pixels));
+  });
+  const metalShotFile = document.getElementById("metalShotFile");
+  document.getElementById("metalShotBtn").addEventListener("click", () => metalShotFile.click());
+  metalShotFile.addEventListener("change", () => {
+    if (metalShotFile.files[0]) loadImageFile(metalShotFile.files[0], readMetalBank);
+    metalShotFile.value = "";
+  });
+</script>
+<p class="status" style="text-align:center;font-size:0.8em;opacity:0.8;margin:20px 0">Free, unofficial fan-made tool. Created using intellectual property belonging to Jagex Limited under the terms of Jagex's Fan Content Policy. Not endorsed by or affiliated with Jagex. Prices and pictures from the RuneScape Wiki.</p>
+</body>
+</html>
