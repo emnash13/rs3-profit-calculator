@@ -177,7 +177,7 @@
      PART 2: STRUCTURE (HTML)
      ============================================================ -->
 <h1>💰 Bank Scanner</h1>
-<p class="status" style="text-align:center;margin-top:-6px">For the <a href="../" target="_blank" rel="noopener">RS3 Profit Calculator</a>. Your bank is read on your own computer and never uploaded.</p>
+<p class="status" style="text-align:center;margin-top:-6px">For the <a href="https://emnash13.github.io/rs3-profit-calculator/" target="_blank" rel="noopener">RS3 Profit Calculator</a>. Your bank is read on your own computer and never uploaded.</p>
 <div class="sub">Reads your open bank and values it at today's Grand Exchange prices.
   <span class="muted">· version 2026-10-27a</span></div>
 
@@ -299,7 +299,7 @@
   <div id="histList" style="margin-top:8px"></div>
 </div>
 
-<p class="status" style="text-align:center">📈 Your bank value history is on the <a href="../index.html" target="_blank" rel="noopener">Profit Calculator</a> now: each count you send there is saved for its day. Older history from this app: press 💾 Save catalogue below, then 📂 Import Bank Valuer history on the website.</p>
+<p class="status" style="text-align:center">📈 Your bank value history is on the <a href="https://emnash13.github.io/rs3-profit-calculator/index.html" target="_blank" rel="noopener">Profit Calculator</a> now: each count you send there is saved for its day. Older history from this app: press 💾 Save catalogue below, then 📂 Import Bank Valuer history on the website.</p>
 
 <div class="panel" id="itemsPanel" style="display:none">
   <div class="row" style="justify-content:space-between; margin-bottom:6px">
@@ -2226,7 +2226,7 @@
   // Gets the latest count ready for the Profit Calculator. Nothing is uploaded:
   // it's kept in this browser (the calculator reads it when it's opened inside Alt1 too)
   // and packed into a bank code for the calculator in your normal browser.
-  const CALC_URL = new URL("../index.html", location.href).href;
+  const CALC_URL = "https://emnash13.github.io/rs3-profit-calculator/index.html";
   let lastBankCode = "";
   async function shareCounts(items) {
     if (!items.length) return;
