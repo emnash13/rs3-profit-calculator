@@ -3938,6 +3938,11 @@
       const out = { app: "bank-valuer-counts", saved: isNaN(Date.parse(data.saved)) ? new Date().toISOString() : data.saved,
                source: String(data.source || "unknown").slice(0, 20), items, metal };
       if (Array.isArray(data.outfits)) out.outfits = data.outfits.filter(x => typeof x === "string" && x).slice(0, 300).map(x => x.slice(0, 120));
+      if (data.worn && typeof data.worn === "object" && !Array.isArray(data.worn)) {
+        const worn = {};
+        Object.entries(data.worn).forEach(([k, v]) => { const n = Math.floor(Number(v)); if (k && n > 0) worn[String(k).slice(0, 120)] = n; });
+        if (Object.keys(worn).length) out.worn = worn;
+      }
       return out;
     }
     return { encode, decode };
@@ -3969,7 +3974,7 @@
     }
     const load = key => rpc("load_bank", { player_key: key || getKey() });
     const save = (bank, key) => rpc("save_bank", { player_key: key || getKey(),
-      bank: { app: "bank-valuer-counts", saved: bank.saved, source: bank.source || "page", items: bank.items, metal: bank.metal || {}, ...(bank.outfits ? { outfits: bank.outfits } : {}) } });
+      bank: { app: "bank-valuer-counts", saved: bank.saved, source: bank.source || "page", items: bank.items, metal: bank.metal || {}, ...(bank.outfits ? { outfits: bank.outfits } : {}), ...(bank.worn ? { worn: bank.worn } : {}) } });
     const remove = key => rpc("delete_bank", { player_key: key || getKey() });
     // Bug reports and feature ideas (saved to the feedback table; only submit_feedback can touch it)
     const feedback = (kind, message, contact, page) => rpc("submit_feedback", { kind, message, contact, page });
