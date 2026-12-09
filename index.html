@@ -470,6 +470,22 @@
   .goal-h { margin: 6px 0 8px; font-size: 1rem; }
   .goal-table td, .goal-table th { text-align: left; vertical-align: middle; }
   @media (max-width: 600px) { .tab-bar > .tab-btn:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+  /* 🔔 Alerts tab */
+  #tabAlerts [hidden], .pa-toast[hidden] { display: none !important; }
+  .pa-badge { display: inline-block; min-width: 1.4em; padding: 0 5px; border-radius: 10px; background: #c0392b; color: #fff; font-size: .75rem; line-height: 1.4em; text-align: center; }
+  .pa-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin: 8px 0; }
+  .pa-card { background: var(--input-bg); border: 1px solid var(--panel-edge); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
+  .pa-card.hit { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
+  .pa-card-h { font-size: 1rem; }
+  .pa-card-now { font-size: .9rem; }
+  .pa-card-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+  .pa-hit { color: var(--gold); font-weight: bold; }
+  .pa-log { margin: 4px 0; padding-left: 18px; }
+  .pa-log li { margin: 3px 0; }
+  .pa-toast { position: fixed; right: 16px; bottom: 16px; z-index: 1000; max-width: 340px; background: var(--panel, #222); color: var(--text);
+    border: 2px solid var(--gold); border-radius: 12px; padding: 10px 12px; box-shadow: 0 6px 24px rgba(0,0,0,.45); }
+  .pa-toast-btns { margin-top: 8px; display: flex; gap: 8px; }
+  @media (max-width: 600px) { .pa-toast { left: 10px; right: 10px; bottom: 10px; max-width: none; } }
   /* Calculator / Production log tabs */
   .tab-bar { display: flex; gap: 6px; margin: 14px 0; border-bottom: 2px solid var(--panel-edge); }
   .tab-btn {
@@ -845,6 +861,7 @@
     <button class="tab-btn" id="tabBtnGear" role="tab" data-tab="gear">⚔ Best equipment</button>
     <button class="tab-btn" id="tabBtnGoals" role="tab" data-tab="goals">🎯 Goals</button>
     <button class="tab-btn" id="tabBtnFlip" role="tab" data-tab="flip">💹 Flipping</button>
+    <button class="tab-btn" id="tabBtnAlerts" role="tab" data-tab="alerts">🔔 Alerts</button>
   </div>
 
   <div class="panel">
@@ -2161,6 +2178,74 @@
   </div>
   </div>
 
+  <!-- ===================== ALERTS TAB ===================== -->
+  <div id="tabAlerts" hidden>
+  <div class="panel" id="paAddPanel">
+    <h2>🔔 Price alerts</h2>
+    <p class="explain">Pick an item or a ⭐ Best Today method and a level, and this page tells you when it gets there:
+      a note on the page, a number on this tab, a sound, and a pop-up if you turn them on. It checks every few minutes
+      <b>while this page is open</b> (any tab, even in the background), so leave it open in a browser tab. Item numbers are the
+      same as on the 💹 Flipping tab (its <b>Prices from</b> choice, after the 2% tax); method numbers are Best Today's
+      gp an hour, which checks the full price list every 15 minutes at most. An alert goes off when the value crosses your
+      level, then waits until it has gone back before it can go off again.</p>
+    <div class="settings">
+      <select id="paKind" aria-label="What to watch">
+        <option value="item">💹 An item (flip margin or price)</option>
+        <option value="method">⭐ A Best Today method</option>
+      </select>
+    </div>
+    <div class="settings" id="paItemRow">
+      <input type="text" id="paItem" list="flNames" placeholder="Item name" style="width:220px" autocomplete="off" aria-label="Item">
+      <select id="paField" aria-label="Which number">
+        <option value="each">Flip margin each (gp)</option>
+        <option value="pct">Flip margin (%)</option>
+        <option value="lo">Buy at price (instant sell)</option>
+        <option value="hi">Sell at price (instant buy)</option>
+      </select>
+      <span class="status" id="paItemNow"></span>
+    </div>
+    <div class="settings" id="paMethodRow" hidden>
+      <input type="search" id="paMethodFind" placeholder="🔎 Type to find a method" style="width:220px" autocomplete="off" aria-label="Find a method">
+      <select id="paMethod" style="max-width:100%" aria-label="Method"></select>
+      <span class="status" id="paMethodNote"></span>
+    </div>
+    <div class="settings">
+      <select id="paDir" aria-label="Above or below">
+        <option value="above">goes above</option>
+        <option value="below">drops below</option>
+      </select>
+      <input type="number" id="paLevel" placeholder="level" style="width:130px" aria-label="Level">
+      <span id="paUnit">gp</span>
+      <button class="small-btn" id="paAdd">➕ Add alert</button>
+    </div>
+    <p class="status" id="paMsg"></p>
+  </div>
+
+  <div class="panel">
+    <h2>📋 My alerts</h2>
+    <div class="settings">
+      <label for="paEvery">Check every</label>
+      <select id="paEvery">
+        <option value="2">2 minutes</option>
+        <option value="5">5 minutes</option>
+        <option value="10">10 minutes</option>
+        <option value="15">15 minutes</option>
+        <option value="30">30 minutes</option>
+      </select>
+      <button class="small-btn" id="paCheckNow">🔄 Check now</button>
+      <button class="small-btn" id="paPop">🔔 Turn on pop-up notifications</button>
+      <label><input type="checkbox" id="paSound"> Play a sound</label>
+    </div>
+    <p class="status" id="paStatus"></p>
+    <div class="pa-list" id="paList"></div>
+    <h3 class="fl-h3">🕒 Recent alerts</h3>
+    <ul class="pa-log" id="paLog"></ul>
+    <p><button class="plain-btn" id="paLogClear" hidden>Clear the list</button></p>
+    <p class="footnote">Saved in this browser (and in 💾 Save backup). Pop-ups work on computers; most phones only show them
+      for sites added to the home screen, so on a phone you'll see the note on the page instead.</p>
+  </div>
+  </div>
+
   <!-- ===================== FLIPPING TAB ===================== -->
   <div id="tabFlip" hidden>
   <p class="wiki-credit">Data and icons: <a href="https://runescape.wiki/" target="_blank" rel="noopener">RuneScape Wiki</a> (<a href="https://creativecommons.org/licenses/by-nc-sa/3.0/" target="_blank" rel="noopener">CC BY-NC-SA 3.0</a>). Thank you, wiki editors!</p>
@@ -2238,6 +2323,7 @@
       <label for="flcSell">Sell at</label> <input type="number" id="flcSell" min="0" placeholder="gp" style="width:110px">
       <label for="flcQty">How many</label> <input type="number" id="flcQty" min="0" placeholder="buy limit" style="width:100px">
       <button class="small-btn" id="flcTrack" title="Add this to 📒 My flips so you can see when the buy limit resets">➕ Track this flip</button>
+      <button class="small-btn" id="flcAlert" title="Tell me when this margin or price reaches a level">🔔 Alert me</button>
     </div>
     <p class="status" id="flcMsg"></p>
     <div id="flcOut"></div>
@@ -7114,10 +7200,12 @@
     }
     if (!loadingNow) bestDrawnLive = true;
     const all = [];
+    const paSeen = [];   // (every method looked at, for 🔔 Alerts)
     const slowAll = [];   // 🐢 slow movers: trade too little for the top 5, but can add up over a week
     const budget = bestBudget();
     let overBudget = 0;
     const add = (c) => {
+      paSeen.push(c);
       if (!(c.rawHour > 0)) return;
       // Ingredients bought on the GE: each must trade 100+ a day, and an
       // hour's worth only counts as far as a day's trades of each go
@@ -7259,6 +7347,7 @@
     });
 
     all.sort((a, b) => b.hour - a.hour);
+    if (typeof paBestSeen === "function") paBestSeen(paSeen, loadingNow, all);
     const good = all.filter(c => !c.falling);
     if (!good.length) {
       bestChoices = []; slowChoices = [];
@@ -7329,6 +7418,7 @@
         '<div class="best-card-body"' + (open ? '' : ' hidden') + '><ul>' +
           details.filter(Boolean).map(d => '<li>' + d + '</li>').join('') + '</ul>' +
           '<button class="plain-btn" data-' + (slowCard ? 'slow' : 'best') + '="' + i + '">' + (c.skill === "Fishing" ? 'Show the spot →' : 'Plan it →') + '</button>' +
+          ' <button class="plain-btn" data-pa-' + (slowCard ? 'slow' : 'best') + '="' + i + '" title="Tell me when this pays more (or less) an hour">🔔 Alert me</button>' +
         '</div></li>';
     };
     out.innerHTML = tabs + '<ol class="best-cards">' + picks.map((c, i) => card(c, i, "best")).join("") + '</ol>' +
@@ -8056,6 +8146,8 @@
     document.getElementById("tabGoals").hidden = name !== "goals";
     if (name === "goals" && typeof renderGoals === "function") renderGoals();
     document.getElementById("tabFlip").hidden = name !== "flip";
+    document.getElementById("tabAlerts").hidden = name !== "alerts";
+    if (name === "alerts" && typeof renderAlertsTab === "function") renderAlertsTab();
     if (name === "flip" && typeof renderFlipTab === "function") renderFlipTab();
     document.getElementById("tabGear").hidden = name !== "gear";
     if (name === "gear" && typeof renderGear === "function") renderGear();
@@ -12226,6 +12318,630 @@
   }
   setupGoals();
   if (!document.getElementById("tabGoals").hidden) renderGoals();
+</script>
+<script>
+  // --- 🔔 Price alerts ---
+
+  // Pick an item (its flip margin or its price) or a ⭐ Best Today method, and a level. While this page is
+
+  // open (any tab), it checks every few minutes and tells you when the value goes above or below that level:
+
+  // a note on the page, a number on the 🔔 Alerts tab, a sound, and a pop-up notification if you allow them.
+
+  // Item values come from the Flipping tab's own numbers (flRow, its "Prices from" choice); method values
+
+  // are Best Today's gp an hour (drawBest hands its list over through paBestSeen).
+
+  // An alert fires when the value crosses the level, then waits until it has gone back before it can fire again.
+
+  const PA_KEY = "rs3profit-alerts", PA_LOG = "rs3profit-alertlog", PA_SET = "rs3profit-alertset";
+
+  let paAlerts = [], paLog = [], paSet = { every: 5, sound: true, pop: false };
+
+  try { paAlerts = JSON.parse(localStorage.getItem(PA_KEY)) || []; } catch (e) {}
+
+  try { paLog = JSON.parse(localStorage.getItem(PA_LOG)) || []; } catch (e) {}
+
+  try { Object.assign(paSet, JSON.parse(localStorage.getItem(PA_SET)) || {}); } catch (e) {}
+
+  const paSave = () => { try { localStorage.setItem(PA_KEY, JSON.stringify(paAlerts)); localStorage.setItem(PA_LOG, JSON.stringify(paLog.slice(0, 40))); } catch (e) {} };
+
+  const paSaveSet = () => { try { localStorage.setItem(PA_SET, JSON.stringify(paSet)); } catch (e) {} };
+
+  const paEl = id => document.getElementById(id);
+
+  let paMethods = {};          // key → { key, icon, skill, name, how, hour }  (Best Today's latest list)
+
+  let paMethodsAt = 0, paItemsAt = 0, paUnseen = 0, paTimer = null, paBusy = false, paLastMethodLoad = Date.now();
+
+
+
+  const PA_FIELDS = {
+
+    each: { label: "Flip margin each", unit: "gp" },
+
+    pct:  { label: "Flip margin %", unit: "%" },
+
+    lo:   { label: "Buy at price", unit: "gp" },
+
+    hi:   { label: "Sell at price", unit: "gp" },
+
+    hour: { label: "Best Today gp an hour", unit: "gp/hr" }
+
+  };
+
+  const paFmt = (v, field) => isNaN(v) ? "–" : field === "pct" ? (Math.round(v * 10) / 10) + "%" :
+
+    field === "hour" ? shortGp(v) + " gp an hour" : (field === "each" ? profit(v) : gp(v)) + " gp";
+
+  const paFmtPlain = (v, field) => paFmt(v, field).replace(/<[^>]+>/g, "");
+
+  const paTime = iso => { const d = new Date(iso); return isNaN(d) ? "" :
+
+    d.toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }); };
+
+
+
+  // ----- The values -----
+
+  function paValue(a) {
+
+    if (a.kind === "method") { const m = paMethods[a.key]; return m ? m.hour : NaN; }
+
+    if (!fl || !fl.items[a.itemId]) return NaN;
+
+    const x = flRow(a.itemId);
+
+    return x ? x[a.field] : NaN;
+
+  }
+
+  function paCheck(kind) {
+
+    let changed = false;
+
+    paAlerts.filter(a => a.on && a.kind === kind).forEach(a => {
+
+      const v = paValue(a);
+
+      if (isNaN(v)) return;
+
+      a.now = v; changed = true;
+
+      const met = a.dir === "above" ? v >= a.level : v <= a.level;
+
+      if (met && !a.met) paFire(a, v);
+
+      a.met = met;
+
+    });
+
+    if (changed) { paSave(); paRender(); }
+
+  }
+
+  // Best Today hands over every method it looked at (drawBest)
+
+  function paBestSeen(list, loading, shown) {
+
+    if (loading) return;
+
+    paMethods = {};
+
+    list.forEach(c => {
+
+      const key = c.skill + "|" + c.name + "|" + (c.how || "");
+
+      const hour = c.hour != null && !isNaN(c.hour) ? c.hour : c.rawHour;
+
+      if (!paMethods[key] || hour > paMethods[key].hour) paMethods[key] = { key, icon: c.icon, skill: c.skill, name: c.name, how: c.how || "", hour, thin: !(shown || []).includes(c) };
+
+    });
+
+    paMethodsAt = Date.now();
+
+    paCheck("method");
+
+    paFillMethods();
+
+  }
+
+  // The Flipping tab's downloads also check the item alerts
+
+  if (typeof renderFlipTab === "function") {
+
+    const flipDraw = renderFlipTab;
+
+    renderFlipTab = function () { flipDraw.apply(this, arguments); if (fl) { paItemsAt = Date.now(); paCheck("item"); paFillItemHint(); } };
+
+  }
+
+
+
+  // ----- Telling you -----
+
+  function paFire(a, v) {
+
+    const text = paName(a) + ": " + PA_FIELDS[a.field].label.toLowerCase() + " is " + paFmtPlain(v, a.field) +
+
+      " (" + (a.dir === "above" ? "at or above " : "at or below ") + paFmtPlain(a.level, a.field) + ")";
+
+    a.firedAt = new Date().toISOString(); a.firedVal = v; a.fires = (a.fires || 0) + 1;
+
+    paLog.unshift({ at: a.firedAt, text, aid: a.id });
+
+    paLog = paLog.slice(0, 40);
+
+    if (paEl("tabAlerts").hidden || document.hidden) paUnseen++;
+
+    paBadge();
+
+    paToast(text);
+
+    if (paSet.sound) paBeep();
+
+    if (paSet.pop && "Notification" in window && Notification.permission === "granted") {
+
+      try { new Notification("🔔 RS3 price alert", { body: text, tag: "rs3-alert-" + a.id }); }
+
+      catch (e) {   // phones only allow pop-ups through a service worker
+
+        if (navigator.serviceWorker && navigator.serviceWorker.getRegistration)
+
+          navigator.serviceWorker.getRegistration().then(r => r && r.showNotification("🔔 RS3 price alert", { body: text })).catch(() => {});
+
+      }
+
+    }
+
+  }
+
+  function paName(a) { return a.kind === "method" ? a.name + (a.how ? " (" + a.how + ")" : "") : a.name; }
+
+  function paBadge() {
+
+    const b = paEl("tabBtnAlerts");
+
+    if (!b) return;
+
+    b.innerHTML = "🔔 Alerts" + (paUnseen ? ' <span class="pa-badge">' + paUnseen + '</span>' : "");
+
+    document.title = document.title.replace(/^\(\d+\) /, "");
+
+    if (paUnseen) document.title = "(" + paUnseen + ") " + document.title;
+
+  }
+
+  let paToastTimer = null;
+
+  function paToast(text) {
+
+    let t = paEl("paToast");
+
+    if (!t) {
+
+      t = document.createElement("div"); t.id = "paToast"; t.className = "pa-toast"; t.setAttribute("role", "status");
+
+      document.body.appendChild(t);
+
+      t.addEventListener("click", e => {
+
+        if (e.target.closest("[data-pa-see]")) showTab("alerts");
+
+        t.hidden = true;
+
+      });
+
+    }
+
+    t.innerHTML = '<b>🔔 Price alert</b><br>' + esc(text) +
+
+      '<div class="pa-toast-btns"><button class="small-btn" data-pa-see>See alerts</button> <button class="plain-btn">Close</button></div>';
+
+    t.hidden = false;
+
+    clearTimeout(paToastTimer);
+
+    paToastTimer = setTimeout(() => { t.hidden = true; }, 60000);
+
+  }
+
+  let paAudio = null;
+
+  function paBeep() {
+
+    try {
+
+      paAudio = paAudio || new (window.AudioContext || window.webkitAudioContext)();
+
+      [0, 0.22].forEach(d => {
+
+        const o = paAudio.createOscillator(), g = paAudio.createGain();
+
+        o.frequency.value = 880; o.connect(g); g.connect(paAudio.destination);
+
+        const t0 = paAudio.currentTime + d;
+
+        g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.25, t0 + 0.02);
+
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.18);
+
+        o.start(t0); o.stop(t0 + 0.2);
+
+      });
+
+    } catch (e) {}
+
+  }
+
+
+
+  // ----- Checking every few minutes (while the page is open) -----
+
+  async function paTick() {
+
+    if (paBusy) return;
+
+    paBusy = true;
+
+    try {
+
+      if (paAlerts.some(a => a.on && a.kind === "item")) await flLoad();   // (renderFlipTab, above, then checks them)
+
+      // Best Today needs the whole price load: at most every 15 minutes
+
+      const btn = document.getElementById("refreshBtn");
+
+      if (paAlerts.some(a => a.on && a.kind === "method") && btn && !btn.disabled &&
+
+          Date.now() - paLastMethodLoad >= Math.max(15, paSet.every) * 60000) {
+
+        paLastMethodLoad = Date.now();
+
+        await loadPrices();
+
+      }
+
+    } catch (e) {}
+
+    paBusy = false;
+
+    paRenderStatus();
+
+  }
+
+  function paStartTimer() {
+
+    clearInterval(paTimer);
+
+    paTimer = setInterval(paTick, (Number(paSet.every) || 5) * 60000);
+
+  }
+
+
+
+  // ----- The tab -----
+
+  function paFillItemHint() {
+
+    const out = paEl("paItemNow");
+
+    if (!out) return;
+
+    const name = paEl("paItem").value.trim(), id = fl && fl.byName[name.toLowerCase()];
+
+    const x = id && flRow(id), f = paEl("paField").value;
+
+    out.innerHTML = !name ? "" : !fl ? "Downloading GE trades…" : !id ? "No GE item by that name." :
+
+      !x ? "No recent trades for this item." : "Now: " + paFmt(x[f], f);
+
+  }
+
+  function paFillMethods() {
+
+    const sel = paEl("paMethod");
+
+    if (!sel) return;
+
+    const was = sel.value;
+
+    // Typing in the find box keeps only the methods whose name, skill or how match every word
+    const words = String((paEl("paMethodFind") || {}).value || "").toLowerCase().split(/\s+/).filter(Boolean);
+    const all = Object.values(paMethods);
+    const list = all.filter(m => { const t = (m.skill + " " + m.name + " " + m.how).toLowerCase(); return words.every(w => t.includes(w)); })
+      .sort((a, b) => (a.thin - b.thin) || b.hour - a.hour);
+    const note = paEl("paMethodNote");
+    if (note) note.textContent = words.length && all.length ? (list.length ? list.length + " of " + all.length + " methods" : "No method matches that.") : "";
+
+    sel.innerHTML = list.length ? list.map(m => '<option value="' + esc(m.key) + '">' + m.icon + ' ' + esc(m.skill) + ' · ' + esc(m.name) +
+
+        (m.how ? ' (' + esc(m.how) + ')' : '') + ' · ' + shortGp(m.hour) + '/hr now' + (m.thin ? ' · not in Best Today (too few trade, or over budget)' : '') + '</option>').join("")
+
+      : '<option value="">' + (all.length ? 'No method matches that' : 'Best Today is still working out today\'s list…') + '</option>';
+
+    if (was && list.some(m => m.key === was)) sel.value = was; else sel.selectedIndex = 0;
+
+  }
+
+  function paRenderStatus() {
+
+    const st = paEl("paStatus");
+
+    if (!st) return;
+
+    const on = paAlerts.filter(a => a.on).length;
+
+    const last = Math.max(paItemsAt, paMethodsAt);
+
+    st.textContent = !on ? "No alerts switched on." :
+
+      on + " alert" + (on > 1 ? "s" : "") + " on. Checking every " + paSet.every + " minutes while this page is open" +
+
+      (last ? " · last checked " + new Date(last).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "") + ".";
+
+    const pb = paEl("paPop");
+
+    if (pb) {
+
+      const can = "Notification" in window;
+
+      pb.disabled = !can || Notification.permission === "denied";
+
+      pb.textContent = !can ? "🔕 This browser can't show pop-ups" :
+
+        Notification.permission === "denied" ? "🔕 Pop-ups blocked in browser settings" :
+
+        paSet.pop && Notification.permission === "granted" ? "🔔 Pop-ups on (turn off)" : "🔔 Turn on pop-up notifications";
+
+    }
+
+  }
+
+  function paRender() {
+
+    const box = paEl("paList");
+
+    if (!box) return;
+
+    box.innerHTML = paAlerts.length ? paAlerts.map(a => {
+
+      const now = a.now != null ? a.now : paValue(a);
+
+      const state = !a.on ? '<span class="muted">⏸ Paused</span>' :
+
+        a.met ? '<span class="pa-hit">✅ Reached' + (a.firedAt ? ' ' + esc(paTime(a.firedAt)) : '') + '</span>' :
+
+        '<span class="muted">⏳ Waiting</span>';
+
+      return '<div class="pa-card' + (a.met && a.on ? ' hit' : '') + '">' +
+
+        '<div class="pa-card-h">' + (a.kind === "method" ? (a.icon || "⭐") : "💹") + ' <b>' + esc(paName(a)) + '</b>' +
+
+          (a.kind === "method" ? ' <span class="muted">' + esc(a.skill) + '</span>' : '') + '</div>' +
+
+        '<div>' + PA_FIELDS[a.field].label + ' ' + (a.dir === "above" ? "goes above" : "drops below") + ' <b>' + paFmt(a.level, a.field) + '</b></div>' +
+
+        '<div class="pa-card-now">Now: ' + paFmt(now, a.field) + ' · ' + state + '</div>' +
+
+        '<div class="pa-card-btns"><button class="plain-btn" data-pa-toggle="' + a.id + '">' + (a.on ? '⏸ Pause' : '▶ Switch on') + '</button>' +
+
+        '<button class="plain-btn" data-pa-edit="' + a.id + '">✏ Change level</button>' +
+
+        '<button class="plain-btn" data-pa-del="' + a.id + '">🗑 Delete</button></div></div>';
+
+    }).join("") : '<p class="muted">No alerts yet. Add one above, or press 🔔 Alert me on a ⭐ Best Today card or in the 🧮 Flip calculator.</p>';
+
+    paEl("paLog").innerHTML = paLog.length ? paLog.slice(0, 20).map(l => '<li><span class="muted">' + esc(paTime(l.at)) + '</span> ' + esc(l.text) + '</li>').join("")
+
+      : '<li class="muted">Nothing yet.</li>';
+
+    paEl("paLogClear").hidden = !paLog.length;
+
+    paRenderStatus();
+
+  }
+
+  function renderAlertsTab() {
+
+    paUnseen = 0; paBadge();
+
+    if (!fl && typeof flLoad === "function" && !flLoading) flLoad();
+
+    paFillMethods(); paFillItemHint(); paRender();
+
+  }
+
+  function paKind() {
+
+    const k = paEl("paKind").value;
+
+    paEl("paItemRow").hidden = k !== "item";
+
+    paEl("paMethodRow").hidden = k !== "method";
+
+    paEl("paUnit").textContent = k === "method" ? "gp an hour" : paEl("paField").value === "pct" ? "%" : "gp";
+
+  }
+
+  function paAdd() {
+
+    const msg = paEl("paMsg"), k = paEl("paKind").value, level = Number(paEl("paLevel").value), dir = paEl("paDir").value;
+
+    const bad = t => { msg.textContent = t; msg.className = "status warn"; };
+
+    if (paEl("paLevel").value.trim() === "" || isNaN(level)) return bad("Type the level to alert you at.");
+
+    const a = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), kind: k, dir, level, on: true, met: false, made: new Date().toISOString() };
+
+    if (k === "item") {
+
+      const name = paEl("paItem").value.trim(), id = fl && fl.byName[name.toLowerCase()];
+
+      if (!fl) return bad("Still downloading the GE trades. Try again in a moment.");
+
+      if (!id) return bad("Pick an item from the list.");
+
+      Object.assign(a, { itemId: String(id), name: fl.items[id].name, field: paEl("paField").value });
+
+    } else {
+
+      const m = paMethods[paEl("paMethod").value];
+
+      if (!m) return bad("Pick a method from the list.");
+
+      Object.assign(a, { key: m.key, name: m.name, how: m.how, skill: m.skill, icon: m.icon, field: "hour" });
+
+    }
+
+    paAlerts.push(a);
+
+    msg.textContent = "✓ Alert added. It goes off straight away if it's already there."; msg.className = "status ok";
+
+    paSave(); paCheck(k); paRender();
+
+  }
+
+  // From elsewhere on the page: fill in the form and open the tab
+
+  function paPrefill(kind, data) {
+
+    showTab("alerts");
+
+    paEl("paKind").value = kind; paKind();
+
+    if (kind === "item") { paEl("paItem").value = data.name; paEl("paField").value = data.field || "each"; paFillItemHint(); }
+
+    else { paEl("paMethodFind").value = ""; paFillMethods(); paEl("paMethod").value = data.key; }
+
+    paEl("paDir").value = "above";
+
+    paEl("paLevel").value = data.level > 0 ? Math.round(data.level) : "";
+
+    paKind();
+
+    paEl("paLevel").focus();
+
+    paEl("paAddPanel").scrollIntoView({ behavior: "smooth", block: "start" });
+
+  }
+
+
+
+  function setupAlertsTab() {
+
+    paEl("paKind").addEventListener("change", paKind);
+
+    paEl("paField").addEventListener("change", () => { paKind(); paFillItemHint(); });
+
+    paEl("paItem").addEventListener("input", paFillItemHint);
+    paEl("paMethodFind").addEventListener("input", paFillMethods);
+
+    paEl("paAdd").addEventListener("click", paAdd);
+
+    paEl("paLevel").addEventListener("keydown", e => { if (e.key === "Enter") paAdd(); });
+
+    paEl("paEvery").value = String(paSet.every);
+
+    paEl("paEvery").addEventListener("change", () => { paSet.every = Number(paEl("paEvery").value) || 5; paSaveSet(); paStartTimer(); paRenderStatus(); });
+
+    paEl("paSound").checked = !!paSet.sound;
+
+    paEl("paSound").addEventListener("change", () => { paSet.sound = paEl("paSound").checked; paSaveSet(); if (paSet.sound) paBeep(); });
+
+    paEl("paPop").addEventListener("click", async () => {
+
+      if (!("Notification" in window)) return;
+
+      if (paSet.pop && Notification.permission === "granted") { paSet.pop = false; paSaveSet(); paRenderStatus(); return; }
+
+      let p = Notification.permission;
+
+      if (p === "default") { try { p = await Notification.requestPermission(); } catch (e) {} }
+
+      paSet.pop = p === "granted"; paSaveSet(); paRenderStatus();
+
+    });
+
+    paEl("paCheckNow").addEventListener("click", async () => {
+
+      paEl("paCheckNow").disabled = true;
+
+      paLastMethodLoad = 0;
+
+      await paTick();
+
+      paEl("paCheckNow").disabled = false;
+
+    });
+
+    paEl("paList").addEventListener("click", e => {
+
+      const t = e.target.closest("[data-pa-toggle]"), d = e.target.closest("[data-pa-del]"), ed = e.target.closest("[data-pa-edit]");
+
+      if (t) { const a = paAlerts.find(x => x.id === t.dataset.paToggle); if (a) { a.on = !a.on; a.met = false; paSave(); paCheck(a.kind); paRender(); } }
+
+      if (d) { paAlerts = paAlerts.filter(x => x.id !== d.dataset.paDel); paSave(); paRender(); }
+
+      if (ed) {
+        const card = ed.closest(".pa-card"), a = paAlerts.find(x => x.id === ed.dataset.paEdit);
+        if (!a || card.querySelector(".pa-edit")) return;
+        const row = document.createElement("div"); row.className = "pa-edit settings";
+        row.innerHTML = '<input type="number" value="' + a.level + '" style="width:130px" aria-label="New level"> ' + PA_FIELDS[a.field].unit +
+          ' <button class="small-btn">Save</button>';
+        card.appendChild(row);
+        const box = row.querySelector("input"); box.focus();
+        const save = () => { const v = Number(box.value); if (box.value.trim() !== "" && !isNaN(v)) { a.level = v; a.met = false; paSave(); paCheck(a.kind); } paRender(); };
+        row.querySelector("button").addEventListener("click", save);
+        box.addEventListener("keydown", e2 => { if (e2.key === "Enter") save(); });
+      }
+    });
+    paEl("paLogClear").addEventListener("click", () => { paLog = []; paSave(); paRender(); });
+
+    // 🔔 Alert me on Best Today cards
+
+    const best = document.getElementById("bestOut");
+
+    if (best) best.addEventListener("click", e => {
+
+      const b = e.target.closest("[data-pa-best],[data-pa-slow]");
+
+      if (!b) return;
+
+      const c = b.dataset.paBest != null ? bestChoices[b.dataset.paBest] : slowChoices[b.dataset.paSlow];
+
+      if (c) paPrefill("method", { key: c.skill + "|" + c.name + "|" + (c.how || ""), level: c.hour });
+
+    });
+
+    // 🔔 Alert me in the flip calculator
+
+    const fb = paEl("flcAlert");
+
+    if (fb) fb.addEventListener("click", () => {
+
+      const name = flEl("flcItem").value.trim(), id = fl && fl.byName[name.toLowerCase()], x = id && flRow(id);
+
+      if (!id) { flEl("flcMsg").textContent = "Pick an item first."; flEl("flcMsg").className = "status warn"; return; }
+
+      paPrefill("item", { name: fl.items[id].name, field: "each", level: x ? x.each : NaN });
+
+    });
+
+    document.addEventListener("visibilitychange", () => { if (!document.hidden && !paEl("tabAlerts").hidden) { paUnseen = 0; paBadge(); } });
+
+    paKind(); paBadge(); paRender(); paStartTimer();
+
+    // The first check: item alerts need the GE trades (Best Today checks itself once prices load)
+
+    if (paAlerts.some(a => a.on && a.kind === "item")) setTimeout(() => { if (!fl) flLoad(); }, 4000);
+
+  }
+
+  setupAlertsTab();
+
+  if (window.flStartTab === "alerts" && typeof showTab === "function") showTab("alerts");
+
 </script>
 <script>
 // Phone/iPad layout: which tables turn into cards, and each cell's label (its column heading)
