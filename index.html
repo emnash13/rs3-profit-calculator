@@ -694,6 +694,27 @@
     table.stack-tab tr { grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); }
     table.stack-tab td.big { grid-column: span 2; }
   }
+  /* ⚒ Metal bank and 👕 Skilling outfits (My bank tab) */
+  .metal-group { margin: 6px 0; }
+  .metal-group > summary { cursor: pointer; color: var(--gold, #e8b64c); font-size: .95rem; }
+  .metal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px 10px; margin-top: 6px; }
+  .metal-cell { display: flex; align-items: center; gap: 6px; font-size: .85rem; min-width: 0; }
+  .metal-cell img { width: 26px; height: 24px; object-fit: contain; flex: none; }
+  .metal-cell span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .metal-cell input { width: 72px; flex: none; text-align: right; padding: 3px 5px; }
+  .metal-cell.has span { color: var(--gold, #e8b64c); }
+  .metal-cell.bad input { border-color: #d9534f; }
+  .outfit { padding: 8px 0; border-bottom: 1px solid rgba(128,128,128,.25); font-size: .9rem; }
+  .outfit-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .outfit .pieces { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
+  .outfit .piece { width: 38px; height: 36px; padding: 2px; border: 2px solid transparent; border-radius: 6px; background: rgba(128,128,128,.12); cursor: pointer; opacity: .4; }
+  .outfit .piece img { width: 30px; height: 28px; object-fit: contain; }
+  .outfit .piece.have { opacity: 1; border-color: #4caf50; }
+  .outfit .piece.manual { border-style: dashed; }
+  .outfit ul { margin: 2px 0 0 18px; padding: 0; color: var(--muted); }
+  .outfit .done { color: #4caf50; }
+  details.bh-fold > summary { cursor: pointer; color: var(--muted); font-size: .9rem; margin-top: 8px; }
+  details.outfits-more > summary { cursor: pointer; color: var(--muted); font-size: .9rem; margin-top: 8px; }
 </style>
 </head>
 
@@ -2142,7 +2163,9 @@
     </div>
     <div id="bhChart" style="margin-top:8px"></div>
     <div id="bhMovers"></div>
+    <details id="bhFold" class="bh-fold"><summary id="bhFoldSum">Daily readings</summary>
     <div id="bhList"></div>
+    </details>
   </div>
   <!-- Bank sell watch: is now a good time to sell your most valuable things? -->
   <div class="panel">
@@ -2210,6 +2233,26 @@
       </table>
     </div>
     <p class="footnote" id="makeMore"></p>
+  </div>
+  <!-- ⚒ Metal bank: ores and bars kept in the metal bank (typed here, or read by the scanner's 📸 Scan metal bank) -->
+  <div class="panel" id="metalPanel">
+    <h2>⚒ Metal bank <span class="muted" id="metalTotal" style="font-size:.9rem;font-weight:normal"></span></h2>
+    <p class="explain">Ores and bars in your metal bank don't show in a normal bank scan. Type how many you have
+      (from the metal bank button in your bank), like <b>12k</b> or <b>1.5m</b>, or press <b>📸 Scan metal bank</b> in the
+      Alt1 scanner with the metal bank open: a scan only changes the metals it can see. They're added to your bank's
+      value, Smithing and 🛠 What should I make. Kept in this browser; 💾 Save backup keeps a copy.</p>
+    <p class="status" id="metalMsg"></p>
+    <div id="metalGroups"></div>
+    <p class="footnote"><button class="plain-btn" id="metalClear">Clear all</button></p>
+  </div>
+  <!-- 👕 Skilling outfits: which XP-boosting outfits you have, and what's missing -->
+  <div class="panel" id="outfitPanel">
+    <h2>👕 Skilling outfits</h2>
+    <p class="explain">Which XP-boosting skilling outfits you have all of, what's missing from the rest, and how to get it
+      (from the RuneScape Wiki). Pieces your bank scan found are lit up with a green edge. Click a piece to tick or
+      untick it yourself (dashed edge = your own tick).</p>
+    <p class="status" id="outfitMsg">Loading the outfit list from the wiki…</p>
+    <div id="outfitList"></div>
   </div>
   </div><!-- end of the bank tab -->
   <section class="feedback-box" id="feedbackBox">
@@ -3617,8 +3660,10 @@
       const metal = {};
       if (data.metal && typeof data.metal === "object")
         Object.entries(data.metal).forEach(([k, v]) => { const n = Math.floor(Number(v)); if (k && n > 0) metal[String(k).slice(0, 120)] = n; });
-      return { app: "bank-valuer-counts", saved: isNaN(Date.parse(data.saved)) ? new Date().toISOString() : data.saved,
+      const out = { app: "bank-valuer-counts", saved: isNaN(Date.parse(data.saved)) ? new Date().toISOString() : data.saved,
                source: String(data.source || "unknown").slice(0, 20), items, metal };
+      if (Array.isArray(data.outfits)) out.outfits = data.outfits.filter(x => typeof x === "string" && x).slice(0, 300).map(x => x.slice(0, 120));
+      return out;
     }
     return { encode, decode };
   })();
@@ -3649,7 +3694,7 @@
     }
     const load = key => rpc("load_bank", { player_key: key || getKey() });
     const save = (bank, key) => rpc("save_bank", { player_key: key || getKey(),
-      bank: { app: "bank-valuer-counts", saved: bank.saved, source: bank.source || "page", items: bank.items, metal: bank.metal || {} } });
+      bank: { app: "bank-valuer-counts", saved: bank.saved, source: bank.source || "page", items: bank.items, metal: bank.metal || {}, ...(bank.outfits ? { outfits: bank.outfits } : {}) } });
     const remove = key => rpc("delete_bank", { player_key: key || getKey() });
     // Bug reports and feature ideas (saved to the feedback table; only submit_feedback can touch it)
     const feedback = (kind, message, contact, page) => rpc("submit_feedback", { kind, message, contact, page });
@@ -3702,7 +3747,7 @@
 
   async function loadBank() {
     if (PUBLIC_BUILD) {
-      await loadBankPublic();
+      await loadBankPublic(); if (typeof applySiteMetal === "function") applySiteMetal();
       recordBankValue(); renderBankItems(); renderSellWatch();
       renderPotions(); renderSmithing(); renderStarbloom(); renderMakeIdeas();
       if (typeof renderGear === "function") renderGear();
@@ -7855,6 +7900,7 @@
     document.getElementById("tabBank").hidden = name !== "bank";
     document.getElementById("tabGear").hidden = name !== "gear";
     if (name === "gear" && typeof renderGear === "function") renderGear();
+    if (name === "bank" && typeof renderOutfits === "function") renderOutfits();
     if (name === "bank" && typeof renderBankItems === "function") { renderBankItems(); renderBankHistory(); renderSellWatch(); renderMakeIdeas(); }
     document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("current", b.dataset.tab === name));
     try { localStorage.setItem("rs3profit-tab", name); } catch (e) {}
@@ -10640,6 +10686,332 @@
   document.getElementById("gearLvlReset").addEventListener("click", () => { gearSet.levels = {}; saveGearSet(); renderGear(); });
   // (the page may have opened on this tab before this script ran)
   renderGear();
+</script>
+<script>
+  // --- ⚒ Metal bank (moved here from the Alt1 scanner) ---
+  // The amounts are kept in this browser (rs3profit-metal). A bank count from the scanner can carry
+  // metals read by its 📸 Scan metal bank: those update only the metals it saw. What's here replaces
+  // the scanner's metals in the bank count, so nothing is counted twice.
+  const METAL_KEY = "rs3profit-metal";
+  const METAL_GROUPS = [
+    { title: "Ores", open: true, items: ["Copper ore", "Tin ore", "Iron ore", "Coal", "Mithril ore", "Adamantite ore",
+      "Luminite", "Runite ore", "Orichalcite ore", "Drakolith", "Necrite ore", "Phasmatite", "Banite ore",
+      "Light animica", "Dark animica", "Silver ore", "Gold ore", "Platinum ore"] },
+    { title: "Bars", open: true, items: ["Bronze bar", "Iron bar", "Steel bar", "Mithril bar", "Adamant bar", "Rune bar",
+      "Orikalkum bar", "Necronium bar", "Bane bar", "Elder rune bar", "Silver bar", "Gold bar", "Platinum bar"] },
+    { title: "Primal ores and bars", items: ["Novite ore", "Bathus ore", "Marmaros ore", "Kratonium ore", "Fractite ore",
+      "Zephyrium ore", "Argonite ore", "Katagon ore", "Gorgonite ore", "Promethium ore", "Primal bar"] },
+    { title: "Masterwork bars", items: ["Concentrated alloy bar", "Enriched alloy bar", "Immaculate alloy bar",
+      "Glorious bar", "Primed glorious bar"] }
+  ];
+  let siteMetal = { counts: {}, fromScan: "" };
+  try { const m = JSON.parse(localStorage.getItem(METAL_KEY)); if (m && typeof m.counts === "object") siteMetal = m; } catch (e) {}
+  const saveSiteMetal = () => { try { localStorage.setItem(METAL_KEY, JSON.stringify(siteMetal)); } catch (e) {} };
+  const bankBase = new WeakMap();   // bank count → its items without the scanner's metals
+
+  // "12k" → 12000, "1.5m" → 1500000, "2,500" → 2500. Blank → 0. Rubbish → null.
+  function parseAmount(text) {
+    const t = String(text).trim().toLowerCase().replace(/[,\s]/g, "");
+    if (!t) return 0;
+    const m = t.match(/^(\d+(?:\.\d+)?)([kmb]?)$/);
+    return m ? Math.round(Number(m[1]) * ({ k: 1e3, m: 1e6, b: 1e9 }[m[2]] || 1)) : null;
+  }
+
+  function applySiteMetal() {
+    if (!bank || !bank.items) return;
+    if (!bankBase.has(bank)) {
+      const scanned = bank.metal || {}, base = Object.assign({}, bank.items);
+      Object.entries(scanned).forEach(([n, q]) => {
+        if (base[n] !== undefined) { base[n] -= q; if (base[n] <= 0) delete base[n]; }
+      });
+      bankBase.set(bank, base);
+      // A newer metal bank scan updates the metals it saw
+      if (Object.keys(scanned).length && (!siteMetal.fromScan || Date.parse(bank.saved) > Date.parse(siteMetal.fromScan))) {
+        Object.entries(scanned).forEach(([n, q]) => { if (q > 0) siteMetal.counts[n] = q; });
+        siteMetal.fromScan = bank.saved;
+        saveSiteMetal();
+        if (document.getElementById("metalGroups")) buildMetalPanel();
+      }
+    }
+    const items = Object.assign({}, bankBase.get(bank)), metal = {};
+    Object.entries(siteMetal.counts).forEach(([n, q]) => { if (q > 0) { metal[n] = q; items[n] = (items[n] || 0) + q; } });
+    bank.items = items;
+    bank.metal = metal;
+  }
+
+  function redrawForMetal() {
+    applySiteMetal();
+    showMetalTotal();
+    if (!bank) return;
+    try { if (typeof renderAll === "function") renderAll(); } catch (e) {}
+    try { renderBankItems(); renderSellWatch(); renderMakeIdeas(); } catch (e) {}
+  }
+  let metalTimer = null;
+  const metalChanged = () => { clearTimeout(metalTimer); metalTimer = setTimeout(redrawForMetal, 600); };
+
+  function showMetalTotal() {
+    const el = document.getElementById("metalTotal"), msg = document.getElementById("metalMsg");
+    const names = Object.keys(siteMetal.counts).filter(n => siteMetal.counts[n] > 0);
+    let total = 0, unpriced = 0;
+    names.forEach(n => { const p = guidePrice(n); if (isNaN(p)) unpriced++; else total += p * siteMetal.counts[n]; });
+    el.textContent = names.length ? "— " + shortGp(total) + " gp" + (unpriced ? " (" + unpriced + " not priced yet)" : "") : "";
+    msg.className = "status" + (names.length && !bank ? " warn" : names.length ? " ok" : "");
+    msg.textContent = !names.length ? "" : !bank
+      ? "⚠ Saved. Bring a bank count here (🏦 at the top) and these are added to it."
+      : "✓ " + names.length + " metal" + (names.length === 1 ? "" : "s") + " added to your bank count" +
+        (siteMetal.fromScan ? " (last 📸 metal bank scan " + niceTime(siteMetal.fromScan) + ")" : "") + ".";
+  }
+
+  function buildMetalPanel() {
+    const box = document.getElementById("metalGroups");
+    box.innerHTML = "";
+    METAL_GROUPS.forEach(g => {
+      const det = document.createElement("details");
+      det.className = "metal-group";
+      det.open = g.open || g.items.some(n => siteMetal.counts[n] > 0);
+      const sum = document.createElement("summary");
+      sum.textContent = g.title;
+      const grid = document.createElement("div");
+      grid.className = "metal-grid";
+      g.items.forEach(name => {
+        const cell = document.createElement("label");
+        cell.className = "metal-cell" + (siteMetal.counts[name] > 0 ? " has" : "");
+        cell.title = name;
+        cell.innerHTML = itemIcon(name);
+        const label = document.createElement("span");
+        label.textContent = name;
+        const input = document.createElement("input");
+        input.type = "text"; input.inputMode = "decimal"; input.placeholder = "0";
+        input.setAttribute("aria-label", name + " in your metal bank");
+        input.value = siteMetal.counts[name] > 0 ? gp(siteMetal.counts[name]) : "";
+        input.addEventListener("input", () => {
+          const n = parseAmount(input.value);
+          cell.classList.toggle("bad", n === null);
+          if (n === null) return;
+          if (n > 0) siteMetal.counts[name] = n; else delete siteMetal.counts[name];
+          cell.classList.toggle("has", n > 0);
+          saveSiteMetal();
+          metalChanged();
+        });
+        input.addEventListener("blur", () => {   // tidy it up: "12k" → "12,000"
+          if (parseAmount(input.value) !== null) input.value = siteMetal.counts[name] > 0 ? gp(siteMetal.counts[name]) : "";
+        });
+        cell.append(label, input);
+        grid.appendChild(cell);
+      });
+      det.append(sum, grid);
+      box.appendChild(det);
+    });
+    showMetalTotal();
+  }
+  let metalClearArmed = false;
+  document.getElementById("metalClear").addEventListener("click", e => {
+    if (!metalClearArmed) {
+      metalClearArmed = true; e.target.textContent = "Click again to clear the metal bank";
+      setTimeout(() => { metalClearArmed = false; e.target.textContent = "Clear all"; }, 4000);
+      return;
+    }
+    metalClearArmed = false; e.target.textContent = "Clear all";
+    siteMetal.counts = {};
+    saveSiteMetal();
+    buildMetalPanel();
+    redrawForMetal();
+  });
+  buildMetalPanel();
+  // The bank count may have arrived before this part of the page was ready
+  if (bank && !bankBase.has(bank)) redrawForMetal();
+  // Prices arrive later: show the total once they're in
+  setTimeout(showMetalTotal, 4000); setTimeout(showMetalTotal, 12000);
+
+  // --- 👕 Skilling outfits (moved here from the Alt1 scanner) ---
+  // The outfit list comes from the wiki's "Experience-boosting set" page. Pieces count as yours when
+  // the scanner spotted them (it compares pictures, since pieces can't be sold and have no GE name),
+  // or your bank count has them by name, or you ticked them. Remembered in rs3profit-outfits.
+  const OUTFIT_KEY = "rs3profit-outfits";
+  let outfitState = { found: {}, manual: {} };
+  try { const o = JSON.parse(localStorage.getItem(OUTFIT_KEY)); if (o && o.found && o.manual) outfitState = o; } catch (e) {}
+  const saveOutfits = () => { try { localStorage.setItem(OUTFIT_KEY, JSON.stringify(outfitState)); } catch (e) {} };
+  let outfits = null, outfitsLoading = null, alternates = {};
+
+  function wikiToText(s) {
+    return s.replace(/<ref[^>]*\/>|<ref[\s\S]*?<\/ref>/g, "")
+            .replace(/\[\[(?:[^\]|]*\|)?([^\]]+)\]\]/g, "$1")
+            .replace(/\{\{([^{}]*)\}\}/g, (m, inner) => {
+              const parts = inner.split("|");
+              return /^coins$/i.test(parts[0]) ? parts[1] + " coins" : /^(sc|plinkp?)$/i.test(parts[0]) ? "" : parts[parts.length - 1];
+            })
+            .replace(/'{2,}/g, "").replace(/\s+/g, " ").trim();
+  }
+  function loadOutfits() {
+    if (outfitsLoading) return outfitsLoading;
+    return outfitsLoading = (async () => {
+      const r = await fetch("https://runescape.wiki/api.php?action=parse&page=Experience-boosting_set&prop=wikitext&format=json&origin=*");
+      const wt = (await r.json()).parse.wikitext["*"];
+      const start = wt.indexOf("===Outfits==="), end = wt.indexOf("===", start + 14);
+      const list = wt.slice(start, end).split(/\n\|-/).slice(1).map(row => {
+        const pieces = (row.match(/\{\{plinkp multiple\|([^}]+)\}\}/i) || [, ""])[1].split("|").filter(Boolean);
+        const name = row.match(/\|\|\s*\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/);
+        const boost = row.match(/\n\|\s*([^\n|]*%[^\n|]*)\n/);
+        return { skill: (row.match(/\{\{Sc\|([^}]+)\}\}/) || [, ""])[1], name: name ? (name[2] || name[1]) : pieces.join(", "),
+                 boost: boost ? boost[1].trim() : "", pieces, how: row.split("\n").filter(l => l.startsWith("*")).map(l => wikiToText(l.slice(1))) };
+      }).filter(o => o.pieces.length && !/necromancy/i.test(o.skill));
+      alternates = {};
+      const addAlt = (piece, alt) => { (alternates[piece] = alternates[piece] || []).push(alt); };
+      for (const m of wt.slice(start, end).matchAll(/\[\[([^\]|]+)\]\][^\n]*?instead of the \[\[([^\]|]+)\]\]/g)) addAlt(m[2], m[1]);
+      try {
+        const r2 = await fetch("https://runescape.wiki/api.php?action=parse&page=Skill_outfit_add-ons&prop=wikitext&format=json&origin=*");
+        const wt2 = (await r2.json()).parse.wikitext["*"];
+        wt2.split(/\n\|-/).forEach(row => {
+          const items = [...row.matchAll(/\{\{plink\|([^}|]+)/gi)].map(m => m[1]);
+          if (items.length >= 3 && /^Modified /i.test(items[2])) addAlt(items[0], items[2]);
+        });
+      } catch (e) {}
+      outfits = list;
+      return list;
+    })();
+  }
+  // What the bank count says you have: the scanner's spotted pieces, plus anything in it by name
+  function outfitsFromBank() {
+    if (!bank || !outfits) return 0;
+    const lower = new Set(Object.keys(bank.items || {}).map(n => n.toLowerCase()));
+    (bank.outfits || []).forEach(n => lower.add(String(n).toLowerCase()));
+    let added = 0;
+    outfits.forEach(o => o.pieces.forEach(p => [p].concat(alternates[p] || []).forEach(x => {
+      if (lower.has(x.toLowerCase()) && !outfitState.found[x]) { outfitState.found[x] = true; added++; }
+    })));
+    if (added) saveOutfits();
+    return added;
+  }
+  const ownedVersion = p => outfitState.found[p] ? p : (alternates[p] || []).find(a => outfitState.found[a]) || null;
+  const havePiece = p => p in outfitState.manual ? outfitState.manual[p] : !!ownedVersion(p);
+  const wikiPic = n => "https://runescape.wiki/images/" + encodeURIComponent(n.replace(/ /g, "_")) + ".png";
+
+  async function renderOutfits() {
+    const msg = document.getElementById("outfitMsg"), list = document.getElementById("outfitList");
+    if (!msg) return;
+    try { await loadOutfits(); } catch (e) {
+      outfitsLoading = null;
+      msg.className = "status warn"; msg.textContent = "⚠ Couldn't reach the RuneScape Wiki for the outfit list. Open this tab again in a moment.";
+      return;
+    }
+    const added = outfitsFromBank();
+    const rows = outfits.map(o => ({ o, have: o.pieces.filter(havePiece) }));
+    const complete = rows.filter(r => r.have.length === r.o.pieces.length);
+    const partial = rows.filter(r => r.have.length && r.have.length < r.o.pieces.length)
+                        .sort((a, b) => (a.o.pieces.length - a.have.length) - (b.o.pieces.length - b.have.length));
+    const none = rows.filter(r => !r.have.length);
+    msg.className = "status" + (bank ? " ok" : "");
+    msg.innerHTML = "✅ <b>" + complete.length + "</b> complete · 🧩 <b>" + partial.length + "</b> in progress · ⬜ <b>" + none.length + "</b> not started" +
+      (added ? " · found " + added + " new piece" + (added === 1 ? "" : "s") + " in your bank count" : "") +
+      (!bank ? " · bring a bank count here to find your pieces" :
+       bank.outfits ? "" : " · <span class=\"muted\">rescan with the latest Alt1 scanner to spot pieces by their picture</span>");
+    list.innerHTML = "";
+    const draw = (r, into) => {
+      const div = document.createElement("div");
+      div.className = "outfit";
+      div.innerHTML = '<div class="outfit-head"><b>' + esc(r.o.name) + '</b><span class="muted">' + esc(r.o.skill) +
+        (r.o.boost ? " · " + esc(r.o.boost) + " XP" : "") + " · " + r.have.length + "/" + r.o.pieces.length + "</span></div>";
+      const pieces = document.createElement("div");
+      pieces.className = "pieces";
+      r.o.pieces.forEach(p => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "piece" + (havePiece(p) ? " have" : "") + (p in outfitState.manual ? " manual" : "");
+        const version = !(p in outfitState.manual) && ownedVersion(p);
+        const shown = version || p;
+        b.title = p + (havePiece(p) ? " — you have it" + (version && version !== p ? " (as " + version + ")" : "") : " — missing") +
+                  ((alternates[p] || []).length && !havePiece(p) ? " — " + alternates[p].join(" or ") + " also counts" : "") + " (click to change)";
+        b.setAttribute("aria-pressed", havePiece(p) ? "true" : "false");
+        const im = document.createElement("img");
+        im.src = wikiPic(shown); im.alt = shown;
+        b.appendChild(im);
+        b.addEventListener("click", () => {
+          const now = !havePiece(p);
+          if (now === !!ownedVersion(p)) delete outfitState.manual[p]; else outfitState.manual[p] = now;
+          saveOutfits();
+          renderOutfits();
+        });
+        pieces.appendChild(b);
+      });
+      div.appendChild(pieces);
+      const missing = r.o.pieces.filter(p => !havePiece(p));
+      if (missing.length) {
+        const m = document.createElement("div");
+        m.textContent = "Missing: " + missing.map(p => (alternates[p] || []).length ? p + " (or " + alternates[p].join(" / ") + ")" : p).join(", ");
+        div.appendChild(m);
+        if (r.o.how.length) {
+          const how = document.createElement("div");
+          how.className = "muted"; how.textContent = "How to get it:";
+          const ul = document.createElement("ul");
+          r.o.how.forEach(h => { const li = document.createElement("li"); li.textContent = h; ul.appendChild(li); });
+          div.append(how, ul);
+        }
+      } else {
+        const ok = document.createElement("div");
+        ok.className = "done";
+        ok.textContent = "✓ Complete" + (r.o.boost ? " — " + r.o.boost + " " + r.o.skill + " XP when you wear it all" : "");
+        div.appendChild(ok);
+      }
+      into.appendChild(div);
+    };
+    partial.forEach(r => draw(r, list));
+    complete.forEach(r => draw(r, list));
+    if (none.length) {
+      const more = document.createElement("details");
+      more.className = "outfits-more";
+      more.innerHTML = "<summary>Not started (" + none.length + ")</summary>";
+      none.forEach(r => draw(r, more));
+      list.appendChild(more);
+    }
+  }
+  if (!document.getElementById("tabBank").hidden) renderOutfits();
+
+  // The Bank Valuer's 💾 Save catalogue file also has its outfit ticks and metal bank: bring those in too
+  // (capture: runs before the history import, which empties the file box)
+  document.getElementById("bhImportFile").addEventListener("change", async e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      let got = [];
+      if (data.outfits && typeof data.outfits === "object") {
+        Object.entries(data.outfits.found || {}).forEach(([k, v]) => { if (v === true) outfitState.found[String(k).slice(0, 120)] = true; });
+        Object.entries(data.outfits.manual || {}).forEach(([k, v]) => { if (typeof v === "boolean") outfitState.manual[String(k).slice(0, 120)] = v; });
+        saveOutfits(); got.push("outfit pieces");
+        renderOutfits();
+      }
+      if (data.metal && typeof data.metal === "object" && !Object.keys(siteMetal.counts).length) {
+        Object.entries(data.metal).forEach(([k, v]) => { const n = Math.floor(Number(v)); if (n > 0) siteMetal.counts[String(k).slice(0, 120)] = n; });
+        saveSiteMetal(); buildMetalPanel(); redrawForMetal(); got.push("metal bank");
+      }
+      if (got.length) {
+        setTimeout(() => { const b = document.getElementById("bhMsg"); b.textContent += " Also brought in your " + got.join(" and ") + "."; }, 300);
+      }
+    } catch (err) {}
+  }, { capture: true });
+
+  // --- 📈 Bank value history: the list of daily readings folds away (open/closed is remembered) ---
+  (function () {
+    const fold = document.getElementById("bhFold"), sum = document.getElementById("bhFoldSum");
+    if (!fold || typeof renderBankHistory !== "function") return;
+    const KEY = "rs3profit-bhfold";
+    let userOpen = false;
+    try { userOpen = localStorage.getItem(KEY) === "open"; } catch (e) {}
+    const label = () => {
+      const n = (typeof bankHist !== "undefined" && bankHist.length) || 0;
+      sum.textContent = n ? "📋 Daily readings (" + n + ")" : "📋 Daily readings";
+      fold.open = !n || userOpen;   // nothing saved yet: show the how-to message
+    };
+    fold.addEventListener("toggle", () => {
+      const n = (typeof bankHist !== "undefined" && bankHist.length) || 0;
+      if (!n) return;
+      userOpen = fold.open;
+      try { localStorage.setItem(KEY, userOpen ? "open" : "closed"); } catch (e) {}
+    });
+    const orig = renderBankHistory;
+    renderBankHistory = function () { const r = orig.apply(this, arguments); label(); return r; };
+    label();
+  })();
 </script>
 <script>
 // Phone/iPad layout: which tables turn into cards, and each cell's label (its column heading)
