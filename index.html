@@ -368,6 +368,9 @@
   .gear-style-btn { background: var(--input-bg); border: 1px solid var(--panel-edge); border-radius: 8px; color: var(--muted); font: inherit; font-weight: bold; padding: 6px 14px; cursor: pointer; }
   .gear-style-btn:hover { color: var(--gold); border-color: var(--gold); }
   .gear-style-btn.current { color: #1b1712; background: var(--gold); border-color: var(--gold); }
+  .gear-pills { display: inline-flex; gap: 4px; flex-wrap: wrap; vertical-align: middle; }
+  .gear-pills .gear-style-btn { padding: 4px 10px; font-size: .85rem; }
+  .gear-pill-label { color: var(--gold); }
   .gear-styles img { width: 18px; height: 18px; vertical-align: -3px; }
   .gear-levels label { white-space: nowrap; }
   .gear-levels input.gear-typed { border-color: var(--gold); }
@@ -2103,6 +2106,12 @@
         <option value="power">Power armour (more damage, for bossing and slayer)</option>
         <option value="tank">Tank armour (more defence)</option>
       </select>
+      <span class="gear-pill-label" title="Degrading gear needs repairs or recharging as you use it, which costs gp over time">Degrading gear:</span>
+      <span class="gear-pills" id="gearDegrade">
+        <button class="gear-style-btn" data-deg="any">Both</button>
+        <button class="gear-style-btn" data-deg="no" title="Only gear that never needs repairs or charges">No degrade</button>
+        <button class="gear-style-btn" data-deg="yes" title="Only gear that needs repairs or charges">Degrading only</button>
+      </span>
       <label for="gearBudget" title="Only suggest Grand Exchange items that cost up to this much each">Max price per item:</label>
       <select id="gearBudget">
         <option value="0">No limit</option>
@@ -10486,7 +10495,7 @@
   const GEAR_ARMOUR = new Set(["hd", "bd", "lg", "gl", "bt"]);
   const GEAR_WEAPON = new Set(["2h", "mh", "ow"]);
   let gearData = null, gearLoading = false, gearPrices = null;
-  let gearSet = { style: "m", armour: "power", levels: {}, view: "doll", weapons: "dual", pick: "bd", budget: 0 };
+  let gearSet = { style: "m", armour: "power", levels: {}, view: "doll", weapons: "dual", pick: "bd", budget: 0, degrade: "any" };
   try { Object.assign(gearSet, JSON.parse(localStorage.getItem("rs3profit-gear")) || {}); } catch (e) {}
   const saveGearSet = () => { try { localStorage.setItem("rs3profit-gear", JSON.stringify(gearSet)); } catch (e) {} };
 
@@ -10630,6 +10639,7 @@
     document.querySelectorAll("#gearStyle .gear-style-btn").forEach(b => b.classList.toggle("current", b.dataset.style === gearSet.style));
     document.getElementById("gearArmour").value = gearSet.armour;
     document.getElementById("gearBudget").value = String(gearSet.budget || 0);
+    document.querySelectorAll("#gearDegrade .gear-style-btn").forEach(b => b.classList.toggle("current", b.dataset.deg === (gearSet.degrade || "any")));
     const status = document.getElementById("gearStatus");
     if (!gearData) {
       status.textContent = "Loading the gear list from the RuneScape Wiki…"; status.className = "status";
@@ -10643,7 +10653,9 @@
     const rows = [];
     const cost = {};   // per slot: GE cost to get the best (0 = you have it)
     GEAR_SLOTS.forEach(slot => {
-      const all = gearData.filter(it => it.slot === slot.id).map(it => ({ it, score: gearScore(it, style) })).filter(x => x.score !== null && x.score > 0);
+      // Degrading filter: "no" = only gear that never needs repairs or charges, "yes" = only gear that does
+      const degOk = it => gearSet.degrade === "no" ? !it.degrades : gearSet.degrade === "yes" ? it.degrades : true;
+      const all = gearData.filter(it => it.slot === slot.id && degOk(it)).map(it => ({ it, score: gearScore(it, style) })).filter(x => x.score !== null && x.score > 0);
       const usable = all.filter(x => gearCanWear(x.it));
       // Best you could own: anything on the GE, plus anything not on the GE that you already have
       const pick = list => list.reduce((a, b) => (!a || b.score > a.score ? b : a), null);
@@ -10751,6 +10763,7 @@
 
   // Controls
   document.querySelectorAll("#gearStyle .gear-style-btn").forEach(b => b.addEventListener("click", () => { gearSet.style = b.dataset.style; saveGearSet(); renderGear(); }));
+  document.querySelectorAll("#gearDegrade .gear-style-btn").forEach(b => b.addEventListener("click", () => { gearSet.degrade = b.dataset.deg; saveGearSet(); renderGear(); }));
   document.getElementById("gearBudget").addEventListener("change", e => { gearSet.budget = Number(e.target.value) || 0; saveGearSet(); renderGear(); });
   document.getElementById("gearArmour").addEventListener("change", e => { gearSet.armour = e.target.value; saveGearSet(); renderGear(); });
   GEAR_LEVEL_BOXES.forEach(skill => document.getElementById("gearLvl" + skill).addEventListener("change", e => {
