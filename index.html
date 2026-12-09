@@ -434,6 +434,30 @@
     table.stack td.fl-star-td { position: absolute; right: 4px; }
     table.stack tr { position: relative; }
   }
+  .goal-settings { align-items: center; }
+  .goal-from { color: var(--green); font-size: .85rem; }
+  #goalStart.goal-auto { color: var(--muted); }
+  .goal-icon { width: 26px; height: 26px; vertical-align: middle; }
+  .goal-quick { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+  .goal-quick .plain-btn { padding: 2px 8px; }
+  .goal-need { margin: 6px 0 12px; font-size: 1.05rem; }
+  .goal-routes { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  .goal-card { flex: 1 1 320px; background: var(--input-bg); border: 1px solid var(--panel-edge); border-radius: 12px; padding: 10px 14px; cursor: pointer; }
+  .goal-card:hover { border-color: var(--gold-dim); }
+  .goal-card.goal-chosen { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(232,196,106,.25); }
+  .goal-card h3 { margin: 0 0 4px; color: var(--gold); font-size: 1.05rem; }
+  .goal-why { color: var(--muted); font-size: .8rem; font-weight: normal; }
+  .goal-total { font-size: 1.1rem; margin-bottom: 6px; }
+  .goal-steps { margin: 0; padding-left: 0; list-style: none; }
+  .goal-steps li { padding: 6px 0; border-top: 1px solid var(--panel-edge); }
+  .goal-steps .item-icon { width: 22px; height: 22px; vertical-align: -5px; margin-right: 4px; }
+  .goal-steps a, .goal-table a { color: var(--text); }
+  .goal-steps .sub { display: block; color: var(--muted); font-size: .85rem; margin: 2px 0 0 5.6em; }
+  @media (max-width: 600px) { .goal-steps .sub { margin-left: 0; } }
+  .goal-lv { display: inline-block; min-width: 5.2em; color: var(--gold); font-weight: bold; }
+  .goal-h { margin: 6px 0 8px; font-size: 1rem; }
+  .goal-table td, .goal-table th { text-align: left; vertical-align: middle; }
+  @media (max-width: 600px) { .tab-bar > .tab-btn:last-child:nth-child(odd) { grid-column: 1 / -1; } }
   /* Calculator / Production log tabs */
   .tab-bar { display: flex; gap: 6px; margin: 14px 0; border-bottom: 2px solid var(--panel-edge); }
   .tab-btn {
@@ -803,6 +827,7 @@
     <button class="tab-btn" id="tabBtnLog" role="tab" data-tab="log">📒 Production log</button>
     <button class="tab-btn" id="tabBtnBank" role="tab" data-tab="bank">🏦 My bank</button>
     <button class="tab-btn" id="tabBtnGear" role="tab" data-tab="gear">⚔ Best equipment</button>
+    <button class="tab-btn" id="tabBtnGoals" role="tab" data-tab="goals">🎯 Goals</button>
     <button class="tab-btn" id="tabBtnFlip" role="tab" data-tab="flip">💹 Flipping</button>
   </div>
 
@@ -2213,6 +2238,33 @@
   </div>
   </div>
 
+  <!-- ===================== GOALS TAB ===================== -->
+  <div id="tabGoals" hidden>
+  <div class="panel" id="goalPanel">
+    <h2>🎯 Skill goals</h2>
+    <p class="explain">Pick a skill and the level you want. It works out the XP you still need (from your hiscores: ↻ Update my levels at the top)
+      and the ⚡ fastest and 💰 cheapest way there, switching to better methods as they unlock. Methods and gp come from this page's tables at
+      today's GE prices (after the 2% tax) and from the RuneScape Wiki's money making guides. Click a route to sort the list below by it.</p>
+    <div class="settings goal-settings">
+      <img id="goalSkillIcon" class="goal-icon" alt="" referrerpolicy="no-referrer">
+      <label for="goalSkill">Skill:</label> <select id="goalSkill"></select>
+      <label for="goalStart" title="Filled in from your hiscores when you press ↻ Update my levels at the top. Type a level (1–120) or an XP amount to try something else; clear it to go back to your hiscore XP.">Starting from:</label>
+      <input id="goalStart" type="text" inputmode="numeric" style="width:9em"> <span class="goal-from" id="goalStartFrom"></span>
+      <label for="goalTarget">Target level:</label> <input id="goalTarget" type="number" min="2" max="120" style="width:4.5em">
+      <span class="goal-quick" id="goalQuick"><button class="plain-btn" data-lv="50">50</button><button class="plain-btn" data-lv="70">70</button><button class="plain-btn" data-lv="80">80</button><button class="plain-btn" data-lv="90">90</button><button class="plain-btn" data-lv="99">99</button><button class="plain-btn" data-lv="120">120</button></span>
+    </div>
+    <div class="settings goal-settings">
+      <label title="Leave out things that trade under 100 a day on the GE (their prices aren't reliable and you couldn't sell many)"><input type="checkbox" id="goalNoThin"> Only things that trade 100+ a day</label>
+      <label for="goalMaxLoss" title="Leave out methods that cost more than this per XP (e.g. 10). Empty = no limit.">Max cost per XP:</label>
+      <input id="goalMaxLoss" type="text" inputmode="decimal" placeholder="no limit" style="width:6em"> gp
+    </div>
+    <div id="goalOut"></div>
+    <p class="footnote">Times count banking (your "seconds to bank" setting) and assume you keep at it, with no breaks. XP boosts, outfits, portables and
+      bonus XP aren't counted, and the wiki's money making guides give rates for their own setups. Quest and other unlocks are checked where this page
+      knows them. Combat XP from the money making guides is counted for whichever combat skill you train. Farming runs aren't included (they're limited by growing time). Necromancy isn't covered.</p>
+  </div>
+  </div>
+
   <div id="tabBank" hidden>
   <details class="privacy-note">
     <summary>🔒 What happens to your bank data</summary>
@@ -2909,7 +2961,7 @@
             const recipe = {
               id: herbRecipes.length, product: w.name, key: itemKey(w.name),
               out: unitsOf(w.name, Number(w.multiplier) || 1),
-              level: Number(w.level) || 1, mats, method: w.method || "",
+              level: Number(w.level) || 1, mats, method: w.method || "", xp: Number(w.xp) || 0,
               tick: Number(w.tick) || Number(ticks[section]) || 2,
               section, socQuicker: w.soc_quicker !== false,
               // inventory spaces one make takes (a potion is one space, whatever its doses)
@@ -3039,7 +3091,7 @@
           if (seen.has(tag)) return;
           seen.add(tag);
           const recipe = {
-            id: smithRecipes.length, section, product, level: Number(e.k.level) || 1,
+            id: smithRecipes.length, section, product, level: Number(e.k.level) || 1, xp: Number(e.k.xp) || 0,
             out: smithOutput(product), mats,
             // bars this step uses up (smelting makes a bar, so "per bar" is per bar made)
             bars: section === "Smelting" ? 1 : mats.filter(m => / bar$/i.test(m.name)).reduce((s, m) => s + m.count, 0)
@@ -6417,7 +6469,7 @@
         const product = e.k.name.replace(/\s+/g, " ").trim();
         if (!ok || !mats.length || mats.some(x => x.name === product)) return;
         out.push({ section, product, out: Number(e.k.multiplier) || 1, level: Math.floor(Number(e.k.level) || 1),
-                   ticks: Number(e.k.ticks) || null, mats, title: e.k.title || "" });
+                   ticks: Number(e.k.ticks) || null, mats, title: e.k.title || "", xp: Number(e.k.xp) || 0 });
       });
     });
     return out;
@@ -6904,6 +6956,7 @@
   }
 
   function renderAll() {
+    if (typeof renderGoals === "function") renderGoals();
     if (typeof renderGear === "function") renderGear();
     renderPotions();
     renderSmithing();
@@ -7973,6 +8026,8 @@
     document.getElementById("tabCalc").hidden = name !== "calc";
     document.getElementById("tabLog").hidden = name !== "log";
     document.getElementById("tabBank").hidden = name !== "bank";
+    document.getElementById("tabGoals").hidden = name !== "goals";
+    if (name === "goals" && typeof renderGoals === "function") renderGoals();
     document.getElementById("tabFlip").hidden = name !== "flip";
     if (name === "flip" && typeof renderFlipTab === "function") renderFlipTab();
     document.getElementById("tabGear").hidden = name !== "gear";
@@ -10000,6 +10055,7 @@
         if (magicXp >= 0) document.getElementById("magicXp").value = magicXp;
         // Every skill's level too (for 🛠 What should I make — e.g. Fletching has no level box)
         HISCORE_ORDER.forEach((skill, i) => { if (levelById[i] > 0) accountLevels[skill] = levelById[i]; });
+        if (typeof goalsSetXp === "function") goalsSetXp(HISCORE_ORDER, levelById, xpById);
         try { localStorage.setItem("rs3profit-levels", JSON.stringify(accountLevels)); } catch (e) {}
         const changed = [];
         Object.entries(LEVEL_BOXES).forEach(([skill, id]) => {
@@ -10042,7 +10098,9 @@
   // know which fish to price), then load fresh prices for everything.
   loadSaved();
   try { window.flStartTab = localStorage.getItem("rs3profit-tab"); } catch (e) {}
+  const goalsWasOpen = (() => { try { return localStorage.getItem("rs3profit-tab") === "goals"; } catch (e) { return false; } })();
   try { showTab(["log", "bank", "gear"].includes(localStorage.getItem("rs3profit-tab")) ? localStorage.getItem("rs3profit-tab") : "calc"); } catch (e) { showTab("calc"); }
+  if (goalsWasOpen) showTab("goals");
   applyUnprofitableToggle();
   renderAll();
   Promise.all([loadFish(), loadBurnTable(), loadSpots(), loadHerblore(), loadSmithing(), loadJewellery(),
@@ -11736,6 +11794,344 @@
 
   if (window.flStartTab === "flip" && typeof showTab === "function") showTab("flip");
 
+</script>
+<script>
+  // --- 🎯 Goals ---
+  // Pick a skill and a target level: works out the XP you still need (from your hiscore XP),
+  // then the fastest and the cheapest way there, using the calculator's own tables (today's GE
+  // prices, after the 2% tax) plus the RuneScape Wiki's money making guides that give XP.
+  // As you level, better methods unlock, so each route switches method at the levels they unlock.
+  const GOAL_SKILLS = ["Attack", "Strength", "Defence", "Constitution", "Ranged", "Prayer", "Magic", "Cooking",
+    "Woodcutting", "Fletching", "Fishing", "Firemaking", "Crafting", "Smithing", "Mining", "Herblore", "Agility",
+    "Thieving", "Slayer", "Farming", "Runecrafting", "Hunter", "Construction", "Summoning", "Dungeoneering",
+    "Divination", "Invention", "Archaeology"];   // (no Necromancy)
+  // Money making guides list XP as "Combat" or "Melee": that goes to the style you fight with
+  const GOAL_XP_ALIAS = { Combat: ["Attack", "Strength", "Defence", "Ranged", "Magic"], Melee: ["Attack", "Strength", "Defence"] };
+  const GOAL_MAX_XP_HR = 3e6;
+  // 💰 Cheapest only picks from methods at least this fast (vs the fastest you could do then),
+  // or it would suggest a slow money maker that happens to give a little XP
+  const GOAL_CHEAP_SPEED = 1 / 3;
+  let goalSet = { skill: "Herblore", target: 0, start: "", route: "fast", noThin: true, maxLoss: "" };
+  try { Object.assign(goalSet, JSON.parse(localStorage.getItem("rs3profit-goals")) || {}); } catch (e) {}
+  const saveGoalSet = () => { try { localStorage.setItem("rs3profit-goals", JSON.stringify(goalSet)); } catch (e) {} };
+  let accountXp = {};
+  try { accountXp = JSON.parse(localStorage.getItem("rs3profit-xp")) || {}; } catch (e) {}
+
+  // XP for a level (levels past 120 aren't a thing here). Invention is an elite skill with its own table.
+  const goalXpFor = lvl => MAGIC_XP_FOR[Math.max(1, Math.min(120, lvl))] || 0;
+  const goalLevelOf = xp => magicLevelFromXp(xp);
+  // Called by "↻ Update my levels": keeps every skill's XP (the hiscores send it either as XP or XP × 10)
+  function goalsSetXp(order, levels, xps) {
+    order.forEach((skill, i) => {
+      let xp = xps[i], lvl = levels[i];
+      if (!(xp >= 0) || !(lvl > 0)) return;
+      if (goalLevelOf(xp) !== Math.min(lvl, 120) && goalLevelOf(xp / 10) === Math.min(lvl, 120)) xp = Math.floor(xp / 10);
+      accountXp[skill] = xp;
+    });
+    try { localStorage.setItem("rs3profit-xp", JSON.stringify(accountXp)); } catch (e) {}
+  }
+
+  // --- Wiki money making guides (all skills, one look-up) ---
+  let goalMmg = null, goalMmgLoading = false, goalGePrices = null;
+  async function loadGoalMmg() {
+    if (goalMmg || goalMmgLoading) return;
+    goalMmgLoading = true;
+    try {
+      const q = "bucket('money_making_guide').select('page_name','obsolete','json').limit(5000).run()";
+      const [d, p] = await Promise.all([
+        fetch("https://runescape.wiki/api.php?action=bucket&format=json&origin=*&query=" + encodeURIComponent(q)).then(r => r.json()),
+        (typeof gearPrices !== "undefined" && gearPrices) ? Promise.resolve(gearPrices)
+          : fetch("https://runescape.wiki/?title=Module:GEPrices/data.json&action=raw").then(r => r.ok ? r.json() : null).catch(() => null)
+      ]);
+      goalGePrices = p || {};
+      goalMmg = [];
+      (d.bucket || []).filter(b => !b.obsolete).forEach(b => {
+        let j;
+        try { j = JSON.parse(b.json); } catch (e) { return; }
+        if (!(j.xp || []).length || j.recurrence) return;   // farming runs and dailies are limited by time, not XP an hour
+        const kph = (j.prices && Number(j.prices.default_kph)) || 0;
+        const perHour = x => x.isph ? Number(x.qty) || 0 : (Number(x.qty) || 0) * kph;
+        const xpHr = {};
+        // "Combat" XP goes to the style the guide uses, when its name says (Melee / Ranged / Magic)
+        const label = mmgText(j.activity) + " " + mmgText(j.version);
+        const style = /\bmelee\b/i.test(label) ? ["Attack", "Strength", "Defence"] : /\branged?\b/i.test(label) ? ["Ranged", "Defence"]
+          : /\b(magic|mage)\b/i.test(label) ? ["Magic", "Defence"] : null;
+        j.xp.forEach(x => {
+          const n = x.isph ? Number(x.xp) || 0 : (Number(x.xp) || 0) * kph;
+          const sk = String(x.skill || "").charAt(0).toUpperCase() + String(x.skill || "").slice(1).toLowerCase();
+          const to = GOAL_XP_ALIAS[sk] ? (style ? GOAL_XP_ALIAS[sk].filter(t => style.includes(t)) : GOAL_XP_ALIAS[sk]) : [sk];
+          if (n > 0) to.forEach(s => { xpHr[s] = (xpHr[s] || 0) + n; });
+        });
+        if (!Object.keys(xpHr).length) return;
+        const reqs = {};
+        [...String(j.skill || "").matchAll(/data-mmg-skill="(\w+)" data-mmg-level="(\d+)" data-mmg-imp="([^"]*)"/g)]
+          .filter(m => !m[3]).forEach(m => { const s = m[1].charAt(0).toUpperCase() + m[1].slice(1); reqs[s] = Math.max(reqs[s] || 0, Number(m[2])); });
+        const items = list => (list || []).map(x => ({ name: x.name, qty: perHour(x), wiki: Number(x.value) || 0 })).filter(x => x.name && x.qty > 0);
+        goalMmg.push({ page: b.page_name, name: mmgText(j.activity), version: mmgText(j.version), xpHr, reqs,
+                       members: !!j.members, combat: j.xp.some(x => /^(combat|melee)$/i.test(x.skill)),
+                       outs: items(j.outputs), ins: items(j.inputs) });
+      });
+    } catch (e) { goalMmg = []; }
+    goalMmgLoading = false;
+    renderGoals();
+  }
+  // An item's price: today's GE price if the calculator has it, else the wiki's GE list, else the guide's own value
+  function goalSell(x) {
+    if (priceEntry(x.name) && !isNaN(sellPrice(x.name))) return sellNet(x.name);
+    const g = goalGePrices && goalGePrices[x.name];
+    return g > 0 ? netSell(x.name, g) : x.wiki;
+  }
+  function goalBuy(x) {
+    if (priceEntry(x.name) && !isNaN(price(x.name))) return price(x.name);
+    const g = goalGePrices && goalGePrices[x.name];
+    return g > 0 ? g : x.wiki;
+  }
+
+  // --- Every way to train a skill: { name, how, level, xpHr, gpHr, xpEach, icon, vol, perHour, guess, src, link } ---
+  function goalMethods(skill) {
+    const list = [];
+    const add = m => { if (m.xpHr > 0 && !isNaN(m.gpHr) && isFinite(m.gpHr)) list.push(m); };
+    const safe = f => { try { f(); } catch (e) { console.warn("Goals:", skill, e); } };
+    if (skill === "Herblore") safe(() => {
+      costMemo = new Map();
+      herbRecipes.filter(r => r.shown && r.xp > 0 && !isLocked(r)).forEach(r => {
+        const cost = recipeCost(r, new Set());
+        const sellable = Object.values(sellOptions(r)).filter(o => !isNaN(o.money));
+        if (!sellable.length || isNaN(cost)) return;
+        const trading = sellable.filter(o => o.vol >= MIN_VOLUME);
+        const best = (trading.length ? trading : sellable).reduce((a, b) => b.money > a.money ? b : a);
+        const perHour = 3600 / makeSeconds(r);
+        add({ name: recipeName(r), level: r.level, xpEach: r.xp, xpHr: r.xp * perHour, gpHr: (best.money - cost) * perHour,
+              icon: r.product, vol: best.vol, perHour, src: "Potions table" });
+      });
+    });
+    if (skill === "Smithing") safe(() => {
+      smithRecipes.filter(r => r.xp > 0 && !isLocked(r)).forEach(r => {
+        const net = sellNet(r.product) * r.out, cost = smithMakeCost(r), sec = smithSeconds(r);
+        if (isNaN(net) || isNaN(cost) || !(sec > 0)) return;
+        add({ name: r.product, how: r.section, level: r.level, xpEach: r.xp, xpHr: r.xp * 3600 / sec, gpHr: (net - cost) * 3600 / sec,
+              icon: r.product, vol: volume(r.product), perHour: 3600 / sec * r.out, src: "Smithing table" });
+      });
+    });
+    const RECIPE = { Fletching: [() => fletchRecipes, fletchSeconds], Cooking: [() => cookRecipes, cookSeconds],
+                     Crafting: [() => craftRecipes, craftSeconds], Construction: [() => consRecipes, consSeconds] };
+    if (RECIPE[skill]) safe(() => {
+      RECIPE[skill][0]().filter(r => r.xp > 0).forEach(r => {
+        const x = recipeNumbers(r, RECIPE[skill][1](r));
+        if (isNaN(x.each) || isNaN(x.sell)) return;
+        const xpItem = r.xp / (r.out || 1);
+        add({ name: r.product, how: r.how, level: r.level, xpEach: xpItem, xpHr: xpItem * x.perHour, gpHr: x.hour,
+              icon: r.product, vol: x.vol, perHour: x.perHour, guess: !r.ticks, src: skill + " table" });
+      });
+    });
+    if (skill === "Crafting") safe(() => {
+      jewelRecipes.forEach(r => {
+        const x = jewelRow(r, null);
+        if (isNaN(x.each) || isNaN(x.sell) || !(x.xp > 0) || !(x.seconds > 0)) return;
+        add({ name: r.product, how: "jewellery", level: r.level, xpEach: x.xp, xpHr: x.xpHour, gpHr: x.hour,
+              icon: r.product, vol: x.vol, perHour: x.perHour, src: "Jewellery table" });
+      });
+    });
+    if (skill === "Magic") safe(() => {
+      magicTrainRows().forEach(r => {
+        if (r.why.some(w => !/ Magic$/.test(w))) return;   // needs a quest or another skill
+        add({ name: r.spell, how: r.kind === "alch" || r.kind === "enchant" || r.kind === "superheat" || r.kind === "lunar" ? "on " + r.in : "",
+              level: r.level, xpEach: r.xp, xpHr: r.xpHour, gpHr: -r.cost * r.perHour,
+              icon: r.icon || r.sell || null, vol: r.vol, perHour: r.perHour, src: "Magic levelling table" });
+      });
+    });
+    if (skill === "Summoning") safe(() => {
+      summPouches.forEach(p => {
+        const x = summRow(p);
+        if (isNaN(x.each) || !(x.xp > 0)) return;
+        const sec = 1.2 + bankSeconds() / 9;   // (a guess: infusing is quick; charms are what really limit you)
+        add({ name: p.product, how: x.asScrolls ? "sold as scrolls" : "", level: p.level, xpEach: x.xp, xpHr: x.xp * 3600 / sec,
+              gpHr: x.each * 3600 / sec, icon: p.product, vol: x.vol, perHour: 3600 / sec, guess: true, charm: p.charm, src: "Summoning table" });
+      });
+    });
+    (goalMmg || []).forEach(g => {
+      // (a few guides have typos that give tens of millions of XP an hour)
+      if (!(g.xpHr[skill] > 0) || g.xpHr[skill] > GOAL_MAX_XP_HR) return;
+      const get = g.outs.reduce((t, x) => t + x.qty * (goalSell(x) || 0), 0);
+      const cost = g.ins.reduce((t, x) => t + x.qty * (goalBuy(x) || 0), 0);
+      const main = g.outs.slice().sort((a, b) => b.qty * (goalSell(b) || 0) - a.qty * (goalSell(a) || 0))[0];
+      add({ name: g.name, how: g.version && !g.name.toLowerCase().includes(g.version.toLowerCase()) ? g.version : "",
+            // No level given for this skill (e.g. Attack XP from a boss that needs 90 Magic): use the guide's highest requirement
+            level: g.reqs[skill] || Math.max(1, ...Object.values(g.reqs)), reqs: g.reqs, xpHr: g.xpHr[skill], gpHr: get - cost, combat: g.combat,
+            icon: main && main.name, vol: main && priceEntry(main.name) ? volume(main.name) : NaN, perHour: main ? main.qty : 0,
+            src: "wiki money making guide", link: "https://runescape.wiki/w/" + encodeURI(g.page.replace(/ /g, "_")).replace(/\?/g, "%3F") });
+    });
+    return list;
+  }
+  // Other skills a method needs that you don't have (money making guides list them)
+  function goalOtherNeeds(m, skill) {
+    return Object.entries(m.reqs || {}).filter(([s, l]) => s !== skill && GOAL_SKILLS.includes(s) && (accountLevels[s] || 0) < l && Object.keys(accountLevels).length)
+      .map(([s, l]) => l + " " + s);
+  }
+  // "Profit per XP": higher is cheaper (negative = it costs you)
+  const goalPerXp = m => m.gpHr / m.xpHr;
+
+  // A route from one XP to another: at each level where a new method unlocks, pick the
+  // fastest (most XP an hour) or the cheapest (most gp back per XP); join the same method.
+  function goalRoute(methods, fromXp, toXp, kind) {
+    const fromLvl = goalLevelOf(fromXp);
+    const marks = [...new Set(methods.map(m => m.level).filter(l => l > fromLvl && goalXpFor(l) < toXp))].sort((a, b) => a - b);
+    const cuts = [fromXp, ...marks.map(goalXpFor), toXp];
+    const steps = [], gaps = [];
+    for (let i = 0; i < cuts.length - 1; i++) {
+      const lvl = goalLevelOf(cuts[i]);
+      let can = methods.filter(m => m.level <= lvl);
+      if (!can.length) { gaps.push([lvl, goalLevelOf(cuts[i + 1])]); continue; }
+      if (kind !== "fast") { const top = Math.max(...can.map(m => m.xpHr)); can = can.filter(m => m.xpHr >= top * GOAL_CHEAP_SPEED); }
+      const pick = can.reduce((a, b) => kind === "fast"
+        ? (b.xpHr > a.xpHr || (b.xpHr === a.xpHr && goalPerXp(b) > goalPerXp(a)) ? b : a)
+        : (goalPerXp(b) > goalPerXp(a) || (goalPerXp(b) === goalPerXp(a) && b.xpHr > a.xpHr) ? b : a));
+      const xp = cuts[i + 1] - cuts[i];
+      const last = steps[steps.length - 1];
+      if (last && (last.m === pick || (last.m.name === pick.name && last.m.how === pick.how && last.m.src === pick.src))) { last.xp += xp; last.toXp = cuts[i + 1]; }
+      else steps.push({ m: pick, xp, fromXp: cuts[i], toXp: cuts[i + 1] });
+    }
+    // Keep the list short: a switch that saves under 2% of the time and of the gp isn't worth it, so stay with the method before
+    const hrs = steps.reduce((t, s) => t + s.xp / s.m.xpHr, 0);
+    const gpAll = Math.max(1e6, Math.abs(steps.reduce((t, s) => t + s.xp * goalPerXp(s.m), 0)));
+    const cheapEnough = (keep, s) => s.xp / keep.xpHr - s.xp / s.m.xpHr < hrs * 0.02 && s.xp * (goalPerXp(s.m) - goalPerXp(keep)) < gpAll * 0.02;
+    for (let i = 1; i < steps.length; i++) {
+      const a = steps[i - 1], b = steps[i];
+      if (a.toXp === b.fromXp && (a.m === b.m || cheapEnough(a.m, b))) {
+        a.xp += b.xp; a.toXp = b.toXp; steps.splice(i, 1); i--;
+      }
+    }
+    steps.forEach(s => { s.hours = s.xp / s.m.xpHr; s.gp = s.hours * s.m.gpHr; s.count = s.m.xpEach ? s.xp / s.m.xpEach : NaN; });
+    return { steps, gaps, hours: steps.reduce((t, s) => t + s.hours, 0), gp: steps.reduce((t, s) => t + s.gp, 0) };
+  }
+
+  function goalStartXp(skill) {
+    const typed = String(goalSet.start || "").trim();
+    if (typed) {
+      const n = parseGpAmount(typed);
+      if (!isNaN(n)) return n <= 120 ? goalXpFor(Math.max(1, Math.floor(n))) : n;   // a level (1–120) or XP
+    }
+    if (accountXp[skill] >= 0) return accountXp[skill];
+    if (accountLevels[skill] > 0) return goalXpFor(accountLevels[skill]);
+    return skill === "Constitution" ? goalXpFor(10) : 0;
+  }
+  function goalMethodName(m) {
+    return (m.icon ? itemIcon(m.icon) : '') + (m.link ? '<a href="' + esc(m.link) + '" target="_blank" rel="noopener">' + esc(m.name) + '</a>' : esc(m.name)) +
+      (m.how ? ' <span class="muted">(' + esc(m.how) + ')</span>' : '');
+  }
+  // gp per XP with one decimal (−3.4 = each XP costs 3.4 gp)
+  const goalPerXpText = n => '<span class="' + (n >= 0 ? 'profit-pos">+' : 'profit-neg">−') + Math.abs(n).toFixed(Math.abs(n) < 100 ? 1 : 0) + '</span>';
+  const goalGpText = n => (n >= 0 ? '<span class="profit-pos">+' : '<span class="profit-neg">−') + shortGp(Math.abs(n)) + '</span>';
+  function goalRouteHtml(r, kind, skill) {
+    const title = kind === "fast" ? "⚡ Fastest" : "💰 Cheapest";
+    if (!r.steps.length) return '<div class="goal-card"><h3>' + title + '</h3><p class="status">No method in reach' +
+      '.</p></div>';
+    return '<div class="goal-card' + (goalSet.route === kind ? ' goal-chosen' : '') + '" data-route="' + kind + '">' +
+      '<h3>' + title + ' <span class="goal-why">' + (kind === "fast" ? 'the most XP an hour' : 'costs the least per XP, skipping methods that are much slower than the fastest') + '</span></h3>' +
+      '<div class="goal-total"><b>' + hoursText(r.hours) + '</b> · ' + goalGpText(r.gp) + ' gp' +
+        (r.gp < 0 ? ' <span class="muted">cost</span>' : ' <span class="muted">profit</span>') + '</div>' +
+      (r.gaps.length ? '<p class="status warn">Nothing here trains ' + esc(skill) + ' at level ' + r.gaps.map(g => g[0] + (g[1] > g[0] + 1 ? '–' + (g[1] - 1) : '')).join(', ') +
+        ': that XP isn\'t counted.</p>' : '') +
+      '<ol class="goal-steps">' + r.steps.map(s => {
+        const other = goalOtherNeeds(s.m, skill);
+        const thin = s.m.perHour > 0 && s.m.vol >= 0 && s.m.perHour > s.m.vol;
+        return '<li><span class="goal-lv">' + goalLevelOf(s.fromXp) + ' → ' + (s.toXp >= goalXpFor(120) ? 120 : goalLevelOf(s.toXp)) + '</span> ' +
+          goalMethodName(s.m) +
+          '<span class="sub">' + (s.count >= 1 ? '≈ ' + gp(s.count) + ' made · ' : '') +
+          gp(s.xp) + ' XP · ' + hoursText(s.hours) + ' · ' + goalGpText(s.gp) + ' gp' +
+          (s.m.guess ? ' · <span class="muted" title="The wiki doesn\'t say how long this takes, so the time is a guess">≈ time guessed</span>' : '') +
+          (thin ? '<br><span class="low-volume">🐢 only ~' + gp(s.m.vol) + ' sell a day: selling ' + gp(s.m.perHour) + ' an hour will take longer</span>' : '') +
+          (other.length ? '<br><span class="low-volume">needs ' + esc(other.join(", ")) + '</span>' : '') + '</span></li>';
+      }).join('') + '</ol></div>';
+  }
+
+  function renderGoals() {
+    const out = document.getElementById("goalOut");
+    if (!out || document.getElementById("tabGoals").hidden) return;
+    const skillBox = document.getElementById("goalSkill");
+    if (!skillBox.options.length) skillBox.innerHTML = GOAL_SKILLS.map(s => '<option>' + s + '</option>').join('');
+    if (!GOAL_SKILLS.includes(goalSet.skill)) goalSet.skill = "Herblore";
+    skillBox.value = goalSet.skill;
+    const skill = goalSet.skill;
+    document.getElementById("goalSkillIcon").src = "https://runescape.wiki/images/" + skill + "-icon.png";
+    const startBox = document.getElementById("goalStart");
+    const startXp = goalStartXp(skill), startLvl = goalLevelOf(startXp);
+    // Your hiscore XP is written in the box (marked "from hiscores"); typing something else tries another start
+    const typedStart = String(goalSet.start || "").trim();
+    const fromHiscores = !typedStart && (accountXp[skill] >= 0 || accountLevels[skill] > 0);
+    if (document.activeElement !== startBox) startBox.value = typedStart || (fromHiscores ? gp(startXp) : "");
+    startBox.dataset.auto = fromHiscores ? startBox.value : "";
+    startBox.placeholder = "type a level or XP";
+    startBox.classList.toggle("goal-auto", fromHiscores);
+    document.getElementById("goalStartFrom").textContent = fromHiscores ? (accountXp[skill] >= 0 ? "✓ your hiscore XP" : "✓ your hiscore level")
+      : typedStart ? "(clear it to use your hiscores)" : "";
+    const targetBox = document.getElementById("goalTarget");
+    let target = Number(goalSet.target) || 0;
+    if (!(target > startLvl && target <= 120)) target = startLvl < 99 ? 99 : startLvl < 120 ? 120 : 120;
+    if (document.activeElement !== targetBox) targetBox.value = target;
+    document.getElementById("goalNoThin").checked = goalSet.noThin;
+    document.getElementById("goalMaxLoss").value = goalSet.maxLoss || "";
+    const toXp = goalXpFor(target), need = Math.max(0, toXp - startXp);
+    const known = accountXp[skill] >= 0 && !String(goalSet.start || "").trim();
+    let head = '<p class="goal-need"><b>' + esc(skill) + ' ' + startLvl + ' → ' + target + ':</b> ' + gp(need) + ' XP to go' +
+      ' <span class="muted">(' + gp(startXp) + ' now' + (String(goalSet.start || "").trim() ? ', as typed' : known ? ', from your hiscores' : accountLevels[skill] ? ', from your level' : '') + ' · ' + gp(toXp) + ' at ' + target + ')</span></p>';
+    if (!(accountXp[skill] >= 0) && !String(goalSet.start || "").trim())
+      head += '<p class="status">Type your RuneScape name at the top and press ↻ Update my levels &amp; quests to start from your hiscore XP, or type a starting level or XP above.</p>';
+    if (skill === "Invention") head += '<p class="status warn">Invention is an elite skill with its own, bigger XP table, so the XP here is too low.</p>';
+    if (!need) { out.innerHTML = head + '<p class="status ok">✓ You\'re already there.</p>'; return; }
+    if (!Object.keys(prices).length) { out.innerHTML = head + '<p class="status">⏳ Waiting for today\'s prices…</p>'; return; }
+    if (!goalMmg) { loadGoalMmg(); out.innerHTML = head + '<p class="status">⏳ Loading the wiki\'s training methods…</p>'; return; }
+    let all = goalMethods(skill);
+    const maxLoss = parseGpAmount(goalSet.maxLoss);
+    const usable = all.filter(m => (!goalSet.noThin || !(m.vol < MIN_VOLUME)) && !goalOtherNeeds(m, skill).length &&
+      (isNaN(maxLoss) || goalPerXp(m) >= -maxLoss));
+    if (!usable.length) {
+      out.innerHTML = head + '<p class="status">None of the calculator\'s tables or the wiki\'s money making guides train ' + esc(skill) +
+        (all.length ? ' within these settings.' : ' yet.') + ' The wiki\'s <a href="https://runescape.wiki/w/' + skill + '_training" target="_blank" rel="noopener">' +
+        esc(skill) + ' training guide</a> has the usual ways.</p>';
+      return;
+    }
+    const fast = goalRoute(usable, startXp, toXp, "fast"), cheap = goalRoute(usable, startXp, toXp, "cheap");
+    // Every method, best for the chosen route first; "only this" = doing just this from now (if you can now)
+    const sortBy = goalSet.route === "fast" ? (a, b) => b.xpHr - a.xpHr : (a, b) => goalPerXp(b) - goalPerXp(a);
+    const rows = usable.slice().sort((a, b) => (a.level > startLvl) - (b.level > startLvl) || sortBy(a, b)).slice(0, 60);
+    out.innerHTML = head +
+      '<div class="goal-routes">' + goalRouteHtml(fast, "fast", skill) + goalRouteHtml(cheap, "cheap", skill) + '</div>' +
+      '<h3 class="goal-h">All ways to train ' + esc(skill) + ' <span class="muted">(' + usable.length + (usable.length > 60 ? ', top 60' : '') + ')</span></h3>' +
+      '<div class="table-wrap"><table class="goal-table"><thead><tr><th>Method</th><th>Level</th><th>XP/hr</th><th>gp/hr</th><th>gp per XP</th><th>Just this to ' + target + '</th></tr></thead><tbody>' +
+      rows.map(m => {
+        const later = m.level > startLvl, hrs = need / m.xpHr;
+        return '<tr' + (later ? ' class="locked-row" title="Unlocks at level ' + m.level + '"' : '') + '>' +
+          '<td style="white-space:normal;min-width:170px">' + goalMethodName(m) + '<span class="sub">' + esc(m.src) + (m.guess ? ' · ≈ time guessed' : '') + '</span></td>' +
+          '<td>' + m.level + '</td><td>' + gp(m.xpHr) + '</td><td>' + profit(m.gpHr) + '</td>' +
+          '<td>' + goalPerXpText(goalPerXp(m)) + '</td>' +
+          '<td>' + (later ? '<span class="muted">from ' + m.level + '</span>' : hoursText(hrs) + '<span class="sub">' + goalGpText(hrs * m.gpHr) + ' gp</span>') + '</td></tr>';
+      }).join('') + '</tbody></table></div>' +
+      (all.length > usable.length ? '<p class="status">' + (all.length - usable.length) + ' more left out by the settings above' +
+        (goalSet.noThin ? ' (items that trade under ' + MIN_VOLUME + ' a day, or that need other levels you don\'t have)' : '') + '.</p>' : '');
+  }
+  function setupGoals() {
+    const on = (id, ev, f) => { const el = document.getElementById(id); if (el) el.addEventListener(ev, f); };
+    on("goalSkill", "change", e => { goalSet.skill = e.target.value; goalSet.target = 0; goalSet.start = ""; saveGoalSet(); renderGoals(); });
+    on("goalTarget", "change", e => { goalSet.target = Number(e.target.value) || 0; saveGoalSet(); renderGoals(); });
+    on("goalStart", "change", e => {
+      const v = e.target.value.trim();
+      goalSet.start = v && v === e.target.dataset.auto ? "" : v;   // unchanged hiscore XP stays "from hiscores"
+      saveGoalSet(); renderGoals();
+    });
+    on("goalNoThin", "change", e => { goalSet.noThin = e.target.checked; saveGoalSet(); renderGoals(); });
+    on("goalMaxLoss", "change", e => { goalSet.maxLoss = e.target.value.trim(); saveGoalSet(); renderGoals(); });
+    on("goalOut", "click", e => {
+      const card = e.target.closest("[data-route]");
+      if (!card || e.target.closest("a")) return;
+      goalSet.route = card.dataset.route; saveGoalSet(); renderGoals();
+    });
+    document.querySelectorAll("#goalQuick button").forEach(b => b.addEventListener("click", () => {
+      goalSet.target = Number(b.dataset.lv); saveGoalSet(); renderGoals();
+    }));
+  }
+  setupGoals();
+  if (!document.getElementById("tabGoals").hidden) renderGoals();
 </script>
 <script>
 // Phone/iPad layout: which tables turn into cards, and each cell's label (its column heading)
