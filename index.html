@@ -224,6 +224,24 @@
 
   .profit-pos { color: var(--green); font-weight: bold; }
   .bh-up { color: var(--green); } .bh-down { color: var(--red); }
+  .bv-controls { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-top: 10px; }
+  .bv-seg { display: inline-flex; border: 1px solid var(--panel-edge); border-radius: 6px; overflow: hidden; }
+  .bv-seg button { background: transparent; color: var(--muted); border: 0; border-right: 1px solid var(--panel-edge); padding: 5px 10px; cursor: pointer; font: inherit; }
+  .bv-seg button:last-child { border-right: 0; }
+  .bv-seg button[aria-pressed="true"] { background: var(--gold); color: #1b1712; font-weight: bold; }
+  .bv-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-top: 10px; }
+  .bv-tile { border: 1px solid var(--panel-edge); border-radius: 8px; padding: 8px 10px; background: rgba(0,0,0,.15); display: flex; flex-direction: column; gap: 2px; }
+  .bv-tile span { color: var(--muted); font-size: .85em; } .bv-tile b { font-size: 1.15em; } .bv-tile small { color: var(--muted); }
+  .bv-chartbox { position: relative; touch-action: pan-y; }
+  .bv-tip { position: absolute; top: 4px; pointer-events: none; background: #1b1712; border: 1px solid var(--gold-dim); border-radius: 6px; padding: 5px 8px; font-size: .85em; white-space: nowrap; }
+  .bv-movers { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+  .bv-movers h3 { margin: 6px 0; font-size: 1em; color: var(--gold); }
+  .bv-row { cursor: pointer; } .bv-row:hover td, .bv-row:focus td { background: rgba(232,196,106,.08); }
+  .bv-detail td { background: rgba(0,0,0,.18); }
+  .bv-item { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; }
+  .bv-mini { flex: 1 1 260px; max-width: 460px; }
+  .bv-mini .bh-chart { max-height: 120px; }
+  .bh-list small { font-weight: normal; margin-left: 4px; }
   .bh-chart { width: 100%; height: auto; max-height: 220px; display: block; }
   .bh-list { display: grid; grid-template-columns: auto auto auto auto; gap: 4px 14px; align-items: center; justify-content: start; margin-top: 8px; }
   .bh-list .muted { opacity: .7; }
@@ -2408,8 +2426,15 @@
       <input type="file" id="bhImportFile" hidden>
       <span class="status" id="bhMsg"></span>
     </div>
+    <div class="bv-controls" id="bvControls" hidden>
+      <span class="bv-seg" role="group" aria-label="Time range"><button type="button" data-range="7">7 days</button><button type="button" data-range="30">30 days</button><button type="button" data-range="90">90 days</button><button type="button" data-range="all">All</button></span>
+      <span class="bv-seg" role="group" aria-label="What to count"><button type="button" data-mode="total" title="Items and coins">Everything</button><button type="button" data-mode="items" title="Leave coins out, so buying and selling doesn't hide price moves">Items only</button></span>
+    </div>
+    <div class="bv-tiles" id="bvTiles"></div>
     <div id="bhChart" style="margin-top:8px"></div>
     <div id="bhMovers"></div>
+    <div style="margin-top:10px"><button class="plain-btn" id="bvTrendBtn" title="Uses the Grand Exchange price history of your 30 most valuable items">💱 What prices did to my bank (last 90 days)</button></div>
+    <div id="bvTrend" style="margin-top:6px"></div>
     <details id="bhFold" class="bh-fold"><summary id="bhFoldSum">Daily readings</summary>
     <div id="bhList"></div>
     </details>
@@ -10414,50 +10439,152 @@
     } finally { bhBusy = false; }
     renderBankHistory();
   }
+  // --- 📈 Bank value history (v2): range, chart with hover, items-only view, gainers/losers, item drill-down,
+  //     and a price-only trend for today's bank over the last 90 days ---
+  const BV_KEY = "rs3profit-bhview";
+  var bvView = { range: "30", mode: "total" };
+  try { Object.assign(bvView, JSON.parse(localStorage.getItem(BV_KEY)) || {}); } catch (e) {}
+  const bvSaveView = () => { try { localStorage.setItem(BV_KEY, JSON.stringify(bvView)); } catch (e) {} };
+  const bvGp = n => { const a = Math.abs(n); return a >= 1e9 ? (n / 1e9).toFixed(2) + "B" : a >= 1e6 ? (n / 1e6).toFixed(1) + "M" : a >= 1e3 ? Math.round(n / 1e3) + "K" : String(Math.round(n)); };
+  const bvSigned = n => (n >= 0 ? "+" : "−") + bvGp(Math.abs(n));
+  const bvPct = (n, base) => base ? (n >= 0 ? "+" : "−") + Math.abs(n / base * 100).toFixed(1) + "%" : "";
+  const bvCoins = h => Object.entries(h.items).reduce((a, [n, v]) => /^coins$/i.test(n) ? a + (Number(v[0]) || 0) : a, 0);
+  const bvValue = h => bvView.mode === "items" ? h.total - bvCoins(h) : h.total;
+  const bvShort = t => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  var bvOpenItem = "";
+
+  // The saves the chart shows: the last save before the range starts (so "30 days" compares with 30 days ago) plus every save in it
+  function bvPoints() {
+    if (bvView.range === "all") return bankHist.slice();
+    const cut = Date.now() - Number(bvView.range) * 86400000;
+    const inside = bankHist.filter(h => Date.parse(h.t) >= cut);
+    const before = bankHist.filter(h => Date.parse(h.t) < cut);
+    if (before.length) inside.unshift(before[before.length - 1]);
+    return inside.length ? inside : bankHist.slice(-1);
+  }
+
+  function bvChartSvg(pts, W, H, opts) {
+    opts = opts || {};
+    const padL = 54, padR = 10, padT = 10, padB = 22;
+    const vals = pts.map(p => p.v), lo0 = Math.min(...vals), hi0 = Math.max(...vals);
+    const pad = (hi0 - lo0) * 0.08 || Math.max(1, hi0 * 0.02);
+    const lo = lo0 - pad, hi = hi0 + pad, span = hi - lo;
+    const t0 = pts[0].t, t1 = pts[pts.length - 1].t, ts = t1 - t0 || 1;
+    const X = t => pts.length === 1 ? (padL + W - padR) / 2 : padL + (t - t0) / ts * (W - padL - padR);
+    const Y = v => padT + (1 - (v - lo) / span) * (H - padT - padB);
+    let g = "";
+    for (let i = 0; i <= 3; i++) {   // 4 gridlines with gp labels
+      const v = lo + span * i / 3, y = Y(v).toFixed(1);
+      g += '<line x1="' + padL + '" x2="' + (W - padR) + '" y1="' + y + '" y2="' + y + '" stroke="var(--panel-edge)" stroke-width="1" stroke-dasharray="' + (i ? "3 4" : "") + '"/>' +
+           '<text x="' + (padL - 6) + '" y="' + (+y + 4) + '" fill="var(--muted)" font-size="11" text-anchor="end">' + bvGp(v) + '</text>';
+    }
+    const xy = pts.map(p => [X(p.t), Y(p.v)]);
+    const line = xy.map(p => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ");
+    const base = H - padB;
+    const col = opts.color || "var(--gold)";
+    const area = xy.length > 1 ? '<polygon fill="' + col + '" fill-opacity=".12" points="' + xy[0][0].toFixed(1) + "," + base + " " + line + " " + xy[xy.length - 1][0].toFixed(1) + "," + base + '"/>' : "";
+    const dots = opts.noDots ? "" : xy.map(p => '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="3.5" fill="' + col + '"/>').join("");
+    const labels = '<text x="' + padL + '" y="' + (H - 5) + '" fill="var(--muted)" font-size="11">' + esc(bvShort(t0)) + '</text>' +
+      (pts.length > 1 ? '<text x="' + (W - padR) + '" y="' + (H - 5) + '" fill="var(--muted)" font-size="11" text-anchor="end">' + esc(bvShort(t1)) + '</text>' : "");
+    return { svg: '<svg class="bh-chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(opts.label || "Bank value over time") + '">' + g + area +
+      (xy.length > 1 ? '<polyline fill="none" stroke="' + col + '" stroke-width="2" ' + (opts.dash ? 'stroke-dasharray="5 4" ' : "") + 'points="' + line + '"/>' : "") + dots + labels +
+      '<line class="bv-cursor" x1="0" x2="0" y1="' + padT + '" y2="' + base + '" stroke="var(--muted)" stroke-width="1" visibility="hidden"/>' +
+      '<circle class="bv-cursor-dot" r="5" fill="none" stroke="' + col + '" stroke-width="2" visibility="hidden"/></svg>', xy, W };
+  }
+  // Hover / tap: show the nearest save's date and value
+  function bvHover(box, chart, pts, tip) {
+    const svg = box.querySelector("svg"); if (!svg || !pts.length) return;
+    const cur = svg.querySelector(".bv-cursor"), dot = svg.querySelector(".bv-cursor-dot"), tipEl = box.querySelector(".bv-tip");
+    const show = ev => {
+      const r = svg.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width * chart.W;
+      let k = 0; chart.xy.forEach((p, i) => { if (Math.abs(p[0] - x) < Math.abs(chart.xy[k][0] - x)) k = i; });
+      const [px, py] = chart.xy[k];
+      cur.setAttribute("x1", px); cur.setAttribute("x2", px); cur.setAttribute("visibility", "visible");
+      dot.setAttribute("cx", px); dot.setAttribute("cy", py); dot.setAttribute("visibility", "visible");
+      tipEl.innerHTML = tip(k); tipEl.hidden = false;
+      const left = px / chart.W * r.width;
+      tipEl.style.left = Math.max(0, Math.min(r.width - tipEl.offsetWidth, left - tipEl.offsetWidth / 2)) + "px";
+    };
+    svg.addEventListener("pointermove", show);
+    svg.addEventListener("pointerdown", show);
+    svg.addEventListener("pointerleave", () => { cur.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden"); tipEl.hidden = true; });
+  }
+
   function renderBankHistory() {
     const chart = document.getElementById("bhChart"), movers = document.getElementById("bhMovers"), list = document.getElementById("bhList");
     if (!chart) return;
-    chart.innerHTML = movers.innerHTML = list.innerHTML = "";
+    const ctl = document.getElementById("bvControls"), tiles = document.getElementById("bvTiles");
+    chart.innerHTML = movers.innerHTML = list.innerHTML = tiles.innerHTML = "";
+    ctl.querySelectorAll("[data-range]").forEach(b => b.setAttribute("aria-pressed", b.dataset.range === bvView.range));
+    ctl.querySelectorAll("[data-mode]").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === bvView.mode));
+    ctl.hidden = bankHist.length < 2;
     if (!bankHist.length) { list.innerHTML = '<p class="status">No saved values yet. Bring a bank count here (🏦 at the top) and today\'s value is saved.</p>'; return; }
-    if (bankHist.length >= 2) {
-      const W = Math.max(300, Math.round(chart.clientWidth || 600)), H = 160, padL = 8, padR = 8, padT = 10, padB = 20;
-      const totals = bankHist.map(h => h.total), lo = Math.min(...totals), hi = Math.max(...totals), span = hi - lo || 1;
-      const t0 = Date.parse(bankHist[0].t), t1 = Date.parse(bankHist[bankHist.length - 1].t), ts = t1 - t0 || 1;
-      const pts = bankHist.map(h => [padL + (Date.parse(h.t) - t0) / ts * (W - padL - padR), padT + (1 - (h.total - lo) / span) * (H - padT - padB)]);
-      chart.innerHTML = '<svg class="bh-chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Bank value over time">' +
-        '<polyline fill="none" stroke="var(--gold)" stroke-width="2" points="' + pts.map(p => p.join(",")).join(" ") + '"/>' +
-        pts.map((p, i) => '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="3.5" fill="var(--gold)"><title>' + esc(bhDate(bankHist[i].t) + ": " + shortGp(bankHist[i].total) + " gp") + '</title></circle>').join("") +
-        '<text x="' + padL + '" y="' + (H - 5) + '" fill="var(--muted)" font-size="11">' + esc(bhDate(bankHist[0].t)) + '</text>' +
-        '<text x="' + (W - padR) + '" y="' + (H - 5) + '" fill="var(--muted)" font-size="11" text-anchor="end">' + esc(bhDate(bankHist[bankHist.length - 1].t)) + '</text></svg>' +
-        '<p class="status" style="margin:2px 0 0">Highest ' + shortGp(hi) + ' gp · lowest ' + shortGp(lo) + ' gp</p>';
-      // What changed between the last two saves, split into items gained/used and price moves
-      const a = bankHist[bankHist.length - 2], b = bankHist[bankHist.length - 1];
+
+    const pts = bvPoints(), a = pts[0], b = pts[pts.length - 1];
+    const now = bvValue(b), diff = now - bvValue(a), days = Math.max(1, (Date.parse(b.t) - Date.parse(a.t)) / 86400000);
+    const vals = pts.map(bvValue), hiI = vals.indexOf(Math.max(...vals)), loI = vals.indexOf(Math.min(...vals));
+    const tile = (label, val, sub, cls) => '<div class="bv-tile"><span>' + label + '</span><b' + (cls ? ' class="' + cls + '"' : "") + '>' + val + '</b>' + (sub ? '<small>' + sub + '</small>' : "") + '</div>';
+    tiles.innerHTML = tile(bvView.mode === "items" ? "📦 Items now" : "💰 Worth now", bvGp(now) + " gp", esc(bhDate(b.t))) +
+      (pts.length > 1 ? tile("Change", bvSigned(diff) + " gp", bvPct(diff, bvValue(a)) + " since " + esc(bvShort(a.t)), bhCls(diff)) +
+        tile("Per day", bvSigned(diff / days) + " gp", "average over " + Math.round(days) + " day" + (Math.round(days) === 1 ? "" : "s"), bhCls(diff)) +
+        tile("Highest", bvGp(vals[hiI]) + " gp", esc(bvShort(pts[hiI].t))) + tile("Lowest", bvGp(vals[loI]) + " gp", esc(bvShort(pts[loI].t))) : "");
+
+    if (pts.length >= 2) {
+      const W = Math.max(300, Math.round(chart.clientWidth || 600));
+      const c = bvChartSvg(pts.map(h => ({ t: Date.parse(h.t), v: bvValue(h) })), W, 190);
+      chart.innerHTML = '<div class="bv-chartbox">' + c.svg + '<div class="bv-tip" hidden></div></div>';
+      bvHover(chart.firstChild, c, pts, k => {
+        const h = pts[k], v = bvValue(h), prev = k ? bvValue(pts[k - 1]) : null;
+        return '<b>' + esc(bhDate(h.t)) + '</b><br>' + bvGp(v) + ' gp' + (prev !== null ? '<br><span class="' + bhCls(v - prev) + '">' + bvSigned(v - prev) + ' since ' + esc(bvShort(pts[k - 1].t)) + '</span>' : "");
+      });
+
+      // What changed between the first and last save in the range
       const rows = []; let fromItems = 0, fromPrices = 0;
       new Set([...Object.keys(a.items), ...Object.keys(b.items)]).forEach(name => {
+        if (bvView.mode === "items" && /^coins$/i.test(name)) return;
         const [q0, p0] = a.items[name] || [0, null], [q1, p1] = b.items[name] || [0, null];
         const pNow = p1 ?? p0 ?? 0, pThen = p0 ?? p1 ?? 0;
         const byQty = (q1 - q0) * pNow, byPrice = q0 * (pNow - pThen);
         fromItems += byQty; fromPrices += byPrice;
-        if (byQty || byPrice) rows.push({ name, q0, q1, pThen, pNow, change: byQty + byPrice });
+        if (Math.round(byQty + byPrice)) rows.push({ name, q0, q1, pThen, pNow, byQty, byPrice, change: byQty + byPrice });
       });
-      rows.sort((x, y) => Math.abs(y.change) - Math.abs(x.change));
-      const diff = fromItems + fromPrices, top = rows.slice(0, 10);
+      const why = r => {
+        const w = [];
+        if (r.q1 !== r.q0) w.push((r.q1 > r.q0 ? "+" : "−") + gp(Math.abs(r.q1 - r.q0)) + (r.q1 === 0 ? " (all gone)" : r.q0 === 0 ? " (new)" : ""));
+        if (r.pThen && r.pNow !== r.pThen) w.push("price " + (r.pNow > r.pThen ? "+" : "−") + Math.abs((r.pNow - r.pThen) / r.pThen * 100).toFixed(1) + "%");
+        return w.join(", ");
+      };
+      const table = (title, list, empty) => '<div class="bv-movers-col"><h3>' + title + '</h3>' + (list.length ?
+        '<div class="table-wrap"><table><thead><tr><th>Item</th><th>Why</th><th>Change</th></tr></thead><tbody>' +
+        list.map(r => '<tr class="bv-row" data-item="' + esc(r.name) + '" tabindex="0" title="Show this item\'s history"><td style="white-space:normal">' + itemIcon(r.name) + esc(r.name) + '</td><td>' + esc(why(r)) +
+          '</td><td class="' + bhCls(r.change) + '">' + bhSigned(r.change) + '</td></tr>' +
+          (bvOpenItem === r.name ? '<tr class="bv-detail"><td colspan="3">' + bvItemDetail(r.name, pts) + '</td></tr>' : "")).join("") +
+        '</tbody></table></div>' : '<p class="status">' + empty + '</p>') + '</div>';
+      const up = rows.filter(r => r.change > 0).sort((x, y) => y.change - x.change).slice(0, 8);
+      const down = rows.filter(r => r.change < 0).sort((x, y) => x.change - y.change).slice(0, 8);
+      // Price moves only (holding the same amount), so items you sold or used don't hide what the market did
+      const priceOnly = rows.filter(r => r.byPrice && r.q0 && r.q1).sort((x, y) => Math.abs(y.byPrice) - Math.abs(x.byPrice)).slice(0, 5);
       movers.innerHTML = '<p class="status" style="margin-top:8px">Since ' + esc(bhDate(a.t)) + ': <b class="' + bhCls(diff) + '">' + bhSigned(diff) +
-        ' gp</b> (items gained or used <span class="' + bhCls(fromItems) + '">' + bhSigned(fromItems) + '</span>, price changes <span class="' +
-        bhCls(fromPrices) + '">' + bhSigned(fromPrices) + '</span>)</p>' +
-        (top.length ? '<div class="table-wrap"><table><thead><tr><th>Biggest changes</th><th>Why</th><th>Change</th></tr></thead><tbody>' +
-          top.map(r => {
-            const why = [];
-            if (r.q1 !== r.q0) why.push((r.q1 > r.q0 ? "+" : "−") + gp(Math.abs(r.q1 - r.q0)) + (r.q1 === 0 ? " (all gone)" : r.q0 === 0 ? " (new)" : ""));
-            if (r.pThen && r.pNow !== r.pThen) why.push("price " + (r.pNow > r.pThen ? "+" : "−") + Math.abs((r.pNow - r.pThen) / r.pThen * 100).toFixed(1) + "%");
-            return '<tr><td>' + esc(r.name) + '</td><td>' + esc(why.join(", ")) + '</td><td class="' + bhCls(r.change) + '">' + bhSigned(r.change) + '</td></tr>';
-          }).join("") + '</tbody></table></div>' : "");
+        ' gp</b> = items gained or used <span class="' + bhCls(fromItems) + '">' + bhSigned(fromItems) + '</span> + price changes <span class="' +
+        bhCls(fromPrices) + '">' + bhSigned(fromPrices) + '</span></p>' +
+        '<div class="bv-movers">' + table("📈 Biggest gains", up, "Nothing went up.") + table("📉 Biggest losses", down, "Nothing went down.") + '</div>' +
+        (priceOnly.length ? '<p class="footnote">💱 Biggest price moves on things you kept: ' + priceOnly.map(r => esc(r.name) + ' <span class="' + bhCls(r.byPrice) + '">' +
+          bhSigned(r.byPrice) + '</span>').join(" · ") + '</p>' : "") +
+        '<p class="footnote">Tap an item to see its own history.</p>';
+      movers.querySelectorAll(".bv-row").forEach(tr => {
+        const go = () => { bvOpenItem = bvOpenItem === tr.dataset.item ? "" : tr.dataset.item; renderBankHistory(); };
+        tr.addEventListener("click", go);
+        tr.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
+      });
     }
+
     list.className = "bh-list";
-    bankHist.slice().reverse().forEach(h => {
+    bankHist.slice().reverse().forEach((h, i, arr) => {
       const d = document.createElement("span"); d.textContent = bhDate(h.t);
       const n = document.createElement("span"); n.className = "muted"; n.textContent = Object.keys(h.items).length + " items" + (h.from === "bankvaluer" ? " (Bank Valuer)" : "");
-      const v = document.createElement("b"); v.textContent = shortGp(h.total) + " gp";
+      const v = document.createElement("b"); v.textContent = bvGp(bvValue(h)) + " gp";
+      const prev = arr[i + 1];
+      if (prev) { const c = document.createElement("small"); c.className = bhCls(bvValue(h) - bvValue(prev)); c.textContent = " " + bvSigned(bvValue(h) - bvValue(prev)); v.append(c); }
       const x = document.createElement("button"); x.className = "plain-btn"; x.textContent = "✕"; x.title = "Remove this save (click twice)";
       let armed = null;
       x.addEventListener("click", () => {
@@ -10468,6 +10595,69 @@
       list.append(d, n, v, x);
     });
   }
+
+  // One item across the saves in the range: how many, price, worth
+  function bvItemDetail(name, pts) {
+    const rows = pts.map(h => { const [q, p] = h.items[name] || [0, null]; return { t: Date.parse(h.t), q, p, v: q * (p || 0) }; });
+    const c = rows.length > 1 ? bvChartSvg(rows.map(r => ({ t: r.t, v: r.v })), 420, 110, { label: name + " worth over time" }) : null;
+    return '<div class="bv-item">' + (c ? '<div class="bv-mini">' + c.svg + '</div>' : "") +
+      '<div class="table-wrap"><table><thead><tr><th>Date</th><th>You had</th><th>Each</th><th>Worth</th></tr></thead><tbody>' +
+      rows.slice().reverse().map(r => '<tr><td>' + esc(bvShort(r.t)) + '</td><td>' + gp(r.q) + '</td><td>' + (r.p === null ? "–" : gp(r.p)) + '</td><td>' + bvGp(r.v) + '</td></tr>').join("") +
+      '</tbody></table></div></div>';
+  }
+
+  // --- 💱 Price-only trend: today's bank (top items) valued at each day's price over the last 90 days ---
+  const BVT_KEY = "rs3profit-bvtrend";
+  var bvTrendBusy = false;
+  async function bvPriceTrend() {
+    const out = document.getElementById("bvTrend"), btn = document.getElementById("bvTrendBtn");
+    const last = bankHist[bankHist.length - 1];
+    if (!last || bvTrendBusy) return;
+    const held = Object.entries(last.items).filter(([n, v]) => !/^coins$/i.test(n) && v[1] > 0).map(([n, v]) => ({ n, q: v[0], w: v[0] * v[1] }))
+      .sort((x, y) => y.w - x.w);
+    const top = held.slice(0, 30), all = held.reduce((s, x) => s + x.w, 0), covered = top.reduce((s, x) => s + x.w, 0);
+    let cache = {};
+    try { const c = JSON.parse(localStorage.getItem(BVT_KEY)); if (c && c.day === bhDay(Date.now())) cache = c.series || {}; } catch (e) {}
+    bvTrendBusy = true; btn.disabled = true;
+    try {
+      for (let i = 0; i < top.length; i++) {
+        const n = top[i].n;
+        if (n in cache) continue;
+        out.innerHTML = '<p class="status">Fetching 90-day prices (' + (i + 1) + ' of ' + top.length + ')…</p>';
+        try {
+          const r = await fetch("https://api.weirdgloop.org/exchange/history/rs/last90d?name=" + encodeURIComponent(n));
+          const list = r.ok ? (await r.json())[n] : null;
+          cache[n] = Array.isArray(list) ? list.filter(x => x && x.price > 0).map(x => [x.timestamp, x.price]) : null;
+        } catch (e) { cache[n] = null; }
+        await new Promise(res => setTimeout(res, 120));
+      }
+      try { localStorage.setItem(BVT_KEY, JSON.stringify({ day: bhDay(Date.now()), series: cache })); } catch (e) {}
+    } finally { bvTrendBusy = false; btn.disabled = false; }
+    // Sum per day; a day an item has no price uses its nearest earlier price
+    const byDay = new Map();
+    top.forEach(x => (cache[x.n] || []).forEach(([t]) => byDay.set(bhDay(t), t)));
+    const days = [...byDay.entries()].sort((p, q) => p[1] - q[1]);
+    if (days.length < 2) { out.innerHTML = '<p class="status warn">Couldn\'t get price history right now. Try again later.</p>'; return; }
+    const priceOn = (n, t) => { const s = cache[n]; if (!s || !s.length) return null; let p = s[0][1]; for (const [ts, pr] of s) { if (ts > t) break; p = pr; } return p; };
+    const pts = days.map(([, t]) => ({ t, v: top.reduce((s, x) => { const p = priceOn(x.n, t); return s + (p === null ? 0 : p * x.q); }, 0) }));
+    const first = pts[0].v, lastV = pts[pts.length - 1].v, diff = lastV - first;
+    const W = Math.max(300, Math.round(out.clientWidth || 600));
+    const c = bvChartSvg(pts, W, 150, { color: "#7fb3e6", noDots: true, label: "Today's items at past prices" });
+    out.innerHTML = '<p class="status">Your top ' + top.length + ' items (' + Math.round(covered / (all || 1) * 100) + '% of your items\' value), same amounts as today, at each day\'s price: ' +
+      '<b class="' + bhCls(diff) + '">' + bvSigned(diff) + ' gp (' + bvPct(diff, first) + ')</b> in ' + Math.round((pts[pts.length - 1].t - pts[0].t) / 86400000) + ' days.</p>' +
+      '<div class="bv-chartbox">' + c.svg + '<div class="bv-tip" hidden></div></div>';
+    bvHover(out.querySelector(".bv-chartbox"), c, pts, k => '<b>' + esc(bhDate(pts[k].t)) + '</b><br>' + bvGp(pts[k].v) + ' gp<br><span class="' + bhCls(pts[k].v - first) + '">' + bvSigned(pts[k].v - first) + ' vs 90 days ago</span>');
+  }
+  (function () {
+    const ctl = document.getElementById("bvControls");
+    ctl.addEventListener("click", e => {
+      const b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.range) bvView.range = b.dataset.range;
+      if (b.dataset.mode) bvView.mode = b.dataset.mode;
+      bvSaveView(); renderBankHistory();
+    });
+    document.getElementById("bvTrendBtn").addEventListener("click", bvPriceTrend);
+  })();
   document.getElementById("bhImportBtn").addEventListener("click", () => document.getElementById("bhImportFile").click());
   document.getElementById("bhImportFile").addEventListener("change", async e => {
     const f = e.target.files[0]; e.target.value = "";
