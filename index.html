@@ -610,6 +610,42 @@
   .legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: .85rem; color: var(--muted); }
   .footnote { color: var(--muted); font-size: .85rem; margin-top: 10px; }
   .footnote a { color: var(--gold); }
+  .privacy-note { margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--panel-edge); border-radius: 10px; background: var(--input-bg); font-size: .9rem; }
+  .privacy-note summary { cursor: pointer; color: var(--gold); }
+  .privacy-note p { margin: 6px 0 0; }
+
+  /* Phone and iPad layout: tabs in an even row, log totals two across, wide tables as cards */
+  @media (max-width: 600px) {
+    .tab-bar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .tab-btn { padding: 8px 4px; font-size: .9rem; text-align: center; }
+    .log-totals { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+    .log-totals > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+    table.stack thead { display: none; }
+    table.stack, table.stack tbody { display: block; width: 100%; min-width: 0 !important; }
+    table.stack tr { display: grid; gap: 4px 12px; padding: 10px 2px; border-bottom: 1px solid var(--panel-edge); }
+    table.stack td { display: block; border: 0 !important; padding: 0 !important; text-align: left !important; min-width: 0; white-space: normal; }
+    table.stack td::before { content: attr(data-l); display: block; font-size: .72rem; color: var(--muted); font-weight: normal; }
+    table.stack td:first-child, table.stack td[colspan] { grid-column: 1 / -1; }
+    table.stack td:first-child { font-weight: bold; }
+    table.stack td:first-child::before, table.stack td[data-l=""]::before { display: none; }
+    table.stack td:empty { display: none; }
+    table.stack tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    table.stack tr[data-n="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    table.stack td.wide { grid-column: 1 / -1; }
+  }
+  @media (min-width: 601px) and (max-width: 900px) {
+    table.stack-tab thead { display: none; }
+    table.stack-tab, table.stack-tab tbody { display: block; width: 100%; min-width: 0 !important; }
+    table.stack-tab tr { display: grid; gap: 4px 12px; padding: 10px 2px; border-bottom: 1px solid var(--panel-edge); }
+    table.stack-tab td { display: block; border: 0 !important; padding: 0 !important; text-align: left !important; min-width: 0; white-space: normal; }
+    table.stack-tab td::before { content: attr(data-l); display: block; font-size: .72rem; color: var(--muted); font-weight: normal; }
+    table.stack-tab td:first-child, table.stack-tab td[colspan] { grid-column: 1 / -1; }
+    table.stack-tab td:first-child { font-weight: bold; }
+    table.stack-tab td:first-child::before, table.stack-tab td[data-l=""]::before { display: none; }
+    table.stack-tab td:empty { display: none; }
+    table.stack-tab tr { grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); }
+    table.stack-tab td.big { grid-column: span 2; }
+  }
 </style>
 </head>
 
@@ -1965,6 +2001,12 @@
 
   <!-- 🏦 My bank: what's in your bank, what it's worth over time, and what to do with it -->
   <div id="tabBank" hidden>
+  <details class="privacy-note">
+    <summary>🔒 What happens to your bank data</summary>
+    <p>A bank you scan or paste is kept <b>in this browser only</b>. Nothing leaves it unless you make a <b>🔑 Bank key</b>.</p>
+    <p>With a key, a copy goes online so your other devices can load it. That copy is only the item names, how many you have, and when you scanned. It has no RuneScape name, password or email. It's stored on a server in London (Supabase) under a scrambled form of your key, so only someone with your key can open it. Delete it any time from the 🔑 Bank key box.</p>
+    <p>Looking up your levels only reads the public hiscores and quest list, and nothing is saved. The 💬 Report button sends only what you type.</p>
+  </details>
   <!-- Your bank: every item in the last bank count with its value -->
   <div class="panel" id="bankItemsPanel">
     <h2>🏦 Your bank</h2>
@@ -6591,7 +6633,7 @@
       const more = r.outs.length - shown.length;
       return '<tr data-mmg="' + i + '"' + (r.locked ? ' class="locked-row" title="Needs ' + s.skill + ' level ' + r.level + '"' : '') + '>' +
         '<td><a href="https://runescape.wiki/w/' + encodeURI(r.page.replace(/ /g, "_")).replace(/\?/g, "%3F") + '" target="_blank" rel="noopener">' + esc(r.name) + '</a>' +
-          (r.version ? '<span class="sub">' + esc(r.version) + '</span>' : '') + '</td>' +
+          (r.version && !r.name.toLowerCase().includes(r.version.toLowerCase()) ? '<span class="sub">' + esc(r.version) + '</span>' : '') + '</td>' +
         '<td>' + r.level + '</td>' +
         '<td>' + shown.map(x => amount(x.qty) + ' × ' + esc(x.name)).join('<br>') + (more > 0 ? '<span class="sub">+ ' + more + ' more</span>' : '') +
           '<span class="sub">worth ' + gp(r.get) + '</span></td>' +
@@ -10183,6 +10225,44 @@
     new ResizeObserver(es => { const w = Math.round(es[0].contentRect.width); if (w && Math.abs(w - lastW) > 20) { lastW = w; renderBankHistory(); } })
       .observe(document.getElementById("bhChart"));
   }
+</script>
+<script>
+// Phone/iPad layout: which tables turn into cards, and each cell's label (its column heading)
+(function () {
+  var phone = ["wcRows", "farmRows", "huntRows", "arcRows", "biRows", "watchRows", "makeRows"];
+  var tablet = ["wcRows", "farmRows", "huntRows", "arcRows", "makeRows"];
+  function label(table) {
+    var heads = table.tHead ? [].map.call(table.tHead.rows[0].cells, function (c) { return c.textContent.trim(); }) : [];
+    [].forEach.call(table.tBodies, function (tb) {
+      [].forEach.call(tb.rows, function (tr) {
+        var col = 0;
+        [].forEach.call(tr.cells, function (td) {
+          if (!td.hasAttribute("data-l")) td.setAttribute("data-l", heads[col] || "");
+          col += td.colSpan || 1;
+          td.classList.remove("wide", "big");
+        });
+        // The cells under the name: how many (for an iPad's one line), and on a phone, an odd
+        // number would leave one alone on the last line, so the wordiest gets a whole line
+        var rest = [].slice.call(tr.cells, 1).filter(function (td) { return td.colSpan === 1 && td.textContent.trim(); });
+        tr.dataset.n = rest.length;
+        tr.style.setProperty("--n", rest.length + 1);
+        if (!rest.length) return;
+        var wordiest = rest.reduce(function (a, b) { return b.textContent.length > a.textContent.length ? b : a; });
+        wordiest.classList.add("big");   // (twice as wide on an iPad)
+        if (rest.length % 2 && rest.length !== 3) wordiest.classList.add("wide");
+      });
+    });
+  }
+  phone.forEach(function (id) {
+    var tb = document.getElementById(id);
+    if (!tb) return;
+    var table = tb.closest("table");
+    table.classList.add("stack");
+    if (tablet.indexOf(id) >= 0) table.classList.add("stack-tab");
+    label(table);
+    new MutationObserver(function () { label(table); }).observe(tb, { childList: true });
+  });
+})();
 </script>
 </body>
 </html>
