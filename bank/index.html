@@ -2229,13 +2229,19 @@
   // and packed into a bank code for the calculator in your normal browser.
   const CALC_URL = "https://emnash13.github.io/rs3-profit-calculator/index.html";
   let lastBankCode = "";
+  // Worn equipment from the latest scan, for the website's ⚔ Best equipment ("wearing it")
+  function wornToSend() {
+    const w = {};
+    Object.values(counted.worn || {}).forEach(it => { if (it.name && it.qty > 0) w[it.name] = (w[it.name] || 0) + it.qty; });
+    return w;
+  }
   async function shareCounts(items) {
     if (!items.length) return;
     // Only once the bank or backpack has been scanned (a metal-bank-only count isn't a full count)
     if (!Object.keys(counted.bank).length && !Object.keys(counted.pack).length) return;
     const counts = {};
     items.forEach(it => { counts[it.name] = it.qty; });
-    const data = { app: "bank-valuer-counts", saved: new Date().toISOString(), source: "alt1", items: counts, metal, outfits: outfitsToSend() };
+    const data = { app: "bank-valuer-counts", saved: new Date().toISOString(), source: "alt1", items: counts, metal, outfits: outfitsToSend(), worn: wornToSend() };
     try { localStorage.setItem("rs3profit-bank", JSON.stringify(data)); } catch (e) {}
     const note = document.getElementById("shareNote");
     try { lastBankCode = await BankCode.encode(data); } catch (e) { lastBankCode = ""; }
