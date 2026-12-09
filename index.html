@@ -225,6 +225,7 @@
   .profit-pos { color: var(--green); font-weight: bold; }
   .bh-up { color: var(--green); } .bh-down { color: var(--red); }
   .bv-controls { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-top: 10px; }
+  .bv-controls[hidden], #bvTrendBtn[hidden] { display: none; }
   .bv-seg { display: inline-flex; border: 1px solid var(--panel-edge); border-radius: 6px; overflow: hidden; }
   .bv-seg button { background: transparent; color: var(--muted); border: 0; border-right: 1px solid var(--panel-edge); padding: 5px 10px; cursor: pointer; font: inherit; }
   .bv-seg button:last-child { border-right: 0; }
@@ -10518,6 +10519,7 @@
     ctl.querySelectorAll("[data-range]").forEach(b => b.setAttribute("aria-pressed", b.dataset.range === bvView.range));
     ctl.querySelectorAll("[data-mode]").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === bvView.mode));
     ctl.hidden = bankHist.length < 2;
+    document.getElementById("bvTrendBtn").hidden = !bankHist.length;
     if (!bankHist.length) { list.innerHTML = '<p class="status">No saved values yet. Bring a bank count here (🏦 at the top) and today\'s value is saved.</p>'; return; }
 
     const pts = bvPoints(), a = pts[0], b = pts[pts.length - 1];
