@@ -224,10 +224,9 @@
 
 <div class="panel" id="metalPanel">
   <h2>⚒ Metal bank <span class="muted" id="metalTotal"></span></h2>
-  <div class="status" style="margin:0 0 6px">Your ores and bars in the metal bank don't show up in the
-    normal bank, so type how many you have of each (open it from any furnace, anvil or ore box, or the
-    bank's metal bank button). You can write <b>12k</b> or <b>1.5m</b>. They're added to your bank value,
-    the Profit page, and "What can I make?" — and remembered until you change them.</div>
+  <div class="status" style="margin:0 0 6px">Ores and bars in your metal bank don't show in a normal bank scan.
+    Scan them here and they go to the Profit Calculator with your bank, where you can also type or change them
+    (🏦 My bank → ⚒ Metal bank).</div>
   <div class="row">
     <button class="btn" id="metalScanBtn" title="Reads the metal bank shown inside your open bank window">📸 Scan metal bank</button>
     <button class="plain-btn" id="metalShotBtn">🖼 Use a screenshot</button>
@@ -237,8 +236,8 @@
     an anvil), move your mouse off it, then press Scan. If the ores don't all fit, scroll and scan again — each
     scan only changes the metals it can see.</div>
   <div id="metalReview"></div>
-  <div id="metalGroups"></div>
-  <div class="row" style="margin-top:6px">
+  <div id="metalGroups" style="display:none"></div>
+  <div class="row" style="margin-top:6px;display:none">
     <button class="plain-btn" id="metalClear">Clear all</button>
   </div>
 </div>
@@ -277,7 +276,7 @@
   <div id="makeList"></div>
 </div>
 
-<div class="panel" id="outfitPanel">
+<div class="panel" id="outfitPanel" style="display:none">
   <h2>👕 Skilling outfits</h2>
   <div class="status" style="margin:0 0 6px">Which XP-boosting skilling outfits you have all of, and what's
     missing from the rest (and how to get it). Scan your bank, then press Check — it spots outfit
@@ -287,6 +286,8 @@
   <div class="status" id="outfitMsg"></div>
   <div id="outfitList"></div>
 </div>
+
+<p class="status" style="text-align:center">👕 Skilling outfits are on the <a href="https://emnash13.github.io/rs3-profit-calculator/index.html" target="_blank" rel="noopener">Profit Calculator</a> now (🏦 My bank tab): each scan sends the outfit pieces it spots.</p>
 
 <div class="panel" id="historyPanel" style="display:none">
   <h2>📈 Value history</h2>
@@ -2234,13 +2235,37 @@
     if (!Object.keys(counted.bank).length && !Object.keys(counted.pack).length) return;
     const counts = {};
     items.forEach(it => { counts[it.name] = it.qty; });
-    const data = { app: "bank-valuer-counts", saved: new Date().toISOString(), source: "alt1", items: counts, metal };
+    const data = { app: "bank-valuer-counts", saved: new Date().toISOString(), source: "alt1", items: counts, metal, outfits: outfitsToSend() };
     try { localStorage.setItem("rs3profit-bank", JSON.stringify(data)); } catch (e) {}
     const note = document.getElementById("shareNote");
     try { lastBankCode = await BankCode.encode(data); } catch (e) { lastBankCode = ""; }
     document.getElementById("handoffRow").style.display = lastBankCode ? "" : "none";
     note.textContent = "✓ " + Object.keys(counts).length + " items ready for the Profit Calculator. Nothing has left your computer.";
     note.className = "status ok";
+    if (!outfitCheckBusy) quietOutfitCheck().then(n => { if (n) shareCounts(items); }).catch(() => {});
+  }
+  // Outfit pieces you have (found by picture or ticked ✋), for the website's 👕 Skilling outfits
+  function outfitsToSend() {
+    const have = new Set(Object.keys(outfitState.found).filter(p => outfitState.found[p]));
+    Object.entries(outfitState.manual).forEach(([p, v]) => { if (v) have.add(p); else have.delete(p); });
+    return [...have].slice(0, 300);
+  }
+  let outfitCheckBusy = false;
+  async function quietOutfitCheck() {
+    outfitCheckBusy = true;
+    try {
+      await loadOutfits();
+      await loadSpriteIndex();
+      const slots = seenBank.concat(lastPack, typeof lastWorn !== "undefined" && Array.isArray(lastWorn) ? lastWorn : []);
+      let added = 0;
+      for (let i = 0; i < slots.length; i++) {
+        if (i % 50 === 0) await new Promise(r => setTimeout(r, 0));
+        const p = outfitPieceOf(slots[i]);
+        if (p && !outfitState.found[p]) { outfitState.found[p] = true; added++; }
+      }
+      if (added) saveOutfitState();
+      return added;
+    } finally { outfitCheckBusy = false; }
   }
   document.getElementById("openCalcBtn").addEventListener("click", () => {
     if (!lastBankCode) return;
