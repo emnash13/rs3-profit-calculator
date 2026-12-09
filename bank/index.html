@@ -586,6 +586,68 @@
     return best;
   }
 
+  var DARK_SNAP = 120, BLEND_TOL = 14;
+  const STD_SLOT = 45;   // slot spacing the starter list's pictures were made at
+  // A slot picture at another interface size, redrawn at the standard size
+  // (smoothly, then the background put back to the exact bank colour)
+  function eraseNumber(box) {
+    const from = box.width;
+    const src = new ImageData(new Uint8ClampedArray(box.data), from, box.height), s = src.data;
+    const textish = i => (s[i] > 140 && s[i + 1] > 130 && s[i + 2] < 110 && s[i] - s[i + 2] > 70) || (s[i] > 175 && s[i + 1] > 175 && s[i + 2] > 175) || (s[i + 1] > 150 && s[i + 1] - s[i] > 60 && s[i + 1] - s[i + 2] > 60);
+    const k = from / STD_SLOT, H = box.height, topH = Math.round(H * 0.42), leftW = Math.round(from * 0.85);
+    const rowHas = y => { for (let x = 0; x < leftW; x++) if (textish((y * from + x) * 4)) return true; return false; };
+    let y0 = -1;
+    for (let y = 0; y < topH && y0 < 0; y++) if (rowHas(y)) y0 = y;
+    if (y0 >= 0) {
+      const y1 = Math.min(H - 1, y0 + Math.ceil(9 * k) + 1);
+      const colHas = x => { for (let y = y0; y <= y1; y++) if (textish((y * from + x) * 4)) return true; return false; };
+      let x0 = -1, x1 = -1, gap = 0;
+      for (let x = 0; x < leftW; x++) {
+        if (colHas(x)) { if (x0 < 0) x0 = x; x1 = x; gap = 0; }
+        else if (x0 >= 0 && ++gap > Math.ceil(2.5 * k)) break;
+      }
+      if (x0 >= 0 && x0 < from * 0.4)   // the number starts near the left edge
+        for (let y = Math.max(0, y0 - 1); y <= Math.min(H - 1, y1 + 1); y++) for (let x = Math.max(0, x0 - 1); x <= Math.min(from - 1, x1 + Math.ceil(k) + 1); x++) {
+          const i = (y * from + x) * 4;
+          // only the number's own pixels: its colours (also blurred into the background), and its dark shadow
+          const yellowish = s[i] > 110 && s[i + 1] > 95 && s[i + 2] < s[i] * 0.7 && s[i] - s[i + 2] > 45;
+          const whitish = s[i] > 150 && s[i + 1] > 150 && s[i + 2] > 150 && Math.max(s[i], s[i + 1], s[i + 2]) - Math.min(s[i], s[i + 1], s[i + 2]) < 40;
+          const greenish = s[i + 1] > 120 && s[i + 1] - s[i] > 40 && s[i + 1] - s[i + 2] > 40;
+          const dark = s[i] + s[i + 1] + s[i + 2] < 90;
+          if (textish(i) || yellowish || whitish || greenish || dark) { s[i] = BANK_BG[0]; s[i + 1] = BANK_BG[1]; s[i + 2] = BANK_BG[2]; }
+        }
+    }
+    return src;
+  }
+  function toStandardSize(box, size, keepNumber, blocky) {
+    const from = box.width, to = size || STD_SLOT;
+    if (Math.abs(from - to) <= 1) return box;
+    // The stack number first comes off (it's drawn in the top-left, in yellow, white or green with a black
+    // shadow), so it can't blur into the item picture. The number is read from the original picture.
+    const src = keepNumber ? box : eraseNumber(box);
+    const gone = [];
+    for (let k = 0; k < gone.length; k++) if (gone[k]) { s[k * 4] = BANK_BG[0]; s[k * 4 + 1] = BANK_BG[1]; s[k * 4 + 2] = BANK_BG[2]; }
+    const a = document.createElement("canvas"); a.width = from; a.height = box.height;
+    a.getContext("2d").putImageData(src, 0, 0);
+    const b = document.createElement("canvas"); b.width = to; b.height = Math.round(box.height * to / from);
+    const g = b.getContext("2d");
+    g.imageSmoothingEnabled = !blocky; g.imageSmoothingQuality = "high";
+    g.fillStyle = "rgb(" + BANK_BG.join(",") + ")"; g.fillRect(0, 0, b.width, b.height);
+    g.drawImage(a, 0, 0, b.width, b.height);
+    const out = g.getImageData(0, 0, b.width, b.height), d = out.data;
+    // Black outlines get blurred into grey by the resize: put them back to black (they're left out of fingerprints)
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i] + d[i + 1] + d[i + 2] < DARK_SNAP) { d[i] = 0; d[i + 1] = 0; d[i + 2] = 0; continue; }
+      // a blend of the background and a black outline: the same colour as the background, only darker
+      const l = (d[i] + d[i + 1] + d[i + 2]) / (BANK_BG[0] + BANK_BG[1] + BANK_BG[2]);
+      if (l > 1.08) continue;
+      if (Math.abs(d[i] - BANK_BG[0] * l) + Math.abs(d[i + 1] - BANK_BG[1] * l) + Math.abs(d[i + 2] - BANK_BG[2] * l) > BLEND_TOL) continue;
+      if (l >= 0.6) { d[i] = BANK_BG[0]; d[i + 1] = BANK_BG[1]; d[i + 2] = BANK_BG[2]; } else { d[i] = 0; d[i + 1] = 0; d[i + 2] = 0; }
+    }
+    for (let i = 0; i < d.length; i += 4)
+      if (Math.abs(d[i] - BANK_BG[0]) <= 6 && Math.abs(d[i + 1] - BANK_BG[1]) <= 6 && Math.abs(d[i + 2] - BANK_BG[2]) <= 6) { d[i] = BANK_BG[0]; d[i + 1] = BANK_BG[1]; d[i + 2] = BANK_BG[2]; }
+    return out;
+  }
   function readBank(img) {
     const W = img.width, H = img.height, d = img.data;
 
@@ -597,7 +659,11 @@
       const i = (y * W + x) * 4;
       return Math.abs(d[i] - bg[0]) <= 3 && Math.abs(d[i + 1] - bg[1]) <= 3 && Math.abs(d[i + 2] - bg[2]) <= 3;
     };
-    const X0 = area.x0, Y0 = area.y0, X1 = area.x1, Y1 = area.y1;
+    const X0 = area.x0, X1 = area.x1;
+    const bgShare = y => { let n = 0; for (let x = X0; x <= X1; x += 2) if (isBg(x, y)) n++; return n / ((X1 - X0) / 2 + 1); };
+    let Y0 = area.y0, Y1 = area.y1;
+    for (let y = Y1 + 1, gap = 0; y < H && gap < 8; y++) { if (bgShare(y) > 0.3) { Y1 = y; gap = 0; } else gap++; }
+    for (let y = Y0 - 1, gap = 0; y >= 0 && gap < 8; y--) { if (bgShare(y) > 0.3) { Y0 = y; gap = 0; } else gap++; }
 
     // 2. Column spacing: how much "stuff" is in each column of pixels,
     //    then find the spacing that repeats best (autocorrelation)
@@ -688,7 +754,8 @@
     const half = Math.floor(P / 2);
     rowYs.forEach((cy, row) => cols.forEach((cx, col) => {
       const bx = Math.round(cx - half), by = Math.round(cy - half);
-      if (bx < X0 - 2 || bx + P > X1 + 3 || by < Y0 - 2 || by + P > Y1 + 3) return;
+      const edge = Math.round(P / 3);
+      if (bx < X0 - edge || bx + P > X1 + edge || by < Y0 - edge || by + P > Y1 + edge || bx < 0 || by < 0 || bx + P > W || by + P > H) return;
       let n = 0;
       for (let y = by + 2; y < by + P - 2; y++) for (let x = bx + 2; x < bx + P - 2; x++) if (!isBg(x, y)) n++;
       if (n < P * 0.6) return;   // empty
@@ -704,8 +771,12 @@
           bd[i] = BANK_BG[0]; bd[i + 1] = BANK_BG[1]; bd[i + 2] = BANK_BG[2];
         }
       }
-      const text = readNumber(box);
-      slots.push({ icon: box, qty: text.qty, print: fingerprint(box), x: bx, y: by, row, col });
+      const std = toStandardSize(box);
+      let text = readNumber(box);
+      if (std !== box) {   // another interface size: read the number with digits drawn at that size
+        text = readNumberSeg(box);
+      }
+      slots.push({ icon: std, qty: text.qty, print: fingerprint(std), x: bx, y: by, row, col, scaled: std !== box, raw: box });
     }));
 
     // The bank's scrollbar can look like an extra column of "items". Each
@@ -1170,10 +1241,301 @@
     return { qty: n * (colour === "white" ? 1e3 : colour === "green" ? 1e6 : 1), unknown: [], digits, colour };
   }
 
+  var LOOSE_T = 165, LOOSE_DARK = 150, LOOSE_BAD = 3, NUM_PICK = "";
+  function readNumberLoose(box) {
+    const P = box.width, a = box.data;
+    // Which number colour (if any) is this pixel?
+    const colourAt = (x, y) => {
+      if (x < 0 || y < 0 || x >= P || y >= P) return null;
+      const i = (y * P + x) * 4;
+      const r = a[i], g = a[i + 1], b = a[i + 2];
+      if (r > LOOSE_T && g > LOOSE_T && b > LOOSE_T) return "white";
+      if (g > LOOSE_T && g - r > 60 && g - b > 60) return "green";
+      if (r > LOOSE_T && g > LOOSE_T - 10 && b < r - 70) return "yellow";
+      return null;
+    };
+
+    // Does a digit shape fit here, in this colour? We check two things:
+    //   - every pixel of the digit is the number's colour, and
+    //   - the black shadow RuneScape draws 1 pixel down-right of it is there.
+    // We don't mind what's around the digit otherwise, because an item of
+    // the same colour can sit right behind the number (e.g. yellow digits
+    // on a yellow item). When several digits fit, the one with the most
+    // pixels wins (so an "8" isn't mistaken for the "0" hiding inside it).
+    const dark = (x, y) => {
+      if (x < 0 || y < 0 || x >= P || y >= P) return false;
+      const i = (y * P + x) * 4;
+      return a[i] + a[i + 1] + a[i + 2] < LOOSE_DARK;
+    };
+    const matchAt = (x, y, colour) => {
+      let best = null;
+      for (const g of glyphList) {
+        const lit = (xx, yy) => xx >= 0 && yy >= 0 && xx < g.w && yy < g.h && g.bits[yy * g.w + xx] === "1";
+        let bad = 0, pixels = 0;
+        for (let yy = 0; yy <= g.h && bad <= LOOSE_BAD; yy++) for (let xx = 0; xx <= g.w; xx++) {
+          if (lit(xx, yy)) { pixels++; if (colourAt(x + xx, y + yy) !== colour) bad++; }
+          else if (lit(xx - 1, yy - 1) && !dark(x + xx, y + yy)) bad++;   // its shadow is missing
+        }
+        if (bad <= LOOSE_BAD && (!best || bad < best.bad || (bad === best.bad && pixels > best.pixels))) best = { ...g, bad, pixels };
+      }
+      return best;
+    };
+
+    // Find where the number starts (it's always near the top-left)
+    const xs = [], ys = [];
+    for (let x = Math.round(P * 0.08); x <= Math.round(P * 0.22); x++) xs.push(x);
+    for (let y = Math.round(P * 0.12); y <= Math.round(P * 0.28); y++) ys.push(y);
+    let start = null;
+    search:
+    for (const y of ys) for (const x of xs) for (const colour of ["green", "white", "yellow"]) {
+      const m = matchAt(x, y, colour);
+      if (m) { start = { x, y, m, colour }; break search; }
+    }
+
+    if (!start) {
+      // No digits found. If there's clearly text there — number-coloured
+      // pixels WITH the black shadow numbers have — it's a number we
+      // couldn't read, so say so. (Shiny white or yellow bits of an item
+      // picture don't have that shadow, so they're just an item: count 1.)
+      let shadowed = 0;
+      for (let y = 0; y < Math.round(P * 0.4); y++) for (let x = 0; x < Math.round(P * 0.6); x++)
+        if (colourAt(x, y) && dark(x + 1, y + 1)) shadowed++;
+      return { qty: shadowed > 10 ? null : 1, unknown: [] };
+    }
+
+    // Read digits left to right until something that isn't a digit
+    let digits = "", x = start.x, m = start.m;
+    while (m) {
+      digits += m.ch;
+      x += m.w;
+      let next = null;
+      for (const gap of [1, 0, 2]) { if (matchAt(x + gap, start.y, start.colour)) { next = x + gap; break; } }  // digits are 1 pixel apart
+      if (next === null) break;
+      x = next;
+      m = matchAt(x, start.y, start.colour);
+    }
+
+    // The colour says how big: white = thousands (K), green = millions (M)
+    const n = Number(digits);
+    const colour = start.colour;
+    return { qty: n * (colour === "white" ? 1e3 : colour === "green" ? 1e6 : 1), unknown: [], digits, colour };
+  }
+
   // --- Fingerprint of the item picture ---
   // We ignore the background and the number, find the edges of the
   // picture itself, and shrink it to an 8×8 grid of average colours.
   // The same item always gives (almost) the same 64 colours.
+  // --- Stack numbers at other interface sizes ---
+  // The digit shapes (GLYPHS) are the normal-size font, always drawn at the
+  // same place in a 45-pixel slot. For a slot of another size we draw each
+  // digit, with its black shadow, at each place it could be in a normal
+  // slot, then resize that whole slot the way the game does (smooth or
+  // blocky), so the digit lands exactly where and how it would on screen.
+  // Then we keep the best-fitting digit for each place, left to right.
+  const NUM_COLOURS = { yellow: [[255, 255, 0]], white: [[255, 255, 255]], green: [[0, 255, 0], [62, 255, 0]] };
+  const scaledDigitCache = {};
+  function scaledDigit(P, smooth, g, rgb, x1, y1, ph) {
+    ph = ph || [0, 0];
+    const key = P + (smooth ? "s" : "n") + g.ch + g.w + rgb.join(",") + ":" + x1 + "," + y1 + ":" + ph.join(",");
+    if (scaledDigitCache[key]) return scaledDigitCache[key];
+    const S = STD_SLOT;
+    const c1 = document.createElement("canvas"); c1.width = S; c1.height = S;
+    const g1 = c1.getContext("2d"), im = g1.createImageData(S, S);
+    const lit = (x, y) => x >= 0 && y >= 0 && x < g.w && y < g.h && g.bits[y * g.w + x] === "1";
+    for (let y = y1; y < Math.min(S, y1 + g.h + 1); y++) for (let x = x1; x < Math.min(S, x1 + g.w + 1); x++) {
+      const i = (y * S + x) * 4;
+      let px = null;
+      if (lit(x - x1, y - y1)) px = rgb; else if (lit(x - x1 - 1, y - y1 - 1)) px = [0, 0, 0];
+      if (!px) continue;
+      im.data[i] = px[0]; im.data[i + 1] = px[1]; im.data[i + 2] = px[2]; im.data[i + 3] = 255;
+    }
+    g1.putImageData(im, 0, 0);
+    const c2 = document.createElement("canvas"); c2.width = P; c2.height = P;
+    const g2 = c2.getContext("2d");
+    g2.imageSmoothingEnabled = smooth; g2.imageSmoothingQuality = "high";
+    g2.drawImage(c1, ph[0], ph[1], P, P);
+    const k = P / S, bx = Math.max(0, Math.floor(x1 * k) - 1), by = Math.max(0, Math.floor(y1 * k) - 1);
+    const bw = Math.min(P - bx, Math.ceil((g.w + 3) * k) + 2), bh = Math.min(P - by, Math.ceil((g.h + 3) * k) + 2);
+    if (bw <= 0 || bh <= 0) return (scaledDigitCache[key] = []);
+    const d = g2.getImageData(bx, by, bw, bh).data, px = [];
+    for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) {
+      const i = (y * bw + x) * 4, a = d[i + 3] / 255;
+      if (a < NUM_ALPHA) continue;
+      // as it would look over the bank background
+      px.push([bx + x, by + y, d[i] + BANK_BG[0] * (1 - a), d[i + 1] + BANK_BG[1] * (1 - a), d[i + 2] + BANK_BG[2] * (1 - a)]);
+    }
+    return (scaledDigitCache[key] = px);
+  }
+  function readNumberScaled(box, smooth) {
+    const P = box.width, a = box.data;
+    const fit = px => {
+      if (!px.length) return Infinity;
+      let sum = 0;
+      for (const [X, Y, r, g, b] of px) {
+        const i = (Y * P + X) * 4;
+        sum += (Math.abs(a[i] - r) + Math.abs(a[i + 1] - g) + Math.abs(a[i + 2] - b)) / 3;
+      }
+      return sum / px.length;
+    };
+    // best digit at 1x place (x1, y1) in one colour (or any colour)
+    const bestAt = (xs, ys, colour, phases) => {
+      let b = null;
+      for (const [cname, rgbs] of Object.entries(NUM_COLOURS)) {
+        if (colour && cname !== colour) continue;
+        for (const rgb of rgbs) for (const g of glyphList) for (const y1 of ys) for (const x1 of xs) for (const ph of (phases || [[0, 0]])) {
+          const f = fit(scaledDigit(P, smooth, g, rgb, x1, y1, ph));
+          const n = g.bits.split("1").length - 1;
+          const score = f - n * NUM_PIX;   // more lit pixels wins a near-tie (an 8 isn't read as the 0 inside it)
+          if (!b || score < b.score) b = { g, cname, x1, y1, f, score, ph, rgb };
+        }
+      }
+      return b;
+    };
+    const range = (p, q) => { const r = []; for (let v = p; v <= q; v++) r.push(v); return r; };
+    // Number-coloured pixels (a little blurred is fine) with a darker shadow pixel down-right of them
+    const k = P / STD_SLOT, sh = Math.max(1, Math.round(k));
+    const isCol = (x, y, cname) => {
+      if (x < 0 || y < 0 || x >= P || y >= P) return false;
+      const i = (y * P + x) * 4, r = a[i], g = a[i + 1], b = a[i + 2];
+      if (cname === "white") return r > 170 && g > 170 && b > 170 && Math.max(r, g, b) - Math.min(r, g, b) < 45;
+      if (cname === "green") return g > 150 && g - r > 50 && g - b > 60;
+      return r > 150 && g > 140 && b < r - 60;
+    };
+    const darker = (x, y) => { if (x >= P || y >= P) return false; const i = (y * P + x) * 4; return a[i] + a[i + 1] + a[i + 2] < 160; };
+    const inkIn = (cname, x1, y1, w) => {
+      let n = 0;
+      for (let y = Math.floor(y1 * k); y < Math.ceil((y1 + 8) * k); y++) for (let x = Math.floor(x1 * k); x < Math.ceil((x1 + w) * k); x++)
+        if (isCol(x, y, cname) && (darker(x + sh, y + sh) || darker(x + 1, y + 1))) n++;
+      return n;
+    };
+    const S = STD_SLOT;
+    const PH = NUM_PHASES ? [-0.5, -0.25, 0, 0.25, 0.5] : [0];
+    const phases = []; PH.forEach(px => PH.forEach(py => phases.push([px, py])));
+    let first = bestAt(range(Math.round(S * 0.08), Math.round(S * 0.22)), range(Math.round(S * 0.12), Math.round(S * 0.28)));
+    if (first && NUM_PHASES) first = bestAt([first.x1 - 1, first.x1, first.x1 + 1], [first.y1 - 1, first.y1, first.y1 + 1], first.cname, phases);
+    if (!first || inkIn(first.cname, first.x1, first.y1, first.g.w) < NUM_INK) return { qty: 1, unknown: [], fit: first ? first.f : 999 };
+    let text = first.g.ch, x = first.x1 + first.g.w, fits = first.f, firstFit = first.f;
+    for (let i = 0; i < 12; i++) {
+      const nb = bestAt([x, x + 1, x + 2], [first.y1], first.cname, [first.ph]);
+      if (!nb || inkIn(first.cname, nb.x1, nb.y1, nb.g.w) < NUM_INK) break;
+      text += nb.g.ch; fits += nb.f; x = nb.x1 + nb.g.w;
+    }
+    const colour = first.cname;
+    return { qty: Number(text) * (colour === "white" ? 1e3 : colour === "green" ? 1e6 : 1), digits: text, colour, unknown: [], fit: fits / text.length, firstFit };
+  }
+  var NUM_PHASES = true, NUM_FIT = 45, NUM_INK = 3, NUM_PIX = 0.3, NUM_ALPHA = 0.25;
+  // Another way: cut the number into its digits (groups of number-coloured pixels on one line in the
+  // top-left corner) and compare each one's shape with the normal-size digits stretched to its size.
+  // Works for digits drawn smaller or bigger and smoothed (a laptop's bank: Rachel's screenshot).
+  function readNumberSeg(box) {
+    const P = box.width, a = box.data, H = Math.round(P * 0.5), Wd = Math.round(P * 0.95);
+    const cls = i => {
+      const r = a[i], g = a[i + 1], b = a[i + 2];
+      if (r > SEG_T && g > SEG_T && b > SEG_T) return "white";
+      if (g > SEG_T && r < SEG_T - 60 && b < SEG_T - 80) return "green";
+      if (r > SEG_T && g > SEG_T - 10 && b < SEG_T - 80) return "yellow";
+      return null;
+    };
+    const count = { white: 0, green: 0, yellow: 0 };
+    for (let y = 0; y < H; y++) for (let x = 0; x < Wd; x++) { const c = cls((y * P + x) * 4); if (c) count[c]++; }
+    const colour = Object.keys(count).sort((p, q) => count[q] - count[p])[0];
+    if (count[colour] < 4) return { qty: 1, unknown: [] };
+    const on = new Uint8Array(P * H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < Wd; x++) if (cls((y * P + x) * 4) === colour) on[y * P + x] = 1;
+    // smoothed digits break into bits at the strict colour: add the paler number-coloured pixels touching them
+    const pale = i => { const r = a[i], g = a[i + 1], b = a[i + 2];
+      return colour === "white" ? Math.min(r, g, b) > SEG_PALE : colour === "green" ? g > SEG_PALE && g - r > 40 && g - b > 40 : r > SEG_PALE && g > SEG_PALE - 10 && b < r - 60; };
+    for (let pass = 0; pass < SEG_GROW; pass++) {
+      const add = [];
+      for (let y = 0; y < H; y++) for (let x = 0; x < Wd; x++) {
+        if (on[y * P + x] || !pale((y * P + x) * 4)) continue;
+        let near = false;
+        for (let dy = -1; dy <= 1 && !near; dy++) for (let dx = -1; dx <= 1; dx++) { const nx = x + dx, ny = y + dy; if (nx >= 0 && ny >= 0 && nx < Wd && ny < H && on[ny * P + nx] === 1) { near = true; break; } }
+        if (near) add.push(y * P + x);
+      }
+      add.forEach(k => { on[k] = 1; });
+    }
+    const seen = new Uint8Array(P * H), parts = [];
+    for (let y = 0; y < H; y++) for (let x = 0; x < Wd; x++) {
+      if (!on[y * P + x] || seen[y * P + x]) continue;
+      const p = { x0: x, x1: x, y0: y, y1: y, px: [] }, st = [[x, y]]; seen[y * P + x] = 1;
+      while (st.length) {
+        const [cx, cy] = st.pop(); p.px.push([cx, cy]);
+        p.x0 = Math.min(p.x0, cx); p.x1 = Math.max(p.x1, cx); p.y0 = Math.min(p.y0, cy); p.y1 = Math.max(p.y1, cy);
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const nx = cx + dx, ny = cy + dy;
+          if (nx < 0 || ny < 0 || nx >= Wd || ny >= H || seen[ny * P + nx] || !on[ny * P + nx]) continue;
+          seen[ny * P + nx] = 1; st.push([nx, ny]);
+        }
+      }
+      parts.push(p);
+    }
+    // the digits are about 8/45 of a slot tall
+    const want = 8 * P / STD_SLOT;
+    let cand = parts.filter(p => { const h = p.y1 - p.y0 + 1; return h >= want * 0.6 && h <= want * 1.5; }).sort((p, q) => p.x0 - q.x0);
+    if (!cand.length || cand[0].x0 > P * 0.35) return { qty: 1, unknown: [] };
+    const line = cand[0];
+    cand = cand.filter(p => Math.abs(p.y0 - line.y0) <= 2 && Math.abs(p.y1 - line.y1) <= 2);
+    const kept = [cand[0]];
+    for (let i = 1; i < cand.length; i++) { if (cand[i].x0 - kept[kept.length - 1].x1 > want * 0.5) break; kept.push(cand[i]); }
+    // pieces wider than one digit are digits run together: cut them evenly
+    const dw = want * 0.62, pieces = [];
+    for (const p of kept) {
+      const w = p.x1 - p.x0 + 1, n = Math.max(1, Math.round(w / (dw + 1)));
+      if (n === 1) { pieces.push(p); continue; }
+      for (let j = 0; j < n; j++) {
+        const xa = p.x0 + Math.round(j * w / n), xb = p.x0 + Math.round((j + 1) * w / n) - 1;
+        const px = p.px.filter(([x]) => x >= xa && x <= xb);
+        if (px.length) pieces.push({ x0: xa, x1: xb, y0: Math.min(...px.map(q => q[1])), y1: Math.max(...px.map(q => q[1])), px });
+      }
+    }
+    // how strongly each pixel is the number's colour (0..1): soft, so smoothed edges count partly
+    const ink = (x, y) => {
+      if (x < 0 || y < 0 || x >= P || y >= P) return 0;
+      const i = (y * P + x) * 4, r = a[i], g = a[i + 1], b = a[i + 2];
+      const v = colour === "white" ? Math.min(r, g, b) - 110 : colour === "green" ? g - Math.max(r, b) - 40 : Math.min(r, g) - b - 60;
+      return Math.max(0, Math.min(1, v / 140));
+    };
+    let text = "", worst = 0;
+    for (const p of pieces) {
+      const x0 = p.x0 - 1, y0 = p.y0 - 1, w = p.x1 - p.x0 + 3, h = p.y1 - p.y0 + 3;
+      const img = [];
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) img.push(ink(x0 + x, y0 + y));
+      let best = null;
+      for (const g of glyphList) {
+        const tpl = softGlyph(g, w - 2, h - 2);   // the digit stretched to the piece's size, with a 1-pixel margin
+        let sa = 0, sb = 0, sab = 0, saa = 0, sbb = 0;
+        const n = img.length;
+        for (let k = 0; k < n; k++) { const u = img[k], v = tpl[k]; sa += u; sb += v; sab += u * v; saa += u * u; sbb += v * v; }
+        const cov = sab - sa * sb / n, va = saa - sa * sa / n, vb = sbb - sb * sb / n;
+        const ncc = va > 0 && vb > 0 ? cov / Math.sqrt(va * vb) : 0;
+        const score = 1 - ncc + Math.abs((w - 2) / (h - 2) - g.w / g.h) * SEG_AR;
+        if (!best || score < best.score) best = { ch: g.ch, score };
+      }
+      if (!best || best.score > SEG_MAX) break;
+      worst = Math.max(worst, best.score);
+      text += best.ch;
+    }
+    if (!text) return { qty: 1, unknown: [] };
+    return { qty: Number(text) * (colour === "white" ? 1e3 : colour === "green" ? 1e6 : 1), digits: text, colour, unknown: [], fit: worst };
+  }
+  const softGlyphCache = {};
+  function softGlyph(g, w, h) {
+    const key = g.ch + g.w + "/" + w + "x" + h;
+    if (softGlyphCache[key]) return softGlyphCache[key];
+    const c1 = document.createElement("canvas"); c1.width = g.w; c1.height = g.h;
+    const x1 = c1.getContext("2d"), im = x1.createImageData(g.w, g.h);
+    for (let i = 0; i < g.w * g.h; i++) if (g.bits[i] === "1") { im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = 255; im.data[i * 4 + 3] = 255; }
+    x1.putImageData(im, 0, 0);
+    const c2 = document.createElement("canvas"); c2.width = w + 2; c2.height = h + 2;
+    const x2 = c2.getContext("2d"); x2.imageSmoothingEnabled = true; x2.imageSmoothingQuality = "high";
+    x2.drawImage(c1, 1, 1, w, h);
+    const d = x2.getImageData(0, 0, w + 2, h + 2).data, out = [];
+    for (let i = 0; i < d.length; i += 4) out.push(d[i + 3] / 255);
+    return (softGlyphCache[key] = out);
+  }
+  var SEG_T = 205, SEG_AR = 2, SEG_MAX = 0.7, SEG_PALE = 140, SEG_GROW = 0;
+
   function fingerprint(box) {
     const P = box.width, a = box.data;
     const top = Math.round(P * 0.4);
@@ -1935,6 +2297,71 @@
   }
   function howFlags(s) { const h = identifyHow(s); return { shared: !!h.shared, auto: !!h.auto }; }
 
+  let starterPics = null, picNamedLast = 0;
+  const scaledCats = {}, drawMode = {};
+  async function loadStarterPics() {
+    if (starterPics) return starterPics;
+    try {
+      const d = await (await fetch("./starter-pics.json")).json();
+      starterPics = (await Promise.all(d.map(async e => {
+        try { return { name: e.n, bmp: await createImageBitmap(await (await fetch(e.p)).blob()) }; } catch (x) { return null; }
+      }))).filter(Boolean);
+    } catch (e) { starterPics = []; }
+    return starterPics;
+  }
+  function drawAt(bmp, P, smooth) {
+    const c = document.createElement("canvas"); c.width = P; c.height = P;
+    const g = c.getContext("2d");
+    g.imageSmoothingEnabled = smooth; g.imageSmoothingQuality = "high";
+    g.fillStyle = "rgb(" + BANK_BG.join(",") + ")"; g.fillRect(0, 0, P, P);
+    g.drawImage(bmp, 0, 0, bmp.width, bmp.height, 0, 0, Math.round(bmp.width * P / STD_SLOT), Math.round(bmp.height * P / STD_SLOT));
+    return g.getImageData(0, 0, P, P);
+  }
+  const rawPrint = s => s.rawPrint || (s.rawPrint = fingerprint(eraseNumber(s.raw)));
+  function scaledCatalogue(P, smooth) {
+    const key = P + (smooth ? "s" : "n");
+    if (!scaledCats[key]) scaledCats[key] = starterPics.map(x => ({ name: x.name, print: fingerprint(eraseNumber(drawAt(x.bmp, P, smooth))) })).filter(c => c.print);
+    return scaledCats[key];
+  }
+  function closestByName(cat, pr) {
+    const by = {};
+    for (const c of cat) { const d = printDistance(c.print, pr); if (!(c.name in by) || d < by[c.name]) by[c.name] = d; }
+    const ord = Object.keys(by).sort((a, b) => by[a] - by[b]);
+    return { name: ord[0], d: by[ord[0]], ratio: ord.length > 1 ? by[ord[1]] / Math.max(0.01, by[ord[0]]) : Infinity };
+  }
+  async function nameByStarterPictures() {
+    const slots = toName.filter(s => s.raw && s.scaled && !s.picTried);
+    if (!slots.length) return 0;
+    slots.forEach(s => { s.picTried = true; });
+    const P = slots[0].raw.width;
+    await loadStarterPics();
+    if (!starterPics.length) return 0;
+    if (!(P in drawMode)) {   // does this game draw resized pictures smoothly or blocky? whichever fits better
+      const sample = slots.slice(0, 30).filter(s => rawPrint(s));
+      const med = smooth => { const ds = sample.map(s => closestByName(scaledCatalogue(P, smooth), rawPrint(s)).d).sort((a, b) => a - b); return ds[ds.length >> 1]; };
+      drawMode[P] = med(true) <= med(false);
+    }
+    const cat = scaledCatalogue(P, drawMode[P]);
+    const taken = new Set();
+    let n = 0;
+    for (const s of slots) {
+      if (!rawPrint(s)) continue;
+      const m = closestByName(cat, rawPrint(s));
+      if (!m.name || m.ratio < 1.3 || taken.has(m.name)) continue;
+      if (s.where === "bank" && counted.bank[m.name]) continue;
+      taken.add(m.name);
+      catalogue.unshift({ name: m.name, print: s.print, left: s.left, pic: slotPicture(s), fp: FP_VERSION, ...(m.ratio < 2 ? { auto: true } : {}) });
+      if (s.where === "bank" && !isSkipped(m.name)) counted.bank[m.name] = { name: m.name, qty: s.qty === null ? 1 : s.qty, icon: s.icon, slot: s, auto: m.ratio < 2 };
+      n++;
+    }
+    if (!n) return 0;
+    saveCatalogue();
+    toName = toName.filter(u => identify(u) === null);
+    tallyPack();
+    picNamedLast += n;
+    return n;
+  }
+
   async function showResults() {
     const unknown = toName;
 
@@ -1988,8 +2415,12 @@
     document.getElementById("unknownCount").textContent = unknown.length ? "(" + unknown.length + " left)" : "";
     ul.innerHTML = "";
     if (unknown.length) { loadGeNames(); await loadSpriteIndex(); }
+    if (unknown.length && await nameByStarterPictures()) {
+      setScanStatus(scanStatus.textContent.replace(/ 📐.*$/, "") + " 📐 Your game's interface is a different size from the starter list, so I compared pictures at your size: named " + picNamedLast + " item" + (picNamedLast === 1 ? "" : "s") + " (🤖 = less sure, ✏ fixes one).", scanStatus.className.replace("status", "").trim());
+      return showResults();
+    }
     if (unknown.length && autoNameConfident()) {
-      setScanStatus(scanStatus.textContent.replace(/ 🤖.*$/, "") + " 🤖 Named " + autoNamedLast + " new item" + (autoNamedLast === 1 ? "" : "s") +
+      setScanStatus(scanStatus.textContent.replace(/ 🤖 Named.*$/, "") + " 🤖 Named " + autoNamedLast + " new item" + (autoNamedLast === 1 ? "" : "s") +
         " by picture — check " + (autoNamedLast === 1 ? "it" : "them") + " in the item list (✏ fixes a wrong one).", scanStatus.className.replace("status", "").trim());
       return showResults();
     }
