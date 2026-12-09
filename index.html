@@ -88,6 +88,18 @@
     font-size: 1.3rem;
   }
   .panel .explain { margin: 0 0 14px; color: var(--muted); font-size: .9rem; }
+  /* Sections fold up to just their heading (click it); the closed heading shows the section's best gp an hour */
+  .fold-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
+  .fold-row h2 { flex: 1 1 auto; min-width: 0; }
+  .fold-head { all: unset; cursor: pointer; display: inline-flex; align-items: baseline; gap: 8px; }
+  .fold-head:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; border-radius: 4px; }
+  .fold-head::after { content: "▾"; font-size: .8em; color: var(--muted); transition: transform .15s; }
+  .panel.folded .fold-head::after { transform: rotate(-90deg); }
+  .fold-sum { color: var(--muted); font-size: .85rem; }
+  .fold-sum b { color: var(--green); }
+  .panel.folded { padding-top: 14px; padding-bottom: 14px; }
+  .panel.folded > .fold-body { display: none; }
+  .fold-all { display: flex; justify-content: flex-end; gap: 8px; margin: -8px 0 10px; }
 
   /* Price status bar */
   .price-bar {
@@ -211,6 +223,10 @@
   .toggle-row label { color: var(--gold); cursor: pointer; }
 
   .profit-pos { color: var(--green); font-weight: bold; }
+  .bh-up { color: var(--green); } .bh-down { color: var(--red); }
+  .bh-chart { width: 100%; height: auto; max-height: 220px; display: block; }
+  .bh-list { display: grid; grid-template-columns: auto auto auto auto; gap: 4px 14px; align-items: center; justify-content: start; margin-top: 8px; }
+  .bh-list .muted { opacity: .7; }
   .profit-neg { color: var(--red); font-weight: bold; }
   .low-volume { color: var(--orange); font-weight: bold; }
   /* ▲ / ▼ next to a price: it's moved 10% or more in about a week */
@@ -223,31 +239,78 @@
   .best-list li::marker { color: var(--gold); font-weight: bold; }
   .best-skill { color: var(--muted); font-size: .85rem; }
   /* The tabs along the top: Overall, then one per skill (wraps on a phone) */
-  /* Jump-to-section bar: stays at the top while you scroll; swipe it sideways on a phone */
+  /* Jump-to-section bar: an even grid of buttons, no sideways scrolling (fitJumpBar picks the columns) */
   .jump-bar {
-    position: sticky; top: 0; z-index: 30; display: flex; gap: 6px; overflow-x: auto;
-    padding: 8px 4px; margin: 0 0 14px; background: var(--bg); border-bottom: 1px solid var(--panel-edge);
-    scrollbar-width: thin;
+    display: grid; grid-template-columns: repeat(var(--jump-cols, 5), minmax(0, 1fr)); gap: 6px;
+    padding: 8px 0; margin: 0 0 14px; border-bottom: 1px solid var(--panel-edge);
   }
   .jump-btn {
-    flex: none; background: var(--input-bg); border: 1px solid var(--panel-edge); border-radius: 999px;
-    color: var(--muted); font: inherit; font-size: .85rem; padding: 5px 12px; cursor: pointer; white-space: nowrap;
+    background: var(--input-bg); border: 1px solid var(--panel-edge); border-radius: 10px; min-width: 0;
+    color: var(--muted); font: inherit; font-size: .85rem; padding: 6px 8px; cursor: pointer;
+    line-height: 1.25; text-align: center; overflow-wrap: anywhere;
   }
+  @media (max-width: 480px) { .jump-btn { font-size: .78rem; padding: 6px 3px; } }
   .jump-btn:hover { color: var(--gold); border-color: var(--gold); }
   .jump-btn.edit { border-style: dashed; }
   .jump-btn.off { opacity: .45; text-decoration: line-through; }
   .jump-btn.tool { color: var(--gold); }
-  #tabCalc > .panel { scroll-margin-top: 64px; }
+  #tabCalc > .panel { scroll-margin-top: 12px; }
   .section-hidden { display: none !important; }
-  .best-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+  /* Skill tabs: an even grid (fitBestTabs picks the columns so no row is left with one tab) */
+  .best-tabs { display: grid; grid-template-columns: repeat(var(--tab-cols, 4), minmax(0, 1fr)); gap: 6px; margin: 4px 0 10px; }
   .best-tab {
-    background: var(--input-bg); border: 1px solid var(--panel-edge); border-radius: 999px;
-    color: var(--muted); font: inherit; font-size: .9rem; padding: 6px 14px; cursor: pointer;
+    background: var(--input-bg); border: 1px solid var(--panel-edge); border-radius: 10px;
+    color: var(--muted); font: inherit; font-size: .9rem; padding: 6px 8px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.25;
+    min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .best-tab:hover { color: var(--gold); border-color: var(--gold); }
   .best-tab.current { color: #1b1712; background: var(--gold); border-color: var(--gold); font-weight: bold; }
-  .best-tab .best-tab-top { font-size: .78rem; opacity: .85; margin-left: 4px; }
+  .best-tab .best-tab-top { display: block; font-size: .78rem; opacity: .85; }
+  @media (max-width: 560px) { .best-tab { font-size: .78rem; padding: 6px 3px; white-space: normal; text-align: center; } .best-tab .best-tab-top { font-size: .7rem; } }
   .best-hour { color: var(--green); font-weight: bold; }
+  .best-budget { margin: 6px 0 10px; }
+  .best-budget input { width: 9em; }
+  .best-budget .hint { display: block; color: var(--muted); font-size: .8rem; margin-top: 2px; }
+  .best-start { color: var(--gold); }
+  .best-how { margin: 0 0 8px; }
+  .best-how > summary { cursor: pointer; color: var(--muted); font-size: .85rem; }
+  .best-cards { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 10px;
+    grid-template-columns: repeat(3, 1fr); align-items: start; }
+  /* 6 cards always fill whole rows: 3 across, 2 across on a narrow screen, 1 on a phone */
+  @media (max-width: 900px) { .best-cards { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 560px) { .best-cards { grid-template-columns: 1fr; } }
+  .best-card.skel { height: 96px; animation: skel-pulse 1.2s ease-in-out infinite alternate; }
+  @keyframes skel-pulse { from { opacity: .35; } to { opacity: .75; } }
+  @media (prefers-reduced-motion: reduce) { .best-card.skel { animation: none; opacity: .5; } }
+  .best-card { background: var(--input-bg); border: 1px solid var(--panel-edge); border-radius: 12px; overflow: hidden;
+    transition: border-color .15s, box-shadow .15s; }
+  .best-card:hover, .best-card.open { border-color: var(--gold); }
+  .best-card.open { box-shadow: 0 0 0 1px var(--gold) inset; }
+  .best-card-head { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; row-gap: 2px; width: 100%;
+    background: none; border: 0; color: inherit; font: inherit; text-align: left; padding: 12px 12px 10px; cursor: pointer; }
+  .best-card-head:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+  .best-card-icon { grid-row: span 2; font-size: 1.7rem; line-height: 1; align-self: center; position: relative; }
+  .best-rank { position: absolute; top: -6px; left: -6px; background: var(--gold); color: #1b1712; border-radius: 999px;
+    font-size: .68rem; font-weight: bold; min-width: 1.35em; height: 1.35em; display: inline-flex; align-items: center; justify-content: center; }
+  .best-card-name { font-weight: bold; line-height: 1.2; }
+  .risk-note { color: #f0b35a; }
+  .risk-flag { cursor: help; }
+  .best-card-skill { color: var(--muted); font-size: .78rem; }
+  .best-card-gp { grid-column: 1 / -1; margin-top: 8px; color: var(--green); font-weight: bold; font-size: 1.25rem; }
+  .best-card-gp small { font-size: .75rem; font-weight: normal; color: var(--muted); }
+  .best-card-foot { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+    font-size: .8rem; color: var(--muted); margin-top: 2px; }
+  .best-card-foot .start { color: var(--gold); }
+  .best-card-more { margin-left: auto; white-space: nowrap; }
+  .best-card-body { border-top: 1px solid var(--panel-edge); padding: 8px 12px 12px; font-size: .85rem; }
+  .best-card-body ul { margin: 0 0 8px; padding-left: 18px; }
+  .best-card-body li { margin: 2px 0; }
+  .slow-box { margin-top: 14px; border-top: 1px solid rgba(255,255,255,.12); padding-top: 8px; }
+  .slow-box > summary { cursor: pointer; font-weight: bold; font-size: 1rem; padding: 4px 0; }
+  .slow-box > summary .sub { font-weight: normal; color: var(--muted); font-size: .8rem; }
+  .slow-box[open] > summary { margin-bottom: 4px; }
+  .slow-box .explain { margin: 0 0 6px; }
   .best-list .sub { display: block; color: var(--muted); font-size: .8rem; margin: 2px 0 4px; }
 
   /* The little ✕ at the end of each row */
@@ -301,7 +364,7 @@
   .plan-totals .plan-profit { border-color: var(--gold); }
   .plan-totals .plan-profit b { font-size: 1.3rem; }
 
-  /* Calculator / Batch log tabs */
+  /* Calculator / Production log tabs */
   .tab-bar { display: flex; gap: 6px; margin: 14px 0; border-bottom: 2px solid var(--panel-edge); }
   .tab-btn {
     background: none; border: 1px solid var(--panel-edge); border-bottom: none;
@@ -311,11 +374,11 @@
   .tab-btn:hover { color: var(--gold); }
   .tab-btn.current { color: #1b1712; background: var(--gold); border-color: var(--gold); }
 
-  /* Batch log */
+  /* Production log */
   .log-totals { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px 14px; }
   .log-totals div { border: 1px solid var(--panel-edge); border-radius: 8px; padding: 8px 12px; }
   .log-totals > div > span { display: block; color: var(--muted); font-size: .8rem; }
-  /* "📈 History charts" in the batch log */
+  /* "📈 History charts" in the production log */
   .log-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 14px; margin-top: 8px; position: relative; }
   .log-chart { border: 1px solid var(--panel-edge); border-radius: 8px; padding: 10px 12px; background: var(--input-bg); min-width: 0; }
   .log-chart h3 { margin: 0 0 2px; font-size: .95rem; color: var(--gold); font-weight: normal; }
@@ -466,6 +529,75 @@
 
   .pub-hide { display: none !important; }
   .pub-footer { margin: 30px 0 10px; font-size: 0.85em; opacity: 0.8; text-align: center; line-height: 1.6; }
+  /* Top tools (public copy) */
+  .top-tools { max-width: 760px; margin: -6px auto 18px; }
+  .top-tools [hidden] { display: none !important; }
+  .top-bar { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px 18px; }
+  .tool-group { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  @media (max-width: 600px) {
+    .top-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .tool-group { display: contents; }
+    #bankScanBtn { grid-column: 1 / -1; }   /* the main one, full width; the other four make 2 rows of 2 */
+  }
+  .top-status { display: flex; justify-content: center; align-items: baseline; flex-wrap: wrap; gap: 4px 10px;
+    min-height: 1.3em; margin-top: 6px; font-size: .85rem; text-align: center; }
+  .top-status .status { font-size: .85rem; }
+  .top-status .status:empty { display: none; }
+  .top-drawer-input { display: block; width: 100%; max-width: 460px; margin: 8px auto 0; }
+  .top-drawer { margin: 10px auto 0; padding: 12px 14px; background: var(--panel); border: 1px solid var(--panel-edge);
+    border-radius: 10px; display: grid; gap: 8px; }
+  .top-drawer .drawer-title { font-weight: bold; color: var(--gold); }
+  .top-drawer input { width: 100%; box-sizing: border-box; }
+  .drawer-buttons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  @media (max-width: 600px) { .drawer-buttons { grid-template-columns: repeat(2, 1fr); } }
+  .top-drawer .explain { margin: 0; font-size: .8rem; }
+  .feedback-box { max-width: 560px; margin: 30px auto 0; text-align: center; }
+  .feedback-box [hidden] { display: none !important; }
+  .feedback-form { text-align: left; }
+  .feedback-form textarea, .feedback-form input[type=text] { width: 100%; box-sizing: border-box; font: inherit; }
+  .feedback-kind { display: flex; gap: 16px; flex-wrap: wrap; }
+  .feedback-kind label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  .feedback-kind input { display: inline-block; width: auto; margin: 0; }
+  .feedback-form .hint { color: var(--muted); font-size: .8rem; }
+  .feedback-send { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .feedback-hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+  /* On a computer the button floats in the bottom-right corner; its form opens above it */
+  @media (min-width: 900px) {
+    .feedback-box { position: fixed; right: 18px; bottom: 18px; z-index: 50; margin: 0; max-width: none; text-align: right; }
+    #feedbackBtn { background: var(--panel); color: var(--gold); border-color: var(--gold); border-radius: 999px;
+      padding: 8px 16px; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
+    #feedbackBtn:hover { background: var(--gold); color: #1b1712; }
+    #feedbackBtn { display: inline-flex; align-items: center; gap: 8px; text-align: left; line-height: 1.2; border-radius: 14px; padding: 7px 14px; }
+    #feedbackBtn .fb-icon { font-size: 1.25rem; }
+    #feedbackBtn .fb-text { display: flex; flex-direction: column; }
+    #feedbackBtn .fb-or { display: none; }
+    .feedback-form { position: absolute; right: 0; bottom: calc(100% + 10px); width: 380px; max-height: 70vh; overflow: auto;
+      margin: 0; box-shadow: 0 8px 28px rgba(0,0,0,.55); }
+  }
+  .howto-line { text-align: center; margin: 4px 0 14px; color: var(--muted); font-size: .95rem; }
+  .howto-line .link-btn { font-size: .95rem; }
+  dialog.tour { width: min(440px, calc(100vw - 32px)); padding: 18px 22px 16px; border: 2px solid var(--gold); border-radius: 14px;
+    background: linear-gradient(180deg, #332b20, var(--panel)); color: inherit; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+  dialog.tour::backdrop { background: rgba(0,0,0,.6); }
+  .tour [hidden] { display: none !important; }
+  .tour-close-row { display: flex; justify-content: flex-end; margin: -6px -10px 0 0; }
+  .tour-x { background: none; border: 0; color: var(--muted); font-size: 1.1rem; cursor: pointer; padding: 4px 8px; }
+  .tour-x:hover { color: var(--gold); }
+  .tour-step { text-align: center; min-height: 190px; }
+  .tour-icon { height: 60px; display: flex; align-items: center; justify-content: center; margin-bottom: 8px; }
+  .tour-skills { display: grid; grid-template-columns: repeat(3, 25px); gap: 3px; padding: 5px; background: #1a150d; border: 1px solid #7a6330; border-radius: 6px; }
+  .tour-icon .tour-skills img { width: 25px; height: 25px; max-width: none; image-rendering: auto; filter: none; }
+  .rsn-ico { width: 20px; height: 20px; vertical-align: -4px; margin-right: 3px; }
+  .tour-icon img { height: 56px; width: auto; max-width: 80px; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 2px 3px rgba(0,0,0,.5)); }
+  .tour-step h2 { color: var(--gold); margin: 0 0 8px; font-size: 1.25rem; }
+  .tour-step p { margin: 0; line-height: 1.5; }
+  .tour-step a { color: var(--gold); }
+  .tour-nav { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; margin-top: 14px; }
+  .tour-nav #tourBack { justify-self: start; }
+  .tour-nav #tourNext { justify-self: end; }
+  .tour-dots { display: flex; gap: 6px; }
+  .tour-dots span { width: 8px; height: 8px; border-radius: 50%; background: var(--panel-edge); }
+  .tour-dots span.on { background: var(--gold); }
   .backup-bar {
     display: flex;
     justify-content: center;
@@ -492,30 +624,46 @@
   
 
   <!-- Save everything to a file, or load it back (see "Backup" in the script) -->
-  <div class="backup-bar">
-    <button class="plain-btn" id="backupSave">💾 Save backup</button>
-    <button class="plain-btn" id="backupLoad">📂 Load backup</button>
-    <!-- Any file type: iPhones/iPads grey out .json files when the picker asks
-         for them. The contents are checked when you pick one instead. -->
+  <div class="top-tools">
+    <div class="top-bar">
+      <div class="tool-group" role="group" aria-label="Your bank">
+        <button class="plain-btn" id="bankScanBtn" title="Opens the Alt1 bank scanner. It reads your bank on your own computer.">🏦 Scan my bank (Alt1)</button>
+        <button class="plain-btn" id="bankPasteBtn" title="Paste a bank code from the bank scanner">📋 Paste bank code</button>
+        <button class="plain-btn" id="bankKeyBtn" hidden aria-controls="bankKeyBox" title="Keep your bank count online, so your other devices can load it">🔑 Bank key</button>
+      </div>
+      <div class="tool-group" role="group" aria-label="Backup">
+        <button class="plain-btn" id="backupSave" title="Save your settings, lists and production log to a file">💾 Save backup</button>
+        <button class="plain-btn" id="backupLoad" title="Load a backup file">📂 Load backup</button>
+      </div>
+    </div>
     <input type="file" id="backupFile" hidden>
-    <span class="status" id="backupMsg"></span>
-    <button class="plain-btn" id="bankScanBtn" title="Opens the Alt1 bank scanner. Your bank is read on your computer and never uploaded.">🏦 Scan my bank (Alt1)</button>
-    <button class="plain-btn" id="bankPasteBtn" title="Paste a bank code from the bank scanner">📋 Paste bank code</button>
-    <input type="text" id="bankPasteBox" hidden placeholder="Paste your bank code here (starts RS3BANK)" style="min-width:16em">
-    <button class="plain-btn" id="bankKeyBtn" hidden title="Keep your bank count online, so your other devices can load it">🔑 Bank key</button>
-    <span id="bankKeyBox" hidden style="display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center"><input type="text" id="bankKeyInput" placeholder="Paste your bank key (starts rs3k_)" style="min-width:20em" autocomplete="off" spellcheck="false"><button class="plain-btn" id="bankKeyUse">Use this key</button><button class="plain-btn" id="bankKeyNew">Make me a key</button><button class="plain-btn" id="bankKeyCopy">Copy key</button><button class="plain-btn" id="bankKeyDelete" title="Deletes your bank count from the online database">Delete my online bank</button><span class="explain" style="flex-basis:100%">Your bank key is like a password: anyone with it can see your item counts, so keep it private. Only item names and counts are stored (no RuneScape name or login), in a database in London. Use the same key on your other devices. Lost it? Make a new one.</span></span>
-    <button class="plain-btn" id="bankForgetBtn" hidden title="Removes the bank count and bank key from this browser">Forget my bank</button>
-    <button class="plain-btn pub-hide" id="bankReloadTop" title="Asks the Bank App for your newest bank scan">🏦 Reload bank count</button>
-    <span class="status" id="bankTopMsg"></span>
+    <div class="top-status">
+      <span class="status" id="bankTopMsg"></span>
+      <button class="link-btn" id="bankForgetBtn" hidden title="Removes the bank count and bank key from this browser">Forget my bank</button>
+      <span class="status" id="backupMsg"></span>
+      <button class="plain-btn pub-hide" id="bankReloadTop">🏦 Reload bank count</button>
+    </div>
+    <input type="text" id="bankPasteBox" class="top-drawer-input" hidden placeholder="Paste your bank code here (starts RS3BANK)" aria-label="Bank code">
+    <div id="bankKeyBox" class="top-drawer" hidden>
+      <label for="bankKeyInput" class="drawer-title">🔑 Your bank key</label>
+      <input type="text" id="bankKeyInput" placeholder="Paste your bank key (starts rs3k_)" autocomplete="off" spellcheck="false">
+      <div class="drawer-buttons">
+        <button class="plain-btn" id="bankKeyUse">Use this key</button>
+        <button class="plain-btn" id="bankKeyNew">Make me a key</button>
+        <button class="plain-btn" id="bankKeyCopy">Copy key</button>
+        <button class="plain-btn" id="bankKeyDelete" title="Deletes your bank count from the online database">Delete my online bank</button>
+      </div>
+      <p class="explain">Your bank key keeps your bank count online so your other devices can load it. Keep it private like a password: anyone with it can see your item counts. Only item names and counts are stored (no RuneScape name or login), in a database in London. Lost it? Make a new one.</p>
+    </div>
   </div>
 
   <h1>💰 Profit Calculator 💰</h1>
   <p class="subtitle">Live Grand Exchange prices — what's worth making today?</p>
-  <p class="explain" style="text-align:center">Type your levels into each table's level box. Everything you change is saved in this browser only.</p>
+  <p class="howto-line">New here? <button type="button" class="link-btn" id="howtoBtn">❓ See how it works (1 minute)</button></p>
 
   <!-- Your levels and quests, fetched for you (see "Your account" in the script) -->
-  <div class="backup-bar pub-hide" id="accountBar">
-    <label for="rsnBox">👤 RuneScape name:</label>
+  <div class="backup-bar" id="accountBar">
+    <label for="rsnBox"><img class="rsn-ico" src="https://runescape.wiki/images/Skills_icon.png" alt="" referrerpolicy="no-referrer">RuneScape name:</label>
     <input type="text" id="rsnBox" placeholder="e.g. Zezima" maxlength="12" style="width:140px">
     <button class="plain-btn" id="accountLoad" title="Fills in your skill levels below and which quests you've done">↻ Update my levels &amp; quests</button>
     <span class="status" id="accountMsg"></span>
@@ -524,7 +672,8 @@
   <!-- Two tabs: the calculator, and a log of what you've actually made -->
   <div class="tab-bar" role="tablist">
     <button class="tab-btn" id="tabBtnCalc" role="tab" data-tab="calc">💰 Calculator</button>
-    <button class="tab-btn" id="tabBtnLog" role="tab" data-tab="log">📒 Batch log</button>
+    <button class="tab-btn" id="tabBtnLog" role="tab" data-tab="log">📒 Production log</button>
+    <button class="tab-btn" id="tabBtnBank" role="tab" data-tab="bank">🏦 My bank</button>
   </div>
 
   <div class="panel">
@@ -573,7 +722,7 @@
   <!-- ===================== BATCH LOG TAB ===================== -->
   <div id="tabLog" hidden>
     <div class="panel">
-      <h2>📒 Batch log</h2>
+      <h2>📒 Production log</h2>
       <p class="explain">Keep track of what you actually make: start a batch, fill in what you paid for
         each ingredient, and record each sale as it happens. Ingredient slots are filled in from the
         recipe — change, add or remove them as you like. Everything is saved in this browser
@@ -684,83 +833,24 @@
   <!-- The best money-makers across every table below (filled in by renderBest) -->
   <div class="panel" id="bestBox">
     <h2>⭐ Best thing to do today</h2>
-    <p class="explain">Your top 5 for profit in an hour of your time — overall, or pick a skill's tab to see its own top 5
+    <p class="explain">What pays best for an hour of your time, at today's prices. Tap a card for the details.</p>
+    <details class="best-how"><summary>How it picks</summary><p class="explain">Your top 6 for profit in an hour of your time — overall, or pick a skill's tab to see its own top 6
       (each tab shows that skill's best gp an hour). It looks at potions, Smithing, incense sticks, jewellery, enchanting,
       Starbloom robes and fishing spots. It only counts things you can make (your levels and quests), that sell at least 100 a day,
       and whose price isn't falling (▼10% or more below its average). If an hour's worth is more than sells in a day,
-      it only counts what would sell.</p>
+      it only counts what would sell. The same goes for the ingredients you buy: if fewer than 100 of one trade a day it's
+      left out, and if an hour needs more than trade in a day, it only counts what you could buy.
+      Things that trade slowly but pay well are listed under 🐢 Slow movers, with what they could make in a day and in a week.</p></details>
+    <p class="best-budget"><label for="bestBudget">💰 Money I can spend on ingredients:</label>
+      <input id="bestBudget" type="text" inputmode="decimal" placeholder="any amount" autocomplete="off" size="10"
+        aria-describedby="bestBudgetHelp">
+      <span id="bestBudgetHelp" class="hint">e.g. 5m or 250k. Leave it empty for any amount.</span></p>
     <div id="bestOut"><p class="status">Waiting for prices…</p></div>
   </div>
 
-  <!-- What should I make, from what's in the bank -->
-  <div class="panel">
-    <h2>🛠 What should I make? (from my bank)</h2>
-    <p class="explain">Looks through every Herblore, Cooking, Crafting, Fletching, Smithing and Runecrafting recipe
-      on the RuneScape Wiki for ones your last bank count (bank, backpack and ⚒ metal bank) already has
-      <b>all</b> the ingredients for, and ranks them by profit at today's prices (sold at your "Price you sell at"
-      setting). Each line is a separate choice — many use the same ingredients, so you can't do them all.
-      Recipes above your levels are left out; check any quest or tool a recipe needs.</p>
-    <div class="settings">
-      <label for="makeSkill">Skill:</label>
-      <select id="makeSkill"><option value="">All skills</option></select>
-      <label for="makeSort">Sort by</label>
-      <select id="makeSort">
-        <option value="total">Total profit</option>
-        <option value="each">Profit each</option>
-        <option value="hour">Profit per hour</option>
-      </select>
-      <label title="Recipes where your bank has everything except one ingredient, and that one is less than half the cost — the profit counts buying it on the GE">
-        <input type="checkbox" id="makeTopUp"> Also show ones where I'd buy one missing ingredient</label>
-    </div>
-    <p class="status" id="makeStatus">Looking for your bank count…</p>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th title="What you'd make, and the skill and level it needs">Make</th>
-            <th title="How many your bank can make">How many</th>
-            <th title="What it uses up from your bank (and anything to buy)">Uses</th>
-            <th title="Profit for each one made (what it sells for, less everything it uses at today's prices)">Profit each</th>
-            <th title="Profit each × how many">Total profit</th>
-            <th title="Profit for an hour of making it, and how long your whole bank's worth takes (≈ means the time is a guess)">Per hour</th>
-            <th title="How many sold on the GE yesterday">Volume</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody id="makeRows"></tbody>
-      </table>
-    </div>
-    <p class="footnote" id="makeMore"></p>
-  </div>
 
-  <!-- Bank sell watch: is now a good time to sell your most valuable things? -->
-  <div class="panel pub-hide">
-    <h2>👀 Bank sell watch</h2>
-    <p class="explain">Your 30 most valuable tradeable items from your last bank count, with a flag when it's
-      worth a look: <b>📈 the price is 10%+ above usual</b> (a good time to sell), <b>📉 it's fallen 10%+</b>
-      (sell before it drops more, or hold if you think it'll bounce back), or <b>🐢 you have more than a day's sales</b>
-      (selling it all at once would push the price down — sell some at a time). "Usual" is the same
-      7- or 30-day average as the ▲▼ arrows.</p>
-    <div class="settings">
-      <label><input type="checkbox" id="watchFlagged"> Only show flagged items</label>
-    </div>
-    <p class="status" id="watchStatus">Looking for your bank count…</p>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>Item</th>
-            <th title="How many your bank count has">You have</th>
-            <th title="How many × today's GE guide price">Worth</th>
-            <th title="Today's price compared with its usual price">vs usual</th>
-            <th title="How many sold on the GE yesterday">Volume</th>
-            <th>What to think about</th>
-          </tr>
-        </thead>
-        <tbody id="watchRows"></tbody>
-      </table>
-    </div>
-  </div>
+
+
 
   <!-- Flipping: buy low, sell high, no skills needed -->
   <div class="panel">
@@ -886,7 +976,7 @@
       count, metal bank included. "With my gold" uses your bank first and buys the rest with the coins
       in your bank count, making no more than sells on the GE in a day — ★ marks the one that earns the
       most that way. Click any column heading to sort by it (click again to flip). Click a row to add a
-      batch of it to the 📒 Batch log.</p>
+      batch of it to the 📒 Production log.</p>
     <div class="settings">
       <label for="smithLevel">My Smithing level:</label>
       <input type="number" id="smithLevel" min="1" max="120" placeholder="any" style="width:80px">
@@ -1746,6 +1836,116 @@
     </div>
   </div>
 
+  <!-- Woodcutting (from the wiki's money making guides) -->
+  <div class="panel">
+    <h2>🪓 Woodcutting</h2>
+    <p class="explain">What cutting each kind of tree earns in an hour. The amounts come from the RuneScape Wiki's money making guides (what a player
+      gets with the setup each guide lists), priced at today's Grand Exchange prices. Click an activity to open its guide.</p>
+    <div class="settings">
+      <label for="wcLevel">My Woodcutting level:</label>
+      <input type="number" id="wcLevel" min="1" max="120" placeholder="any" style="width:80px">
+    </div>
+    <p class="status" id="wcStatus"></p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Activity</th>
+            <th title="Woodcutting level needed">Level</th>
+            <th title="What you get in an hour, by the wiki's guide">You get an hour</th>
+            <th title="Supplies used in an hour, at GE prices">Costs an hour</th>
+            <th title="What you get (after the 2% GE tax, if it's ticked) minus the costs">Profit an hour</th>
+            <th title="How many of the main item sold on the GE yesterday">Volume</th>
+          </tr>
+        </thead>
+        <tbody id="wcRows"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Farming (from the wiki's money making guides) -->
+  <div class="panel">
+    <h2>🌱 Farming</h2>
+    <p class="explain">What one farming run earns: herb runs (with and without Plant Power), fruit picking, harvest potions and more. Runs are counted per run, not per hour, so Farming doesn't go into Best Today. Tree runs aren't here because they cost money for experience rather than make it. The amounts come from the RuneScape Wiki's money making guides (what a player
+      gets with the setup each guide lists), priced at today's Grand Exchange prices. Click an activity to open its guide.</p>
+    <div class="settings">
+      <label for="farmLevel">My Farming level:</label>
+      <input type="number" id="farmLevel" min="1" max="120" placeholder="any" style="width:80px">
+    </div>
+    <p class="status" id="farmStatus"></p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Activity</th>
+            <th title="Farming level needed">Level</th>
+            <th title="What you get in a run, by the wiki's guide">You get a run</th>
+            <th title="Supplies used in a run, at GE prices">Costs a run</th>
+            <th title="What you get (after the 2% GE tax, if it's ticked) minus the costs">Profit a run</th>
+            <th title="How long one run takes">Run takes</th>
+            <th title="How long until you can do it again">Ready again</th>
+            <th title="How many of the main item sold on the GE yesterday">Volume</th>
+          </tr>
+        </thead>
+        <tbody id="farmRows"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Hunter (from the wiki's money making guides) -->
+  <div class="panel">
+    <h2>🐾 Hunter</h2>
+    <p class="explain">What each kind of hunting earns in an hour: chinchompas and skillchompas, furs and hides, salamanders, implings and Big Game Hunter. The amounts come from the RuneScape Wiki's money making guides (what a player
+      gets with the setup each guide lists), priced at today's Grand Exchange prices. Click an activity to open its guide.</p>
+    <div class="settings">
+      <label for="huntLevel">My Hunter level:</label>
+      <input type="number" id="huntLevel" min="1" max="120" placeholder="any" style="width:80px">
+    </div>
+    <p class="status" id="huntStatus"></p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Activity</th>
+            <th title="Hunter level needed">Level</th>
+            <th title="What you get in an hour, by the wiki's guide">You get an hour</th>
+            <th title="Supplies used in an hour, at GE prices">Costs an hour</th>
+            <th title="What you get (after the 2% GE tax, if it's ticked) minus the costs">Profit an hour</th>
+            <th title="How many of the main item sold on the GE yesterday">Volume</th>
+          </tr>
+        </thead>
+        <tbody id="huntRows"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Archaeology (from the wiki's money making guides) -->
+  <div class="panel">
+    <h2>🏺 Archaeology</h2>
+    <p class="explain">What excavating materials, screening soil and finishing collections earns in an hour. The amounts come from the RuneScape Wiki's money making guides (what a player
+      gets with the setup each guide lists), priced at today's Grand Exchange prices. Click an activity to open its guide.</p>
+    <div class="settings">
+      <label for="arcLevel">My Archaeology level:</label>
+      <input type="number" id="arcLevel" min="1" max="120" placeholder="any" style="width:80px">
+    </div>
+    <p class="status" id="arcStatus"></p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Activity</th>
+            <th title="Archaeology level needed">Level</th>
+            <th title="What you get in an hour, by the wiki's guide">You get an hour</th>
+            <th title="Supplies used in an hour, at GE prices">Costs an hour</th>
+            <th title="What you get (after the 2% GE tax, if it's ticked) minus the costs">Profit an hour</th>
+            <th title="How many of the main item sold on the GE yesterday">Volume</th>
+          </tr>
+        </thead>
+        <tbody id="arcRows"></tbody>
+      </table>
+    </div>
+  </div>
+
   <p class="footnote">
     Prices come from the <a href="https://runescape.wiki/w/RuneScape:Grand_Exchange_Market_Watch" target="_blank" rel="noopener">RuneScape Wiki</a>,
     which copies the official Grand Exchange guide prices once a day.
@@ -1762,6 +1962,134 @@
     <button class="plain-btn" id="notionClose">Close</button>
   </div>
   </div><!-- end of the calculator tab -->
+
+  <!-- 🏦 My bank: what's in your bank, what it's worth over time, and what to do with it -->
+  <div id="tabBank" hidden>
+  <!-- Your bank: every item in the last bank count with its value -->
+  <div class="panel" id="bankItemsPanel">
+    <h2>🏦 Your bank</h2>
+    <p class="explain">Everything in your last bank count, valued at today's Grand Exchange guide prices.</p>
+    <div class="settings"><label>Find: <input type="text" id="biFind" placeholder="item name" style="min-width:12em"></label></div>
+    <p class="status" id="biStatus">Looking for your bank count…</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Item</th><th>You have</th><th>Each</th><th>Worth</th></tr></thead>
+      <tbody id="biRows"></tbody>
+    </table></div>
+    <p class="footnote"><button class="plain-btn" id="biMore" hidden>Show all</button></p>
+  </div>
+  <!-- Bank value history: one save per day from your bank counts -->
+  <div class="panel" id="bankHistPanel">
+    <h2>📈 Bank value history</h2>
+    <p class="explain">Each day you bring a bank count here, its value at that day's Grand Exchange prices is saved
+      (one save per day; a later count the same day replaces it). Scan your <b>whole</b> bank first, or missing items
+      look "all gone". Kept in this browser only; 💾 Save backup keeps a copy.</p>
+    <div class="row" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+      <button class="plain-btn" id="bhImportBtn" title="Bring in the value history from the Bank Valuer app: in it press 💾 Save catalogue, then pick that file here">📂 Import Bank Valuer history</button>
+      <input type="file" id="bhImportFile" hidden>
+      <span class="status" id="bhMsg"></span>
+    </div>
+    <div id="bhChart" style="margin-top:8px"></div>
+    <div id="bhMovers"></div>
+    <div id="bhList"></div>
+  </div>
+  <!-- Bank sell watch: is now a good time to sell your most valuable things? -->
+  <div class="panel">
+    <h2>👀 Bank sell watch</h2>
+    <p class="explain">Your 30 most valuable tradeable items from your last bank count, with a flag when it's
+      worth a look: <b>📈 the price is 10%+ above usual</b> (a good time to sell), <b>📉 it's fallen 10%+</b>
+      (sell before it drops more, or hold if you think it'll bounce back), or <b>🐢 you have more than a day's sales</b>
+      (selling it all at once would push the price down — sell some at a time). "Usual" is its average price over the last 30 days.</p>
+    <div class="settings">
+      <label><input type="checkbox" id="watchFlagged"> Only show flagged items</label>
+    </div>
+    <p class="status" id="watchStatus">Looking for your bank count…</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Item</th>
+            <th title="How many your bank count has">You have</th>
+            <th title="How many × today's GE guide price">Worth</th>
+            <th title="Today's price compared with its usual price">vs usual</th>
+            <th title="How many sold on the GE yesterday">Volume</th>
+            <th>What to think about</th>
+          </tr>
+        </thead>
+        <tbody id="watchRows"></tbody>
+      </table>
+    </div>
+  </div>
+  <!-- What should I make, from what's in the bank -->
+  <div class="panel">
+    <h2>🛠 What should I make? (from my bank)</h2>
+    <p class="explain">Looks through every Herblore, Cooking, Crafting, Fletching, Smithing and Runecrafting recipe
+      on the RuneScape Wiki for ones your last bank count (bank, backpack and ⚒ metal bank) already has
+      <b>all</b> the ingredients for, and ranks them by profit at today's prices (sold at your "Price you sell at"
+      setting). Each line is a separate choice — many use the same ingredients, so you can't do them all.
+      Recipes above your levels are left out; check any quest or tool a recipe needs.</p>
+    <div class="settings">
+      <label for="makeSkill">Skill:</label>
+      <select id="makeSkill"><option value="">All skills</option></select>
+      <label for="makeSort">Sort by</label>
+      <select id="makeSort">
+        <option value="total">Total profit</option>
+        <option value="each">Profit each</option>
+        <option value="hour">Profit per hour</option>
+      </select>
+      <label title="Recipes where your bank has everything except one ingredient, and that one is less than half the cost — the profit counts buying it on the GE">
+        <input type="checkbox" id="makeTopUp"> Also show ones where I'd buy one missing ingredient</label>
+    </div>
+    <p class="status" id="makeStatus">Looking for your bank count…</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th title="What you'd make, and the skill and level it needs">Make</th>
+            <th title="How many your bank can make">How many</th>
+            <th title="What it uses up from your bank (and anything to buy)">Uses</th>
+            <th title="Profit for each one made (what it sells for, less everything it uses at today's prices)">Profit each</th>
+            <th title="Profit each × how many">Total profit</th>
+            <th title="Profit for an hour of making it, and how long your whole bank's worth takes (≈ means the time is a guess)">Per hour</th>
+            <th title="How many sold on the GE yesterday">Volume</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="makeRows"></tbody>
+      </table>
+    </div>
+    <p class="footnote" id="makeMore"></p>
+  </div>
+  </div><!-- end of the bank tab -->
+  <section class="feedback-box" id="feedbackBox">
+    <button class="plain-btn" id="feedbackBtn" aria-expanded="false" aria-controls="feedbackForm"><span class="fb-icon" aria-hidden="true">💬</span><span class="fb-text"><span>Report a bug</span><span class="fb-or"> or </span><span>Suggest a feature</span></span></button>
+    <form id="feedbackForm" class="top-drawer feedback-form" hidden>
+      <div class="feedback-kind" role="radiogroup" aria-label="What is it?">
+        <label><input type="radio" name="feedbackKind" value="bug" checked> 🐞 Something's wrong</label>
+        <label><input type="radio" name="feedbackKind" value="idea"> 💡 An idea</label>
+      </div>
+      <label for="feedbackText" class="drawer-title">What happened, or what would you like?</label>
+      <textarea id="feedbackText" rows="4" maxlength="2000" required placeholder="e.g. The Smithing table shows the wrong price for rune bars"></textarea>
+      <label for="feedbackContact">How can I reach you? <span class="hint">(optional: Discord name, Reddit name or email)</span></label>
+      <input type="text" id="feedbackContact" maxlength="200" autocomplete="off">
+      <input type="text" id="feedbackWebsite" tabindex="-1" autocomplete="off" aria-hidden="true" class="feedback-hp">
+      <div class="feedback-send"><button type="submit" class="small-btn" id="feedbackSend">Send</button>
+        <span class="status" id="feedbackMsg" role="status"></span></div>
+      <p class="explain">Only what you type here is sent (no RuneScape name or login). It's stored in the same London database as bank keys.</p>
+    </form>
+  </section>
+  <dialog id="tourBox" class="tour" aria-labelledby="tourTitle0">
+    <form method="dialog" class="tour-close-row"><button class="tour-x" aria-label="Close the guide">✕</button></form>
+      <section class="tour-step" data-step="0"><div class="tour-icon" aria-hidden="true"><img src="https://runescape.wiki/images/Coins_10000.png" alt="" loading="lazy" referrerpolicy="no-referrer"></div><h2 id="tourTitle0">Welcome, adventurer!</h2><p>See what's worth making in RuneScape 3 today. Profits use live Grand Exchange prices, include the 2% GE tax, and are shown as <b>gp per hour</b>. It's free, and your settings stay in this browser.</p></section>
+      <section class="tour-step" data-step="1" hidden><div class="tour-icon" aria-hidden="true"><span class="tour-skills"><img src="https://runescape.wiki/images/Attack-icon.png" alt="" width="25" height="25" referrerpolicy="no-referrer"><img src="https://runescape.wiki/images/Strength-icon.png" alt="" width="25" height="25" referrerpolicy="no-referrer"><img src="https://runescape.wiki/images/Defence-icon.png" alt="" width="25" height="25" referrerpolicy="no-referrer"><img src="https://runescape.wiki/images/Ranged-icon.png" alt="" width="25" height="25" referrerpolicy="no-referrer"><img src="https://runescape.wiki/images/Magic-icon.png" alt="" width="25" height="25" referrerpolicy="no-referrer"><img src="https://runescape.wiki/images/Constitution-icon.png" alt="" width="25" height="25" referrerpolicy="no-referrer"></span></div><h2 id="tourTitle1">1. Your levels</h2><p>Type your RuneScape name at the top and press <b>↻ Update my levels &amp; quests</b>. Your levels and quests fill in by themselves, so you only see things you can actually make. No name? Type a level into any section's level box instead.</p></section>
+      <section class="tour-step" data-step="2" hidden><div class="tour-icon" aria-hidden="true"><img src="https://runescape.wiki/images/Grand_Exchange_clerk_chathead.png" alt="" loading="lazy" referrerpolicy="no-referrer"></div><h2 id="tourTitle2">2. Best thing to do today</h2><p>The cards show your top money-makers right now. Tap a card for the details and <b>Plan it →</b>. Put an amount in <b>💰 Money I can spend</b> to hide anything you can't afford yet, and open <b>🐢 Slow movers</b> for items that sell slowly but pay well over a week.</p></section>
+      <section class="tour-step" data-step="3" hidden><div class="tour-icon" aria-hidden="true"><img src="https://runescape.wiki/images/Bank_chest.png" alt="" loading="lazy" referrerpolicy="no-referrer"></div><h2 id="tourTitle3">3. Your bank (optional)</h2><p>Add your bank to see what you can make from what you already have. <b>🏦 Scan my bank</b> reads it with the free <a href="https://runeapps.org/alt1" target="_blank" rel="noopener">Alt1 Toolkit</a>. Want it on your phone too? <b>🔑 Bank key</b> keeps a copy online that your other devices can load.</p></section>
+      <section class="tour-step" data-step="4" hidden><div class="tour-icon" aria-hidden="true"><img src="https://runescape.wiki/images/Max_cape.png" alt="" loading="lazy" referrerpolicy="no-referrer"></div><h2 id="tourTitle4">4. Every skill</h2><p>Below Best Today there's a section for each skill. Click a heading to open it. A closed heading still shows that section's best pick. Use the section buttons above Best Today to jump straight to one. Found a problem or have an idea? Press <b>💬 Report a bug</b> any time.</p></section>
+    <div class="tour-nav">
+      <button type="button" class="plain-btn" id="tourBack">← Back</button>
+      <div class="tour-dots" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+      <button type="button" class="small-btn" id="tourNext">Next →</button>
+    </div>
+  </dialog>
   <footer class="pub-footer">
     Free, unofficial fan-made tool. Created using intellectual property belonging to Jagex Limited under the terms of <a href="https://legal.jagex.com/docs/policies/fan-content-policy" target="_blank" rel="noopener">Jagex's Fan Content Policy</a>. This content is not endorsed by or affiliated with Jagex.<br>
     Prices and recipes from the <a href="https://runescape.wiki/" target="_blank" rel="noopener">RuneScape Wiki</a> and the <a href="https://api.weirdgloop.org/" target="_blank" rel="noopener">Weird Gloop</a> price API (CC BY-NC-SA 3.0).<br>
@@ -1814,7 +2142,8 @@
     enchantItemNames().forEach(n => names.add(n));
     magicTrainItemNames().forEach(n => names.add(n));
     recipeItemNames().forEach(n => names.add(n));
-    // Everything in the batch log (as typed, and in GE capitals)
+    mmgItemNames().forEach(n => names.add(n));
+    // Everything in the production log (as typed, and in GE capitals)
     batches.forEach(b => [b.item, ...b.buys.map(x => x.name), ...b.sales.map(s => s.item)].forEach(n => {
       if (n) { names.add(n); names.add(geCase(n)); }
     }));
@@ -2753,6 +3082,7 @@
   // --- Step 3: Fetch live prices from the RuneScape Wiki ---
   // The wiki's price service lets any web page read it, so (unlike the
   // hiscores) no relay is needed. We ask for up to 50 items at a time.
+  let livePricesDone = false;   // set once the first price load has finished (or failed)
   let prices = {};    // will look like { "Pure essence": { price: 20, volume: 12814714 }, ... }
   let pricesTime = null;
 
@@ -2800,6 +3130,7 @@
       smithItemNames().forEach(n => fishItems.add(n));   // lots of + upgrades aren't sold on the GE
       magicTrainItemNames().forEach(n => fishItems.add(n));   // (unstrung amulets that don't trade just aren't listed)
       recipeItemNames().forEach(n => fishItems.add(n));   // (wiki recipe lists include untradeable bits too)
+      mmgItemNames().forEach(n => fishItems.add(n));   // (money making guides list coins and untradeables too)
       makePriced.clear();   // fresh prices: "What should I make" can look up its extra items again
       const missing = names.filter(n => !prices[n] && !fishItems.has(n));
       setStatus("✓ Live prices loaded (last Grand Exchange update: " + niceTime(pricesTime) + ")" +
@@ -2811,6 +3142,7 @@
                 ". Try Refresh in a bit.", "warn");
     }
     btn.disabled = false;
+    livePricesDone = true;   // (Best Today waits for this before its first real draw)
     renderAll();
     loadAlchItems();   // (the Magic levelling section; draws again when it's done)
   }
@@ -2924,9 +3256,10 @@
     return notes.length ? '<span class="sub low-volume" title="The GE only lets you buy so many of an item every 4 hours — an hour of this needs more than that">🛒 buy limit: ' + notes.join('; ') + '</span>' : '';
   }
 
+  const GP_FORMAT = new Intl.NumberFormat("en-US");   // made once: toLocaleString on every number was slow
   function gp(n) {
     if (isNaN(n)) return "–";
-    return Math.round(n).toLocaleString("en-US");
+    return GP_FORMAT.format(Math.round(n));
   }
   // Coloured profit: green if positive, red if negative
   function profit(n) {
@@ -3166,7 +3499,9 @@
     const save = (bank, key) => rpc("save_bank", { player_key: key || getKey(),
       bank: { app: "bank-valuer-counts", saved: bank.saved, source: bank.source || "page", items: bank.items, metal: bank.metal || {} } });
     const remove = key => rpc("delete_bank", { player_key: key || getKey() });
-    return { ready, valid, getKey, setKey, makeKey, load, save, remove };
+    // Bug reports and feature ideas (saved to the feedback table; only submit_feedback can touch it)
+    const feedback = (kind, message, contact, page) => rpc("submit_feedback", { kind, message, contact, page });
+    return { ready, valid, getKey, setKey, makeKey, load, save, remove, feedback };
   })();
 
   // Public copy: where a bank count can come from, tried in order. Each returns a count or null.
@@ -3216,6 +3551,7 @@
   async function loadBank() {
     if (PUBLIC_BUILD) {
       await loadBankPublic();
+      recordBankValue(); renderBankItems(); renderSellWatch();
       renderPotions(); renderSmithing(); renderStarbloom(); renderMakeIdeas();
       if (!document.getElementById("tabLog").hidden) renderLog();
       return;
@@ -3250,7 +3586,7 @@
   // One row per potion recipe at or below your Herblore level that
   // can be sold on the GE. potionRowsData keeps the numbers for the planner.
   let potionRowsData = [];
-  let lastPlan = null;   // the batch planner's latest plan (for "Save to batch log")
+  let lastPlan = null;   // the batch planner's latest plan (for "Save to production log")
 
   function potionRows() {
     costMemo = new Map();
@@ -3641,8 +3977,15 @@
   }
 
   // Hover text for "From my bank": every ingredient's count (and how many are in the metal bank)
+  // The bank as smithStock() gives it, built once per redraw for the hover texts
+  // (they only read it; rebuilding it for each of ~800 rows was slow)
+  let tipStock = null;
+  function smithStockForTips() {
+    if (!tipStock) { tipStock = smithStock(); setTimeout(() => { tipStock = null; }, 0); }
+    return tipStock;
+  }
   function smithBankTip(r) {
-    const stock = smithStock();
+    const stock = smithStockForTips();
     return r.mats.map(m => {
       const have = stock[m.name.toLowerCase()] || 0, metal = metalCount(m.name);
       return m.name + ": " + gp(have) + " (need " + m.count + " each)" + (metal ? " — " + gp(metal) + " in the metal bank" : "");
@@ -3718,7 +4061,7 @@
     }
 
     smithRowsData = rows;
-    tbody.innerHTML = rows.map(x => '<tr data-smith="' + x.r.id + '"' + (x.locked ? ' class="locked-row"' : '') + ' style="cursor:pointer" title="Click to add a batch of this to the batch log">' +
+    tbody.innerHTML = rows.map(x => '<tr data-smith="' + x.r.id + '"' + (x.locked ? ' class="locked-row"' : '') + ' style="cursor:pointer" title="Click to add a batch of this to the production log">' +
       '<td style="white-space:normal;min-width:140px">' + esc(x.r.product) + '<span class="sub">Level ' + x.r.level +
         (x.r.out > 1 ? ' · makes ' + x.r.out : '') + '</span>' + reqsHtml(x.r) +
         (/ \+ ?[1-5]$/.test(x.r.product) ? '<button class="link-btn" data-ladder="' + x.r.id + '" title="Compare starting from the tier below, lower tiers, bars or ores">' +
@@ -3759,7 +4102,7 @@
 
   // --- Clicking a smithing row: "Start a batch" bar underneath it ---
   // You pick how many (or press "All my bank can make" / "With my gold"),
-  // and it goes into the 📒 Batch log with its ingredients filled in —
+  // and it goes into the 📒 Production log with its ingredients filled in —
   // from your bank first, the rest to buy.
   let smithRowsData = [];   // the rows as last shown (to find the one clicked)
   let smithOffer = null;    // id of the recipe whose bar is open
@@ -3799,7 +4142,7 @@
         '<button class="plain-btn" id="smithPurseBtn" title="Use your bank items first, then buy the rest with the coin pouch amount">With my coin pouch</button>' +
         '<label title="Counts what your last bank scan already has as \'from bank\', so you only buy the rest">' +
           '<input type="checkbox" id="smithBatchBank"' + (bank ? ' checked' : ' disabled') + '> Use what\'s in my bank first</label>' +
-        '<button class="small-btn" id="smithBatchGo">Add to batch log</button>' +
+        '<button class="small-btn" id="smithBatchGo">Add to production log</button>' +
         '<button class="plain-btn" id="smithBatchClose" title="Close">✕</button>' +
         '<span class="status" id="smithBatchMsg"></span>' +
       '</div><div class="status warn" id="smithLimitMsg"></div></td>';
@@ -3855,14 +4198,14 @@
     const msg = document.getElementById("smithBatchMsg");
     msg.className = "status ok";
     msg.innerHTML = "✓ Added — " + gp(b.buys.length) + " ingredient" + (b.buys.length === 1 ? "" : "s") +
-                    ". <a href=\"#\" id=\"smithOpenLog\">Open the batch log</a>";
+                    ". <a href=\"#\" id=\"smithOpenLog\">Open the production log</a>";
     document.getElementById("smithOpenLog").addEventListener("click", ev => { ev.preventDefault(); showTab("log"); window.scrollTo(0, 0); });
   }
 
   // Hover text for "With my gold": what stopped it making more
   function smithGoldTip(x) {
     const g = x.withGold;
-    const coins = smithStock()["coins"] || 0;
+    const coins = smithStockForTips()["coins"] || 0;
     return "Make " + gp(g.count) + (x.r.out > 1 ? " (" + gp(g.count * x.r.out) + " items)" : "") +
       ", buying " + gp(g.spend) + " gp of ingredients (you have " + gp(coins) + " coins)\n" +
       (g.limit === "sells" ? "Stopped at what sells on the GE in a day (" + gp(x.vol) + ")" :
@@ -4140,13 +4483,13 @@
     const money = count * pick.best.money + flaskBuy;   // what the GE pays you
     const totalProfit = money - plan.buyTotal - plan.bankValue;
     const cashProfit = money - plan.buyTotal;
-    // Remembered for "Save to batch log"
+    // Remembered for "Save to production log"
     lastPlan = { r, madeCount, flaskCount, soldAs: pick.best.label, money, spend: plan.buyTotal,
                  bankValue: plan.bankValue, profit: totalProfit, seconds: plan.seconds };
     // Can't make this one yet? Say so before anything else
     const lockNote = isLocked(r)
       ? '<div class="lock-note">🔒 <b>You can\'t make this yet.</b> Besides Herblore ' + r.level + ', it needs:' + reqsHtml(r) +
-        '<span class="sub">Press "I have it" once you do — until then it won\'t be recommended or saved to the batch log.</span></div>'
+        '<span class="sub">Press "I have it" once you do — until then it won\'t be recommended or saved to the production log.</span></div>'
       : '';
     // Buy limits: the biggest batch whose shopping fits in one round
     const toBuy = n => {
@@ -4189,11 +4532,11 @@
       (soldCount > pick.best.vol ? '<p class="status warn">🐢 Only about ' + gp(pick.best.vol) +
         ' of these sell on the GE each day — selling them all could take a while.</p>' : '') +
       limitHtml +
-      '<div class="settings" style="margin-top:10px"><button class="small-btn" id="planToLog">📒 Save to batch log</button>' +
+      '<div class="settings" style="margin-top:10px"><button class="small-btn" id="planToLog">📒 Save to production log</button>' +
         '<span class="status" id="planToLogMsg"></span></div>';
   }
 
-  // --- Save the plan as a new batch in the batch log ---
+  // --- Save the plan as a new batch in the production log ---
   // The batch gets every ingredient from the plan (bank items as "from bank",
   // the rest as "to buy", plus empty flasks when selling as flasks), and keeps
   // the planner's numbers so you can compare them with how it actually goes.
@@ -4231,7 +4574,7 @@
     saveBatches();
     const msg = document.getElementById("planToLogMsg");
     msg.className = "status ok";
-    msg.innerHTML = " ✓ Saved — " + gp(b.buys.length) + " ingredients. <a href=\"#\" id=\"planOpenLog\">Open the batch log</a>";
+    msg.innerHTML = " ✓ Saved — " + gp(b.buys.length) + " ingredients. <a href=\"#\" id=\"planOpenLog\">Open the production log</a>";
     document.getElementById("planOpenLog").addEventListener("click", ev => { ev.preventDefault(); showTab("log"); window.scrollTo(0, 0); });
   });
 
@@ -4413,7 +4756,7 @@
 
   // --- Step 5d: Ingredients to make one piece (or set) from scratch ---
   let starPick = "Full set|5";   // "piece|tier"
-  let lastStarPlan = null;       // the latest plan (for "Save to batch log")
+  let lastStarPlan = null;       // the latest plan (for "Save to production log")
 
   function renderStarPlan() { keepScroll(document.getElementById("starPlanOut"), drawStarPlan); }
   function drawStarPlan() {
@@ -4535,14 +4878,14 @@
       '</div>' +
       starLimitHtml +
       (bank ? '' : '<p class="status">Scan your bank to have it used first — for now this is everything to buy.</p>') +
-      '<div class="settings" style="margin-top:10px"><button class="small-btn" id="starToLog">📒 Save to batch log</button>' +
+      '<div class="settings" style="margin-top:10px"><button class="small-btn" id="starToLog">📒 Save to production log</button>' +
         '<span class="status" id="starToLogMsg"></span></div>';
-    // Remembered for "Save to batch log"
+    // Remembered for "Save to production log"
     lastStarPlan = { item: piece === "Full set" ? starSetName(tier) : starName(piece, tier), qty, name,
                      money, spend: buyTotal, bankValue, profit: totalProfit, seconds };
   }
 
-  // --- Save the starbloom plan as a new batch in the batch log ---
+  // --- Save the starbloom plan as a new batch in the production log ---
   // Same as the potion planner's button: every ingredient from scratch,
   // your bank first, and the plan's numbers to compare with later.
   document.getElementById("starPlanOut").addEventListener("click", (e) => {
@@ -4559,7 +4902,7 @@
     saveBatches();
     const msg = document.getElementById("starToLogMsg");
     msg.className = "status ok";
-    msg.innerHTML = " ✓ Saved — " + gp(b.buys.length) + " ingredients. <a href=\"#\" id=\"starOpenLog\">Open the batch log</a>";
+    msg.innerHTML = " ✓ Saved — " + gp(b.buys.length) + " ingredients. <a href=\"#\" id=\"starOpenLog\">Open the production log</a>";
     document.getElementById("starOpenLog").addEventListener("click", ev => { ev.preventDefault(); showTab("log"); window.scrollTo(0, 0); });
   });
 
@@ -4927,7 +5270,7 @@
     const others = r => Object.keys(INCENSE_STARTS).filter(k => k !== r.start)
       .map(k => esc(startItem(r.x, k)) + ' ' + (isNaN(r.costs[k]) ? '–' : gp(r.costs[k])) +
         (r.tradable[k] ? '' : ' <span class="low-volume">(barely sells)</span>')).join(' · ');
-    tbody.innerHTML = rows.map(r => '<tr data-incense="' + esc(r.x.product) + '" style="cursor:pointer" title="Click to add a batch of this to the batch log">' +
+    tbody.innerHTML = rows.map(r => '<tr data-incense="' + esc(r.x.product) + '" style="cursor:pointer" title="Click to add a batch of this to the production log">' +
       '<td style="white-space:normal;min-width:150px">' + itemIcon(r.x.product) + esc(r.x.product) +
         '<span class="sub">Level ' + r.x.level + ' · ' + esc(r.x.herb) + ' ' + gp(r.herbCost) + trend(r.x.herb) + '</span></td>' +
       '<td style="white-space:normal;min-width:160px" title="' +
@@ -4949,7 +5292,7 @@
 
   // --- Clicking an incense row: "Start a batch" bar underneath it ---
   // Pick how many sticks and where you start from (logs, wooden sticks or
-  // ashy sticks); the batch log gets the ingredients for that start.
+  // ashy sticks); the production log gets the ingredients for that start.
   let incenseOffer = null;   // product name of the row whose bar is open
   function incenseIngredients(x, start, herbs) {
     const ing = {};
@@ -4981,7 +5324,7 @@
         '<button class="plain-btn" data-incfill="' + hour + '">An hour\'s worth (' + gp(hour) + ')</button>' +
         '<label title="Counts what your last bank scan already has as \'from bank\', so you only buy the rest">' +
           '<input type="checkbox" id="incBatchBank"' + (bank ? ' checked' : ' disabled') + '> Use what\'s in my bank first</label>' +
-        '<button class="small-btn" id="incBatchGo">Add to batch log</button>' +
+        '<button class="small-btn" id="incBatchGo">Add to production log</button>' +
         '<button class="plain-btn" id="incBatchClose" title="Close">✕</button>' +
         '<span class="status" id="incBatchMsg"></span>' +
       '</div><div class="status" id="incBatchNeed"></div></td>';
@@ -5029,7 +5372,7 @@
     const msg = document.getElementById("incBatchMsg");
     msg.className = "status ok";
     msg.innerHTML = "✓ Added — " + gp(b.buys.length) + " ingredient" + (b.buys.length === 1 ? "" : "s") +
-                    ". <a href=\"#\" id=\"incOpenLog\">Open the batch log</a>";
+                    ". <a href=\"#\" id=\"incOpenLog\">Open the production log</a>";
     document.getElementById("incOpenLog").addEventListener("click", ev => { ev.preventDefault(); showTab("log"); window.scrollTo(0, 0); });
   }
   document.getElementById("incenseRows").addEventListener("click", (e) => {
@@ -5218,7 +5561,7 @@
       return;
     }
     const gpxp = n => isNaN(n) ? '–' : '<span class="' + (n >= 0 ? 'profit-pos' : 'profit-neg') + '">' + (n >= 0 ? '+' : '') + n.toFixed(1) + '</span>';
-    tbody.innerHTML = rows.map(x => '<tr data-jewel="' + x.r.id + '" style="cursor:pointer" title="Click to add a batch of this to the batch log">' +
+    tbody.innerHTML = rows.map(x => '<tr data-jewel="' + x.r.id + '" style="cursor:pointer" title="Click to add a batch of this to the production log">' +
       '<td style="white-space:normal;min-width:150px">' + itemIcon(x.r.product) + esc(x.r.product) +
         '<span class="sub">Level ' + x.r.level + (x.r.out > 1 ? ' · makes ' + x.r.out : '') + '</span></td>' +
       '<td style="white-space:normal;min-width:150px" title="' + esc(x.ways.map(({ m, way }) => m.name + (m.count > 1 ? ' ×' + m.count : '') + ': ' +
@@ -5260,7 +5603,7 @@
         '<button class="plain-btn" data-jewelfill="' + hour + '">An hour\'s worth (' + gp(hour) + ')</button>' +
         '<label title="Counts what your last bank scan already has as \'from bank\', so you only buy the rest">' +
           '<input type="checkbox" id="jewelBatchBank"' + (bank ? ' checked' : ' disabled') + '> Use what\'s in my bank first</label>' +
-        '<button class="small-btn" id="jewelBatchGo">Add to batch log</button>' +
+        '<button class="small-btn" id="jewelBatchGo">Add to production log</button>' +
         '<button class="plain-btn" id="jewelBatchClose" title="Close">✕</button>' +
         '<span class="status" id="jewelBatchMsg"></span>' +
       '</div><div class="status" id="jewelBatchNeed"></div></td>';
@@ -5300,7 +5643,7 @@
     const msg = document.getElementById("jewelBatchMsg");
     msg.className = "status ok";
     msg.innerHTML = "✓ Added — " + gp(b.buys.length) + " ingredient" + (b.buys.length === 1 ? "" : "s") +
-                    ". <a href=\"#\" id=\"jewelOpenLog\">Open the batch log</a>";
+                    ". <a href=\"#\" id=\"jewelOpenLog\">Open the production log</a>";
     document.getElementById("jewelOpenLog").addEventListener("click", ev => { ev.preventDefault(); showTab("log"); window.scrollTo(0, 0); });
   }
   document.getElementById("jewelRows").addEventListener("click", (e) => {
@@ -5448,7 +5791,7 @@
       const betterTxt = !x.better ? '–' : x.buy && x.make && !isNaN(x.saving) && !x.make.locked
         ? (x.better === "make" ? makeTxt : '🛒 Buy it') + '<span class="sub">saves ' + gp(Math.abs(x.saving)) + ' each</span>'
         : (x.better === "make" ? makeTxt : '🛒 Buy it');
-      return '<tr data-enchant="' + x.e.id + '" style="cursor:pointer" title="Click to add a batch of this to the batch log">' +
+      return '<tr data-enchant="' + x.e.id + '" style="cursor:pointer" title="Click to add a batch of this to the production log">' +
         '<td style="white-space:normal;min-width:150px">' + itemIcon(x.e.product) + esc(x.e.product) +
           '<span class="sub">from ' + esc(x.e.base) + trend(x.e.base) + ' · ' + esc(x.e.spell.spell) + ' (Magic ' + x.e.spell.level + ')</span></td>' +
         '<td style="white-space:normal">' + gp(x.runeCost) + '<span class="sub">' + x.runes.map(r => r.count + ' ' + esc(r.name.replace(/ rune$/, ''))).join(" + ") + '</span></td>' +
@@ -5491,7 +5834,7 @@
         '</select>' +
         '<label title="Counts what your last bank scan already has as \'from bank\', so you only buy the rest">' +
           '<input type="checkbox" id="enchantBatchBank"' + (bank ? ' checked' : ' disabled') + '> Use what\'s in my bank first</label>' +
-        '<button class="small-btn" id="enchantBatchGo">Add to batch log</button>' +
+        '<button class="small-btn" id="enchantBatchGo">Add to production log</button>' +
         '<button class="plain-btn" id="enchantBatchClose" title="Close">✕</button>' +
         '<span class="status" id="enchantBatchMsg"></span>' +
       '</div><div class="status" id="enchantBatchNeed"></div></td>';
@@ -5532,7 +5875,7 @@
     const msg = document.getElementById("enchantBatchMsg");
     msg.className = "status ok";
     msg.innerHTML = "✓ Added — " + gp(b.buys.length) + " ingredient" + (b.buys.length === 1 ? "" : "s") +
-                    ". <a href=\"#\" id=\"enchantOpenLog\">Open the batch log</a>";
+                    ". <a href=\"#\" id=\"enchantOpenLog\">Open the production log</a>";
     document.getElementById("enchantOpenLog").addEventListener("click", ev => { ev.preventDefault(); showTab("log"); window.scrollTo(0, 0); });
   }
   document.getElementById("enchantRows").addEventListener("click", (e) => {
@@ -6027,7 +6370,7 @@
           '<span class="sub">~' + gp(x.perHour) + ' made/hr' + (!r.ticks ? ' <span class="muted" title="The wiki doesn\'t say how long this takes, so the time is a guess">≈ time guessed</span>' : '') +
           (x.perHour > x.vol ? '<br><span class="low-volume">🐢 only ~' + gp(x.vol || 0) + ' sell a day (≈ ' + (x.sellHour >= 0 ? '+' : '') + gp(x.sellHour) + ')</span>' : '') + '</span></td>' +
         '<td>' + vol(x.vol) + '</td>' +
-        '<td><button class="plain-btn" data-rb="' + cfg.key + ':' + i + '" title="Adds an hour\'s worth (or a day\'s sales, if less) to the batch log">Start batch</button></td>' +
+        '<td><button class="plain-btn" data-rb="' + cfg.key + ':' + i + '" title="Adds an hour\'s worth (or a day\'s sales, if less) to the production log">Start batch</button></td>' +
       '</tr>';
     }).join("");
     markBest(tbody, rows.map(x => x.sellHour), rows.map(x => x.vol), rows.map(x => x.each));
@@ -6169,6 +6512,117 @@
   document.getElementById("divAllUses").addEventListener("change", () => { saveSettings(); renderDivination(); });
   document.getElementById("divLevel").addEventListener("input", renderDivination);
 
+  // --- Woodcutting, Farming, Hunter and Archaeology ---
+  // These come from the RuneScape Wiki's money making guides (the wiki keeps them in
+  // the 'money_making_guide' bucket): what each activity gives and uses in an hour
+  // (or per run, for farming runs), which we price at today's GE prices.
+  const MMG_SKILLS = [
+    { key: "wc", icon: "🪓", skill: "Woodcutting" }, { key: "farm", icon: "🌱", skill: "Farming" },
+    { key: "hunt", icon: "🐾", skill: "Hunter" }, { key: "arc", icon: "🏺", skill: "Archaeology" }
+  ];
+  const mmgRows = {};       // skill → activities from the wiki
+  const mmgRowsData = {};   // skill → the rows as last worked out (for Best Today)
+  try {
+    const lv = JSON.parse(localStorage.getItem("rs3profit-mmglevels")) || {};
+    MMG_SKILLS.forEach(s => { if (lv[s.key]) document.getElementById(s.key + "Level").value = lv[s.key]; });
+  } catch (e) {}
+  function mmgText(t) { return String(t || "").replace(/\[\[(?:[^|\]]*\|)?([^\]]*)\]\]/g, "$1").replace(/'{2,}/g, "").replace(/<[^>]*>/g, "").trim(); }
+  function mmgParse(b, skill) {
+    let j;
+    try { j = JSON.parse(b.json); } catch (e) { return null; }
+    if (!(j.xp || []).some(x => x.skill === skill)) return null;   // only activities that train this skill
+    const levels = [...String(j.skill || "").matchAll(/data-mmg-skill="(\w+)" data-mmg-level="(\d+)" data-mmg-imp="([^"]*)"/g)]
+      .filter(m => m[1] === skill.toLowerCase() && !m[3]).map(m => Number(m[2]));
+    const run = !!j.recurrence;
+    const kph = (j.prices && Number(j.prices.default_kph)) || 0;   // (some guides count per catch, with catches an hour)
+    const qty = x => run || x.isph ? Number(x.qty) || 0 : (Number(x.qty) || 0) * kph;
+    const items = list => (list || []).map(x => ({ name: x.name, qty: qty(x), wiki: Number(x.value) || 0 }))
+      .filter(x => x.name && x.qty > 0);
+    return { page: b.page_name, name: mmgText(j.activity), version: mmgText(j.version), run,
+             level: levels.length ? Math.max(...levels) : 1, every: mmgText(j.recurrence), mins: Number(j.time) || 0,
+             outs: items(j.outputs), ins: items(j.inputs) };
+  }
+  async function loadMmg() {
+    await Promise.all(MMG_SKILLS.map(async s => {
+      const status = document.getElementById(s.key + "Status");
+      try {
+        const q = "bucket('money_making_guide').select('page_name','obsolete','json').where('skill','" + s.skill + "').limit(500).run()";
+        const r = await fetch("https://runescape.wiki/api.php?action=bucket&format=json&origin=*&query=" + encodeURIComponent(q));
+        const data = await r.json();
+        if (!data.bucket) throw new Error("no data");
+        mmgRows[s.skill] = data.bucket.filter(b => !b.obsolete).map(b => mmgParse(b, s.skill)).filter(Boolean);
+        status.textContent = "";
+      } catch (e) {
+        mmgRows[s.skill] = [];
+        status.textContent = "Couldn't load the wiki's money making guides right now — try Refresh in a bit.";
+      }
+    }));
+  }
+  function mmgItemNames() {
+    const names = new Set();
+    Object.values(mmgRows).forEach(list => list.forEach(r => r.outs.concat(r.ins).forEach(x => names.add(x.name))));
+    return [...names];
+  }
+  // Today's price where the GE has one, else the wiki guide's own value (coins, chronotes, untradeables)
+  function mmgSellEach(x) { return priceEntry(x.name) && !isNaN(sellPrice(x.name)) ? sellNet(x.name) : x.wiki; }
+  function mmgBuyEach(x) { return priceEntry(x.name) && !isNaN(price(x.name)) ? price(x.name) : x.wiki; }
+  function renderMmg() { MMG_SKILLS.forEach(renderMmgSkill); }
+  function renderMmgSkill(s) {
+    const tbody = document.getElementById(s.key + "Rows");
+    const list = mmgRows[s.skill];
+    const cols = s.key === "farm" ? 8 : 6;
+    if (!list) { tbody.innerHTML = '<tr><td colspan="' + cols + '" class="status">Loading the wiki\'s money making guides…</td></tr>'; return; }
+    const box = document.getElementById(s.key + "Level");
+    const my = Number(box.value) || accountLevels[s.skill] || 0;
+    const rows = list.map(r => {
+      const outs = r.outs.map(x => ({ ...x, each: mmgSellEach(x) })).map(x => ({ ...x, total: x.qty * x.each }))
+        .sort((a, b) => b.total - a.total);
+      const get = outs.reduce((t, x) => t + (x.total || 0), 0);
+      const cost = r.ins.reduce((t, x) => t + x.qty * (mmgBuyEach(x) || 0), 0);
+      const main = outs[0];
+      return { ...r, outs, get, cost, profit: get - cost, main, locked: !!my && r.level > my,
+               vol: main && priceEntry(main.name) ? volume(main.name) : NaN };
+    }).sort((a, b) => (a.locked - b.locked) || (b.profit - a.profit));
+    mmgRowsData[s.skill] = rows;
+    if (!rows.length) { tbody.innerHTML = '<tr><td colspan="' + cols + '" class="status">Nothing found.</td></tr>'; return; }
+    const amount = n => n >= 10 ? gp(Math.round(n)) : (Math.round(n * 10) / 10).toLocaleString();
+    tbody.innerHTML = rows.map((r, i) => {
+      const shown = r.outs.filter(x => x.total > 0 || r.outs.length === 1).slice(0, 3);
+      const more = r.outs.length - shown.length;
+      return '<tr data-mmg="' + i + '"' + (r.locked ? ' class="locked-row" title="Needs ' + s.skill + ' level ' + r.level + '"' : '') + '>' +
+        '<td><a href="https://runescape.wiki/w/' + encodeURI(r.page.replace(/ /g, "_")).replace(/\?/g, "%3F") + '" target="_blank" rel="noopener">' + esc(r.name) + '</a>' +
+          (r.version ? '<span class="sub">' + esc(r.version) + '</span>' : '') + '</td>' +
+        '<td>' + r.level + '</td>' +
+        '<td>' + shown.map(x => amount(x.qty) + ' × ' + esc(x.name)).join('<br>') + (more > 0 ? '<span class="sub">+ ' + more + ' more</span>' : '') +
+          '<span class="sub">worth ' + gp(r.get) + '</span></td>' +
+        '<td>' + (r.cost ? gp(r.cost) : '—') + '</td>' +
+        '<td>' + profit(r.profit) + '</td>' +
+        (s.key === "farm" ? '<td>' + (r.run && r.mins ? r.mins + ' min' : '—') + '</td><td>' + (r.every ? esc(r.every) : '—') + '</td>' : '') +
+        '<td>' + vol(r.vol) + '</td></tr>';
+    }).join("");
+    markBest(tbody, rows.map(r => r.locked ? NaN : r.profit), rows.map(r => r.vol));
+    const lv = {};
+    MMG_SKILLS.forEach(x => { const v = document.getElementById(x.key + "Level").value; if (v) lv[x.key] = v; });
+    try { localStorage.setItem("rs3profit-mmglevels", JSON.stringify(lv)); } catch (e) {}
+  }
+  MMG_SKILLS.forEach(s => document.getElementById(s.key + "Level").addEventListener("input", () => { renderMmgSkill(s); renderBest(); }));
+  function mmgBestChoices(add) {
+    MMG_SKILLS.filter(s => s.key !== "farm").forEach(s => (mmgRowsData[s.skill] || []).forEach((r, i) => {
+      if (r.locked || r.run || !r.main || !(r.main.qty > 0)) return;
+      add({ icon: s.icon, skill: s.skill, name: r.name, how: r.version, sold: priceEntry(r.main.name) ? r.main.name : null,
+            rawHour: r.profit, vol: r.vol, perHour: r.main.qty, each: r.profit / r.main.qty,
+            canMake: 0, bankProfit: NaN, spendHour: r.cost,
+            buys: r.ins.filter(x => priceEntry(x.name)).map(x => ({ name: x.name, n: x.qty })),
+            go: () => {
+              const panel = document.getElementById(s.key + "Rows").closest(".panel");
+              if (panel.classList.contains("folded")) setFolded(panel, false);
+              const tr = document.querySelector("#" + s.key + 'Rows tr[data-mmg="' + i + '"]');
+              (tr || panel).scrollIntoView({ behavior: "smooth", block: "center" });
+              if (tr) { tr.classList.add("flash-row"); setTimeout(() => tr.classList.remove("flash-row"), 2000); }
+            } });
+    }));
+  }
+
   function renderAll() {
     renderPotions();
     renderSmithing();
@@ -6185,11 +6639,13 @@
     renderDivination();
     renderMakeIdeas();
     renderSellWatch();
+    if (typeof renderBankItems === "function") renderBankItems();
     fillBatchProducts();
     if (!document.getElementById("tabLog").hidden) renderLog();
     renderRunes();
     renderOres();
     renderFish();
+    renderMmg();
     renderBest();
   }
 
@@ -6200,6 +6656,31 @@
   // things whose price fell 10% or more this week. If an hour's worth is more
   // than sells in a day, only the part that would sell counts.
   let bestChoices = [];
+  let slowChoices = [];   // the 🐢 slow movers shown (for their Plan it buttons)
+  const openCards = new Set();   // cards opened to show details (kept while the lists redraw)
+  let slowOpen = false;
+  // Skill tabs: as many across as fit (about 110px each, 80px on a phone), then evened out so
+  // the last row isn't left with a single tab (e.g. 9 tabs → 5 + 4, not 8 + 1)
+  function fitBestTabs() {
+    const bar = document.querySelector("#bestOut .best-tabs");
+    if (!bar) return;
+    const n = bar.children.length, w = bar.clientWidth;
+    if (!n || !w) return;
+    const maxCols = Math.max(1, Math.min(n, Math.floor((w + 6) / (w < 480 ? 86 : 116))));   // smaller tabs on a phone
+    let cols = maxCols;
+    for (let rows = Math.ceil(n / maxCols); rows <= n; rows++) {
+      const c = Math.ceil(n / rows), last = n - (rows - 1) * c;
+      if (rows === 1 || last * 2 >= c) { cols = c; break; }
+    }
+    bar.style.setProperty("--tab-cols", cols);
+  }
+  if (window.ResizeObserver) {
+    let lastW = 0;
+    new ResizeObserver(entries => {
+      const w = Math.round(entries[0].contentRect.width);
+      if (w !== lastW) { lastW = w; fitBestTabs(); }
+    }).observe(document.getElementById("bestOut"));
+  }   // is the 🐢 Slow movers list opened? (starts closed; kept while the list redraws)
   // Which tab is showing: "Overall" or a skill name (remembered in this browser)
   let bestTab = "Overall";
   try { bestTab = localStorage.getItem("rs3profit-besttab") || "Overall"; } catch (e) {}
@@ -6212,15 +6693,103 @@
     const then = trendBase(name);
     return then ? (guidePrice(name) - then) / then * 100 : NaN;
   }
+  // "12m", "1.5M", "250k", "3b", "40,000" → a number of gp (NaN if empty or not a number)
+  function parseGpAmount(text) {
+    const m = String(text || "").trim().toLowerCase().replace(/,/g, "").match(/^(\d+(?:\.\d+)?)\s*([kmb]?)$/);
+    if (!m) return NaN;
+    return Number(m[1]) * ({ "": 1, k: 1e3, m: 1e6, b: 1e9 })[m[2]];
+  }
+  function bestBudget() {
+    const box = document.getElementById("bestBudget");
+    return box ? parseGpAmount(box.value) : NaN;
+  }
+  // The GE items a potion recipe really buys, for one make: follows "make it
+  // yourself" steps down to what you'd buy. Adds { name, n } to list.
+  function potionBuys(key, units, list, depth = 0) {
+    const way = cheapest(key);
+    if (way.how === "make" && way.recipe && depth < 6) {
+      const makes = units / (way.recipe.out || 1);
+      matsOf(way.recipe).forEach(m => potionBuys(m.key, m.units * makes, list, depth + 1));
+    } else {
+      const bo = buyOption(key);
+      list.push({ name: bo.name, n: units / bo.size });
+    }
+    return list;
+  }
+  // The same for a Smithing input (bars, the item below, …)
+  function smithBuys(name, count, list, depth = 0) {
+    const way = smithInputCost(name);
+    if (way.how === "make" && way.recipe && depth < 6) {
+      const makes = count / (way.recipe.out || 1);
+      way.recipe.mats.forEach(m => smithBuys(m.name, m.count * makes, list, depth + 1));
+    } else if (way.how === "buy") list.push({ name, n: count });
+    return list;
+  }
+  // [{ name, n }] for one make → per hour, with repeats added together
+  function perHourBuys(list, makesPerHour) {
+    const total = {};
+    list.forEach(b => { total[b.name] = (total[b.name] || 0) + b.n * makesPerHour; });
+    return Object.entries(total).map(([name, n]) => ({ name, n }));
+  }
+  // Every table asks for a redraw of this when it changes; drawing it once
+  // once after they finish (instead of after each table) keeps the page quick while loading
+  let bestQueued = false;
   function renderBest() {
+    if (bestQueued) return;
+    bestQueued = true;
+    setTimeout(() => { bestQueued = false; drawBest(); }, 0);
+  }
+  let bestDrawnLive = false;   // drawn once with today's prices? (until then, placeholder cards)
+  function drawBest() {
     const out = document.getElementById("bestOut");
     if (!out) return;
+    // While the first prices and recipes load, show placeholder cards rather
+    // than a half-worked-out list that jumps about a second later
+    const loadingNow = !livePricesDone || document.getElementById("refreshBtn").disabled;
+    if (loadingNow && !bestDrawnLive) {
+      out.innerHTML = '<p class="status">⏳ Working out today\'s best…</p><ol class="best-cards" aria-hidden="true">' +
+        '<li class="best-card skel"></li>'.repeat(6) + '</ol>';
+      return;
+    }
+    if (!loadingNow) bestDrawnLive = true;
     const all = [];
+    const slowAll = [];   // 🐢 slow movers: trade too little for the top 5, but can add up over a week
+    const budget = bestBudget();
+    let overBudget = 0;
     const add = (c) => {
-      if (!(c.rawHour > 0) || !(c.vol >= MIN_VOLUME)) return;
-      // Only what sells in a day counts, if an hour makes more than that
-      c.hour = c.perHour > c.vol ? c.rawHour * c.vol / c.perHour : c.rawHour;
+      if (!(c.rawHour > 0)) return;
+      // Ingredients bought on the GE: each must trade 100+ a day, and an
+      // hour's worth only counts as far as a day's trades of each go
+      const buys = (c.buys || []).filter(b => b.n > 0);
+      const thin = !(c.vol >= MIN_VOLUME) || buys.some(b => !(volume(b.name) >= MIN_VOLUME));
+      let frac = c.perHour > (c.vol || 0) ? (c.vol || 0) / c.perHour : 1;   // only what sells in a day counts
+      c.limit = frac < 1 ? "sell" : null;
+      buys.forEach(b => {
+        const f = (volume(b.name) || 0) / b.n;
+        if (f < frac) { frac = f; c.limit = "buy"; c.short = { name: b.name, vol: volume(b.name) || 0 }; }
+      });
+      c.hour = c.rawHour * frac;
+      // Money needed to start: the ingredients for the hour that's counted
+      c.startCost = c.spendHour > 0 ? c.spendHour * frac : 0;
+      // A day's worth: as many as sell in a day (and as the ingredients allow), however long that takes
+      if (c.perHour > 0) {
+        let units = c.vol || 0;
+        c.dayShort = null;
+        buys.forEach(b => {
+          const u = (volume(b.name) || 0) / (b.n / c.perHour);
+          if (u < units) { units = u; c.dayShort = { name: b.name, vol: volume(b.name) || 0 }; }
+        });
+        c.dayUnits = units;
+        c.dayProfit = units * c.rawHour / c.perHour;
+        c.dayHours = units / c.perHour;
+        c.dayCost = c.spendHour > 0 ? c.spendHour * c.dayHours : 0;
+      }
       c.falling = trendPct(c.sold) <= -10;
+      // Slow movers: too few trade for the top 5, or a day's trades take under an hour to make
+      if (c.dayUnits >= 1 && c.dayProfit > 0 && (thin || c.dayHours < 1) &&
+          (isNaN(budget) || c.dayCost <= budget)) slowAll.push(c);
+      if (thin) return;
+      if (!isNaN(budget) && c.startCost > budget) { overBudget++; return; }
       all.push(c);
     };
     potionRowsData.filter(x => !x.locked).forEach(x => {
@@ -6229,6 +6798,7 @@
             sold: opt && opt.name, rawHour: x.hourProfit, vol: x.best.vol,
             perHour: x.perHour * x.r.out / soldSize(x), each: x.hourProfit / (x.perHour * x.r.out / soldSize(x)),
             canMake: x.canMake ? x.canMake * x.r.out / soldSize(x) : 0, bankProfit: x.bankProfit, spendHour: x.cost * x.perHour,
+            buys: perHourBuys(matsOf(x.r).reduce((list, m) => potionBuys(m.key, m.units, list), []), x.perHour),
             go: () => {
               choosePlan(x.r.id);
               document.getElementById("planQty").value = x.canMake || Math.max(1, Math.round(x.perHour));
@@ -6241,6 +6811,7 @@
       add({ icon: "⚒", skill: "Smithing", name: x.r.product, how: "", sold: x.r.product, rawHour: x.hour, vol: x.vol,
             perHour: 3600 / x.seconds * x.r.out, each: x.each / x.r.out,
             canMake: x.canMake ? x.canMake * x.r.out : 0, bankProfit: x.bankProfit, spendHour: x.cost * 3600 / x.seconds,
+            buys: perHourBuys(x.r.mats.reduce((list, m) => smithBuys(m.name, m.count, list), []), 3600 / x.seconds),
             go: () => {
               document.getElementById("smithList").open = true;
               smithOffer = x.r.id; showSmithOffer();
@@ -6253,6 +6824,9 @@
             how: r.tier ? "from the tier below" : "", sold: r.piece === "Full set" ? (r.soldAsSet ? r.name : null) : r.name,
             rawHour: r.hour, vol: r.vol, perHour: 3600 / r.seconds, each: r.profit,
             canMake: r.canMake || 0, bankProfit: r.canMake ? r.canMake * r.profit : NaN, spendHour: r.cost * 3600 / r.seconds,
+            buys: !r.tier ? [] : r.piece !== "Full set" ? [{ name: starName(r.piece, r.tier - 1), n: 3600 / r.seconds }]
+              : r.boughtAsSet ? [{ name: starSetName(r.tier - 1), n: 3600 / r.seconds }]
+              : Object.keys(STARBLOOM).map(p => ({ name: starName(p, r.tier - 1), n: 3600 / r.seconds })),
             go: () => {
               starPick = r.piece + "|" + r.tier; saveSettings(); renderStarPlan();
               const box = document.getElementById("starPlanBox"); box.open = true;
@@ -6263,6 +6837,10 @@
       add({ icon: "🕯️", skill: "Firemaking", name: r.x.product, how: startLabel(r.x, r.start), sold: r.x.product,
             rawHour: r.hour, vol: r.vol, perHour: r.perHour, each: r.each,
             canMake: r.canMake || 0, bankProfit: r.bankProfit, spendHour: r.cost * r.perHour,
+            buys: perHourBuys(r.start === "logs" ? [{ name: r.x.logs, n: 2 }, { name: r.x.ashes, n: 2 }]
+                              : r.start === "wooden" ? [{ name: r.x.wooden, n: 1 }, { name: r.x.ashes, n: 2 }]
+                              : [{ name: r.x.ashy, n: 1 }], r.perHour / (document.getElementById("incenseMakes").checked ? 1.1 : 1))
+              .concat(perHourBuys(potionBuys(itemKey(r.x.herb), 1, []), r.perHour / (document.getElementById("incenseMakes").checked ? 1.1 : 1))),
             go: () => {
               const box = document.getElementById("incenseList"); box.open = true;
               incenseOffer = r.x.product; showIncenseOffer();
@@ -6275,6 +6853,7 @@
       add({ icon: "💍", skill: "Crafting", name: x.r.product, how: x.ways.some(w => w.way.how === "cut") ? "cutting the gems yourself" : "",
             sold: x.r.product, rawHour: x.hour, vol: x.vol, perHour: x.perHour, each: x.each / x.r.out,
             canMake: x.canMake ? x.canMake * x.r.out : 0, bankProfit: x.bankProfit, spendHour: x.cost * 3600 / x.seconds,
+            buys: perHourBuys(x.ways.map(({ m, way }) => ({ name: way.how === "cut" ? way.item : m.name, n: m.count })), 3600 / x.seconds),
             go: () => {
               const box = document.getElementById("jewelList"); box.open = true;
               jewelOffer = x.r.id; showJewelOffer();
@@ -6288,6 +6867,9 @@
       add({ icon: "🔮", skill: "Magic", name: x.e.product, how: x.way === "make" ? "making the " + x.e.base.toLowerCase() + " yourself" : "buying the " + x.e.base.toLowerCase(),
             sold: x.e.product, rawHour: u.hour, vol: x.vol, perHour: u.perHour, each: u.each,
             canMake: 0, bankProfit: NaN, spendHour: u.cost * u.perHour,
+            buys: perHourBuys(x.runes.map(r => ({ name: r.name, n: r.count })).concat(x.way === "make"
+              ? x.make.j.ways.map(({ m, way }) => ({ name: way.how === "cut" ? way.item : m.name, n: m.count }))
+              : [{ name: x.e.base, n: 1 }]), u.perHour),
             go: () => {
               const box = document.getElementById("enchantList"); box.open = true;
               enchantOffer = x.e.id; showEnchantOffer();
@@ -6299,6 +6881,7 @@
     [["fletch", "🏹", "Fletching"], ["cook", "🍲", "Cooking"], ["craft", "🪡", "Crafting"], ["cons", "🪑", "Construction"]].forEach(([key, icon, skill]) => (recipeTableRows[key] || []).forEach((x, i) => {
       add({ icon, skill, name: x.r.product, how: x.r.how, sold: x.r.product, rawHour: x.hour, vol: x.vol,
             perHour: x.perHour, each: x.each, canMake: 0, bankProfit: NaN, spendHour: x.cost * x.perHour,
+            buys: perHourBuys(x.r.mats.map(m => ({ name: m.name, n: m.count })), x.perHour / (x.r.out || 1)),
             go: () => {
               const box = document.getElementById(key + "List"); box.open = true;
               const tr = document.querySelectorAll("#" + key + "Rows tr")[i];
@@ -6306,6 +6889,7 @@
               if (tr) { tr.classList.add("flash-row"); setTimeout(() => tr.classList.remove("flash-row"), 2000); }
             } });
     }));
+    mmgBestChoices(add);
     spotRowsData.forEach(r => {
       // (fishing: capped by the spot's best-paying fish — how many of it you catch vs how many sell)
       add({ icon: "🐟", skill: "Fishing", name: r.label, how: r.tool, sold: null, rawHour: r.gpHour, vol: r.vol,
@@ -6316,8 +6900,10 @@
     all.sort((a, b) => b.hour - a.hour);
     const good = all.filter(c => !c.falling);
     if (!good.length) {
-      bestChoices = [];
-      out.innerHTML = '<p class="status">' + (Object.keys(prices).length ? "Nothing profitable found yet — check your levels in each section." : "Waiting for prices…") + '</p>';
+      bestChoices = []; slowChoices = [];
+      out.innerHTML = '<p class="status">' + (!Object.keys(prices).length ? "Waiting for prices…"
+        : overBudget ? "Nothing fits your budget yet — try a bigger amount, or leave it empty."
+        : "Nothing profitable found yet — check your levels in each section.") + '</p>';
       return;
     }
     // Tabs: "Overall", then each skill that has something worth doing (best first)
@@ -6325,31 +6911,92 @@
     good.forEach(c => { if (!skillTabs.some(t => t.skill === c.skill)) skillTabs.push({ skill: c.skill, icon: c.icon, top: c.hour }); });
     if (bestTab !== "Overall" && !skillTabs.some(t => t.skill === bestTab)) bestTab = "Overall";
     const inTab = c => bestTab === "Overall" || c.skill === bestTab;
-    const picks = good.filter(inTab).slice(0, 5);   // the top 5
+    const picks = good.filter(inTab).slice(0, 6);   // the top 6
     const falling = all.filter(c => c.falling && inTab(c) && c.hour > picks[picks.length - 1].hour).slice(0, 3);
     bestChoices = picks;
+    // 🐢 Slow movers for this tab: best gp a day first, not already in the top 5
+    const slow = slowAll.filter(c => !c.falling && inTab(c) && !picks.includes(c))
+      .sort((a, b) => b.dayProfit - a.dayProfit).slice(0, 6);
+    slowChoices = slow;
+    const dur = h => h >= 1 ? (Math.round(h * 10) / 10) + ' hours' : Math.max(1, Math.round(h * 60)) + ' min';
     const tabs = '<div class="best-tabs" role="tablist">' +
       [{ skill: "Overall", icon: "⭐", top: good[0].hour }].concat(skillTabs).map(t =>
         '<button class="best-tab' + (t.skill === bestTab ? ' current' : '') + '" role="tab" data-best-tab="' + t.skill + '"' +
         ' aria-selected="' + (t.skill === bestTab) + '">' + t.icon + ' ' + t.skill +
         '<span class="best-tab-top">' + shortGp(t.top) + '/hr</span></button>').join("") + '</div>';
-    out.innerHTML = tabs + '<ol class="best-list">' + picks.map((c, i) => '<li>' +
-        '<div><b>' + c.icon + ' ' + esc(c.name) + '</b> <span class="best-skill">' + c.skill + (c.how ? ' · ' + esc(c.how) : '') + '</span>' +
-          (c.sold ? trend(c.sold) : '') + '</div>' +
-        '<div class="best-hour">≈ ' + profit(c.hour) + ' gp an hour</div>' +
-        '<span class="sub">' + [
+    // One card: the headline on the front, the details when it's opened
+    const card = (c, i, kind) => {
+      const slowCard = kind === "slow";
+      const key = kind + "|" + c.skill + "|" + c.name + "|" + (c.how || "");
+      const open = openCards.has(key);
+      const start = slowCard ? c.dayCost : c.startCost;
+      // Thin margin on a big supply bill: how far the selling price can drop before the profit is gone
+      const margin = c.spendHour > 0 && c.rawHour > 0 ? c.rawHour / (c.rawHour + c.spendHour) : 1;
+      const risky = margin < 0.25;
+      const riskNote = risky ? '<span class="risk-note">⚠️ Thin margin: it spends about <b>' + gp(c.spendHour) + ' gp</b> an hour on supplies. ' +
+        'If ' + (c.sold ? esc(c.sold) : 'what it makes') + ' sells for just ' + Math.max(1, Math.round(margin * 100)) +
+        '% less than today, the profit is gone. Check the price before you buy in bulk.</span>' : '';
+      const details = slowCard ? [
+          '≈ ' + profit(c.dayProfit) + ' gp a day · ≈ ' + profit(c.dayProfit * 7) + ' gp a week',
+          isNaN(c.each) ? '' : profit(c.each) + ' each',
+          '~' + gp(c.vol || 0) + ' sell a day',
+          c.dayShort ? 'Only ~' + gp(c.dayShort.vol) + ' ' + esc(c.dayShort.name) + ' trade a day' : '',
+          '~' + gp(Math.floor(c.dayUnits)) + ' a day takes about ' + dur(c.dayHours) + ' to make',
+          start > 0 ? '💰 Needs about <b>' + gp(start) + ' gp</b> for a day\'s batch' : '',
+          riskNote
+        ] : [
           isNaN(c.each) ? '' : profit(c.each) + ' each',
           c.perHour ? '~' + gp(c.perHour) + (c.skill === "Fishing" ? ' caught' : ' made') + ' an hour' : '',
           '~' + gp(c.vol) + ' sell a day',
-          c.perHour > c.vol ? '<span class="low-volume">🐢 only a day\'s sales counted</span>' : '',
-          c.canMake ? '<b>your bank can make ' + gp(c.canMake) + ' now</b> (' + profit(c.bankProfit) + ')' : '',
-          c.spendHour > 0 ? '~' + gp(c.spendHour) + ' gp of ingredients an hour' : ''
-        ].filter(Boolean).join(' · ') + '</span>' +
-        '<button class="plain-btn" data-best="' + i + '">' + (c.skill === "Fishing" ? 'Show the spot →' : 'Plan it →') + '</button>' +
-      '</li>').join("") + '</ol>' +
+          c.limit === "sell" ? '<span class="low-volume">🐢 Only a day\'s sales are counted</span>' : '',
+          c.limit === "buy" ? '<span class="low-volume">🐢 Only ~' + gp(c.short.vol) + ' ' + esc(c.short.name) + ' trade a day, so only that many are counted</span>' : '',
+          start > 0 ? '💰 Needs about <b>' + gp(start) + ' gp</b> to start (the ingredients for that hour)' : '',
+          c.canMake ? '<b>Your bank can make ' + gp(c.canMake) + ' now</b> (' + profit(c.bankProfit) + ')' : '',
+          riskNote
+        ];
+      return '<li class="best-card' + (open ? ' open' : '') + '">' +
+        '<button type="button" class="best-card-head" data-card="' + esc(key) + '" aria-expanded="' + open + '">' +
+          '<span class="best-card-icon" aria-hidden="true">' + c.icon + '<span class="best-rank">' + (i + 1) + '</span></span>' +
+          '<span class="best-card-name">' + esc(c.name) + (c.sold ? trend(c.sold) : '') + '</span>' +
+          '<span class="best-card-skill">' + c.skill + (c.how ? ' · ' + esc(c.how) : '') + '</span>' +
+          '<span class="best-card-gp">≈ ' + profit(slowCard ? c.dayProfit * 7 : c.hour) + ' <small>' + (slowCard ? 'gp a week' : 'gp an hour') + '</small></span>' +
+          '<span class="best-card-foot">' +
+            (start > 0 ? '<span class="start">💰 ' + shortGp(start) + ' to start' +
+              (risky ? ' <span class="risk-flag" title="Thin margin: see Details">⚠️</span>' : '') + '</span>' : '<span>💰 nothing to buy</span>') +
+            '<span class="best-card-more">' + (open ? 'Less ▴' : 'Details ▾') + '</span></span>' +
+        '</button>' +
+        '<div class="best-card-body"' + (open ? '' : ' hidden') + '><ul>' +
+          details.filter(Boolean).map(d => '<li>' + d + '</li>').join('') + '</ul>' +
+          '<button class="plain-btn" data-' + (slowCard ? 'slow' : 'best') + '="' + i + '">' + (c.skill === "Fishing" ? 'Show the spot →' : 'Plan it →') + '</button>' +
+        '</div></li>';
+    };
+    out.innerHTML = tabs + '<ol class="best-cards">' + picks.map((c, i) => card(c, i, "best")).join("") + '</ol>' +
       (falling.length ? '<p class="hidden-note">Left out because the price is falling: ' +
-        falling.map(c => esc(c.name) + ' (≈ ' + gp(c.hour) + ' gp an hour)').join(", ") + '.</p>' : '');
+        falling.map(c => esc(c.name) + ' (≈ ' + gp(c.hour) + ' gp an hour)').join(", ") + '.</p>' : '') +
+      (overBudget ? '<p class="hidden-note">' + gp(overBudget) + ' more left out because they need more than your budget to start.</p>' : '') +
+      (slow.length ? '<details class="slow-box" id="slowBox"' + (slowOpen ? ' open' : '') + '><summary>🐢 Slow movers ' +
+        '<span class="sub">(up to ' + profit(slow[0].dayProfit * 7) + ' gp a week)</span></summary>' +
+        '<p class="explain">These trade too slowly for the top 6, but pay well each. Make a batch, then sell it over the week. ' +
+        'A day and a week assume you sell as many as trade in a day, so you may sell fewer if others are selling too.</p>' +
+        '<ol class="best-cards">' + slow.map((c, i) => card(c, i, "slow")).join("") + '</ol></details>' : '');
+    fitBestTabs();
+    foldSummaries(good);
   }
+  // The budget box (remembered in this browser)
+  (function () {
+    const box = document.getElementById("bestBudget");
+    if (!box) return;
+    try { box.value = localStorage.getItem("rs3profit-budget") || ""; } catch (e) {}
+    box.addEventListener("input", () => {
+      try { localStorage.setItem("rs3profit-budget", box.value.trim()); } catch (e) {}
+      const bad = box.value.trim() && isNaN(bestBudget());
+      box.setAttribute("aria-invalid", bad ? "true" : "false");
+      if (!bad) renderBest();
+    });
+  })();
+  document.getElementById("bestOut").addEventListener("toggle", (e) => {
+    if (e.target.id === "slowBox") slowOpen = e.target.open;
+  }, true);
   document.getElementById("bestOut").addEventListener("click", (e) => {
     const t = e.target.closest("[data-best-tab]");
     if (t) {
@@ -6358,8 +7005,21 @@
       renderBest();
       return;
     }
+    const head = e.target.closest("[data-card]");
+    if (head) {
+      const li = head.closest(".best-card"), body = li.querySelector(".best-card-body");
+      const open = !li.classList.contains("open");
+      li.classList.toggle("open", open);
+      body.hidden = !open;
+      head.setAttribute("aria-expanded", open);
+      head.querySelector(".best-card-more").textContent = open ? "Less ▴" : "Details ▾";
+      if (open) openCards.add(head.dataset.card); else openCards.delete(head.dataset.card);
+      return;
+    }
     const b = e.target.closest("[data-best]");
-    if (b && bestChoices[b.dataset.best]) bestChoices[b.dataset.best].go();
+    const sb = e.target.closest("[data-slow]");
+    const c = b ? bestChoices[b.dataset.best] : sb ? slowChoices[sb.dataset.slow] : null;
+    if (c) { const p = panelOfChoice(c); if (p && p.classList.contains("folded")) setFolded(p, false); c.go(); }
   });
 
   // --- Jump to a section (and hide the ones you don't use) ---
@@ -6367,11 +7027,81 @@
   // "👁 Hide sections" switches the buttons to on/off switches instead;
   // what you hide is remembered in this browser.
   const JUMP_NAMES = [   // shorter names for some headings
-    [/Best thing/, "⭐ Best today"], [/What should I make/, "🛠 What to make"], [/sell watch/, "👀 Sell watch"],
+    [/Best thing/, "⭐ Best Today"], [/What should I make/, "🛠 What to make"], [/sell watch/, "👀 Sell watch"],
     [/Incense/, "🕯️ Incense"], [/Jewellery$/, "💍 Jewellery"], [/Enchanting/, "🔮 Enchanting"],
     [/Magic — Levelling/, "📈 Magic levelling"], [/Starbloom/, "🧵 Starbloom"], [/Divination/, "✨ Divination"],
     [/Flipping/, "🔁 Flipping"]
   ];
+  // --- Fold sections ---
+  // Every section on the Calculator tab (except ⭐ Best Today) folds up to its
+  // heading. They start folded; the ones you open are remembered in this browser.
+  let openSections = [];
+  try { openSections = JSON.parse(localStorage.getItem("rs3profit-open")) || []; } catch (e) {}
+  function foldPanels() { return [...document.querySelectorAll("#tabCalc > .panel")].filter(p => p.dataset.fold); }
+  function setFolded(p, folded, remember = true) {
+    p.classList.toggle("folded", folded);
+    const btn = p.querySelector(".fold-head");
+    if (btn) btn.setAttribute("aria-expanded", String(!folded));
+    if (!remember) return;
+    const key = p.dataset.fold;
+    openSections = openSections.filter(k => k !== key).concat(folded ? [] : [key]);
+    try { localStorage.setItem("rs3profit-open", JSON.stringify(openSections)); } catch (e) {}
+  }
+  function unfoldAround(el) {   // open the section holding el (before scrolling to it)
+    const p = el && el.closest && el.closest("#tabCalc > .panel.folded");
+    if (p) setFolded(p, false);
+  }
+  (function setupFolds() {
+    document.querySelectorAll("#tabCalc > .panel").forEach(p => {
+      const h = p.querySelector(":scope > h2");
+      if (!h || p.id === "bestBox") return;
+      const key = h.textContent.trim();
+      p.dataset.fold = key;
+      // Heading row: the heading (as a button) and a short summary
+      const row = document.createElement("div"); row.className = "fold-row";
+      const btn = document.createElement("button"); btn.type = "button"; btn.className = "fold-head";
+      while (h.firstChild) btn.appendChild(h.firstChild);
+      h.appendChild(btn);
+      p.insertBefore(row, h); row.appendChild(h);
+      const sum = document.createElement("span"); sum.className = "fold-sum"; row.appendChild(sum);
+      // Everything under the heading goes in the part that folds away
+      const body = document.createElement("div"); body.className = "fold-body";
+      while (row.nextSibling) body.appendChild(row.nextSibling);
+      p.appendChild(body);
+      btn.setAttribute("aria-controls", body.id = "fold-" + Math.random().toString(36).slice(2, 8));
+      btn.addEventListener("click", () => setFolded(p, !p.classList.contains("folded")));
+      setFolded(p, !openSections.includes(key), false);
+    });
+    // "Open all / Close all", above the first section after ⭐ Best Today
+    const first = foldPanels()[0];
+    if (first) {
+      const bar = document.createElement("div"); bar.className = "fold-all";
+      bar.innerHTML = '<button type="button" class="plain-btn" data-fold-all="open">▾ Open all sections</button>' +
+                      '<button type="button" class="plain-btn" data-fold-all="close">▸ Close all</button>';
+      first.parentNode.insertBefore(bar, first);
+      bar.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-fold-all]");
+        if (b) foldPanels().forEach(p => setFolded(p, b.dataset.foldAll === "close"));
+      });
+    }
+  })();
+  // The summary on a section's heading: its best thing an hour (from ⭐ Best Today's list)
+  const FOLD_SOURCES = { "🧪": "potionRows", "⚒": "smithRows", "🧵": "starRows", "🕯️": "incenseRows", "💍": "jewelRows",
+                         "🔮": "enchantRows", "🏹": "fletchRows", "🍲": "cookRows", "🪡": "craftRows", "🪑": "consRows", "🐟": "spotRows",
+                         "🪓": "wcRows", "🐾": "huntRows", "🏺": "arcRows" };
+  function panelOfChoice(c) {
+    const el = document.getElementById(FOLD_SOURCES[c.icon]);
+    return el && el.closest("#tabCalc > .panel");
+  }
+  function foldSummaries(list) {
+    const top = new Map();
+    list.forEach(c => { const p = panelOfChoice(c); if (p && !top.has(p)) top.set(p, c); });   // list is best first
+    foldPanels().forEach(p => {
+      const c = top.get(p), sum = p.querySelector(".fold-sum");
+      if (sum) sum.innerHTML = c ? 'Best: ' + esc(c.name) + ' <b>≈ ' + (c.hour >= 0 ? '+' : '') + gp(c.hour) + '/hr</b>' : '';
+    });
+  }
+
   let jumpEdit = false;
   let hiddenSections = [];
   try { hiddenSections = JSON.parse(localStorage.getItem("rs3profit-hidden")) || []; } catch (e) {}
@@ -6392,7 +7122,29 @@
       '<button class="jump-btn' + (jumpEdit ? ' edit' : '') + (hiddenSections.includes(s.key) ? ' off' : '') + '" data-jump="' + esc(s.key) + '"' +
         (jumpEdit ? ' title="Click to ' + (hiddenSections.includes(s.key) ? 'show' : 'hide') + ' this section"' : '') + '>' + esc(s.label) + '</button>').join("") +
       '<button class="jump-btn tool" data-jump-edit title="Choose which sections show on this page">' +
-        (jumpEdit ? '✓ Done' : '👁 Hide sections' + (hidden ? ' (' + hidden + ' hidden)' : '')) + '</button>';
+        (jumpEdit ? '✓ Done' : '⚙️ Choose sections' + (hidden ? ' (' + hidden + ' hidden)' : '')) + '</button>';
+    fitJumpBar();
+  }
+  // Section buttons: as many across as fit (about 130px each, 100px on a phone), then evened out
+  // so the last row isn't left with a lone button (same idea as fitBestTabs)
+  function fitJumpBar() {
+    const bar = document.getElementById("jumpBar");
+    const n = bar.children.length, w = bar.clientWidth;
+    if (!n || !w) return;
+    const maxCols = Math.max(1, Math.min(n, Math.floor((w + 6) / (w < 480 ? 100 : 136))));
+    let cols = maxCols;
+    for (let rows = Math.ceil(n / maxCols); rows <= n; rows++) {
+      const c = Math.ceil(n / rows), last = n - (rows - 1) * c;
+      if (rows === 1 || last * 2 >= c) { cols = c; break; }
+    }
+    bar.style.setProperty("--jump-cols", cols);
+  }
+  if (window.ResizeObserver) {
+    let lastJumpW = 0;
+    new ResizeObserver(entries => {
+      const w = Math.round(entries[0].contentRect.width);
+      if (w !== lastJumpW) { lastJumpW = w; fitJumpBar(); }
+    }).observe(document.getElementById("jumpBar"));
   }
   document.getElementById("jumpBar").addEventListener("click", e => {
     if (e.target.closest("[data-jump-edit]")) { jumpEdit = !jumpEdit; drawJumpBar(); return; }
@@ -6406,7 +7158,7 @@
       return;
     }
     const s = jumpSections().find(x => x.key === key);
-    if (s) s.p.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (s) { if (s.p.classList.contains("folded")) setFolded(s.p, false); s.p.scrollIntoView({ behavior: "smooth", block: "start" }); }
   });
   drawJumpBar();
 
@@ -6942,10 +7694,12 @@
     loadPrices();
   });
 
-  // --- Step 13: Tabs (Calculator / Batch log) ---
+  // --- Step 13: Tabs (Calculator / Production log) ---
   function showTab(name) {
     document.getElementById("tabCalc").hidden = name !== "calc";
     document.getElementById("tabLog").hidden = name !== "log";
+    document.getElementById("tabBank").hidden = name !== "bank";
+    if (name === "bank" && typeof renderBankItems === "function") { renderBankItems(); renderBankHistory(); renderSellWatch(); renderMakeIdeas(); }
     document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("current", b.dataset.tab === name));
     try { localStorage.setItem("rs3profit-tab", name); } catch (e) {}
     if (name === "log") {
@@ -6956,7 +7710,7 @@
   }
   document.querySelectorAll(".tab-btn").forEach(b => b.addEventListener("click", () => showTab(b.dataset.tab)));
 
-  // --- Step 14: The batch log ---
+  // --- Step 14: The production log ---
   // Modelled on the "Runescape Ventures" database in Notion. Each batch:
   //   { id, item, qty, skill, type, notes, started, completed, done,
   //     buys:  [{ name, need, owned, made, qty, paid }]   made = made yourself (no cost here),
@@ -6981,7 +7735,7 @@
     scheduleFolderSave();
   }
 
-  // --- The batch log in the RuneScape folder (so every computer sees it) ---
+  // --- The production log in the RuneScape folder (so every computer sees it) ---
   // The helper on this computer (the Bank App on the PC, or the Lookup Helper
   // on a laptop) keeps the log in batches.json in the RuneScape folder, and
   // OneDrive carries that file to your other computers. This browser keeps
@@ -7898,7 +8652,7 @@
         '<td' + (x.sec > 0 ? ' title="About ' + x.sec.toFixed(1) + 's a go, banking included' + (x.guess ? ' — a guess, the wiki doesn\'t give a time' : '') + '"' : '') + '>' +
           (x.hour > 0 ? (x.guess ? '≈ ' : '') + profit(x.hour) + '<span class="sub">all of it: ' + hoursText(x.times * x.sec / 3600) + '</span>' : '–') + '</td>' +
         '<td>' + vol(x.vol) + (x.made > x.vol ? '<span class="sub low-volume">🐢 more than a day\'s sales</span>' : '') + '</td>' +
-        '<td><button class="plain-btn" data-make="' + i + '" title="Adds this to the batch log, filled in from your bank">Start batch</button></td>' +
+        '<td><button class="plain-btn" data-make="' + i + '" title="Adds this to the production log, filled in from your bank">Start batch</button></td>' +
       '</tr>';
     }).join("");
     document.getElementById("makeMore").textContent = shown.length
@@ -8009,7 +8763,7 @@
       const p = priceEntry(n), key = n.toLowerCase();
       if (!p || seen.has(key)) return null;
       seen.add(key);
-      const qty = have(n), now = guidePrice(n), pct = trendPct(n), vol = volume(n);
+      const qty = have(n), now = guidePrice(n), pct = sellPct(n), vol = volume(n);
       const flags = [];
       if (pct >= 10) flags.push('<span class="profit-pos">📈 ' + Math.round(pct) + '% above usual — a good time to sell</span>');
       if (pct <= -10) flags.push('<span class="profit-neg">📉 down ' + Math.round(-pct) + '% — sell before it drops more, or hold</span>');
@@ -8019,7 +8773,8 @@
     const onlyFlagged = document.getElementById("watchFlagged").checked;
     const shown = rows.filter(x => !onlyFlagged || x.flags.length);
     const flagged = rows.filter(x => x.flags.length).length;
-    say((weekAgo ? "" : "No price history here, so only the 🐢 volume check works (the ▲▼ history is kept on your PC). ") +
+    fetchSellTrends(rows.map(x => x.n));
+    say((sellTrendsBusy ? "Fetching price history (" + sellTrendsBusy + " left)… " : "") +
       flagged + " of your top " + rows.length + " items flagged · bank count from " + niceTime(bank.saved) + ".", flagged ? "warn" : "ok");
     tbody.innerHTML = shown.map(x => '<tr>' +
       '<td style="white-space:normal">' + itemIcon(x.n) + esc(x.n) + '<span class="sub">' + gp(x.now) + ' each</span></td>' +
@@ -8032,7 +8787,7 @@
   }
   document.getElementById("watchFlagged").addEventListener("change", () => { saveSettings(); renderSellWatch(); });
 
-  // --- 📈 History charts (top of the batch log) ---
+  // --- 📈 History charts (top of the production log) ---
   // Finished batches (ticked done, or everything sold), each dated by the day
   // it finished — or its last sale, or the day it started.
   function batchFinishDay(b) {
@@ -9004,10 +9759,10 @@
   const LEVEL_BOXES = { Herblore: "herbLevel", Smithing: "smithLevel", Crafting: "craftLevel", Firemaking: "fmLevel", Magic: "magicLevel",
                         Fletching: "fletchLevel", Fishing: "fishLevel", Cooking: "cookLevel", Divination: "divLevel",
                         Construction: "consLevel", Summoning: "summLevel" };
-  const HELPER = "http://localhost:7291/";
+  Object.assign(LEVEL_BOXES, { Woodcutting: "wcLevel", Farming: "farmLevel", Hunter: "huntLevel", Archaeology: "arcLevel" });
+  const HELPER = PUBLIC_BUILD ? "https://zikxuuzemwxjcpdinblp.supabase.co/functions/v1/rs-lookup/" : "http://localhost:7291/";
 
   async function loadAccount() {
-    if (PUBLIC_BUILD) return;
     const name = document.getElementById("rsnBox").value.trim();
     const msg = document.getElementById("accountMsg");
     const say = (text, kind) => { msg.textContent = text; msg.className = "status" + (kind ? " " + kind : ""); };
@@ -9060,7 +9815,8 @@
       } else done.push("quests: couldn't read them" + (j && j.error ? " (" + j.error + ")" : "") + " — quests need a members account.");
     } catch (e) {}
     if (helperDown) {
-      say("Couldn't reach the helper on this computer — it fills these in. Double-click \"Start Bank App.bat\" " +
+      say(PUBLIC_BUILD ? "Couldn't reach the RuneScape hiscores just now. Please try again in a minute."
+        : "Couldn't reach the helper on this computer — it fills these in. Double-click \"Start Bank App.bat\" " +
           "(or \"Start Lookup Helper.bat\" on a laptop copy), then press the button again.", "warn");
       return;
     }
@@ -9075,11 +9831,11 @@
   // Show what we have straight away, then load the fish list (so we
   // know which fish to price), then load fresh prices for everything.
   loadSaved();
-  try { showTab(localStorage.getItem("rs3profit-tab") === "log" ? "log" : "calc"); } catch (e) { showTab("calc"); }
+  try { showTab(["log", "bank"].includes(localStorage.getItem("rs3profit-tab")) ? localStorage.getItem("rs3profit-tab") : "calc"); } catch (e) { showTab("calc"); }
   applyUnprofitableToggle();
   renderAll();
   Promise.all([loadFish(), loadBurnTable(), loadSpots(), loadHerblore(), loadSmithing(), loadJewellery(),
-               loadFletching(), loadCooking(), loadCrafting(), loadConstruction(), loadSummoning(), loadDivination(), wikiTicksReady]).then(loadPrices);
+               loadFletching(), loadCooking(), loadCrafting(), loadConstruction(), loadSummoning(), loadDivination(), loadMmg(), wikiTicksReady]).then(loadPrices);
   loadBank();
   syncFolder();
   loadTrends();
@@ -9162,6 +9918,271 @@
     window.addEventListener("storage", e => { if (e.key === "rs3profit-bank") loadBank(); });   // scanned in another tab
   }
   if (document.getElementById("rsnBox").value) loadAccount();
+  // 💬 Report a bug / suggest a feature
+  (function () {
+    const btn = document.getElementById("feedbackBtn"), form = document.getElementById("feedbackForm");
+    if (!btn || !form) return;
+    if (!CloudBank.ready()) { document.getElementById("feedbackBox").hidden = true; return; }
+    const msg = document.getElementById("feedbackMsg"), send = document.getElementById("feedbackSend");
+    // Esc closes it again
+    form.addEventListener("keydown", (e) => { if (e.key === "Escape") { form.hidden = true; btn.setAttribute("aria-expanded", false); btn.focus(); } });
+    btn.addEventListener("click", () => {
+      form.hidden = !form.hidden; btn.setAttribute("aria-expanded", !form.hidden);
+      if (!form.hidden) document.getElementById("feedbackText").focus();
+    });
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (document.getElementById("feedbackWebsite").value) return;   // a bot filled the hidden box
+      const text = document.getElementById("feedbackText").value.trim();
+      if (text.length < 5) { msg.textContent = "Please write a little more."; return; }
+      const kind = (form.querySelector("input[name=feedbackKind]:checked") || {}).value || "bug";
+      send.disabled = true; msg.textContent = "Sending…";
+      try {
+        await CloudBank.feedback(kind, text, document.getElementById("feedbackContact").value.trim(), document.title);
+        document.getElementById("feedbackText").value = "";
+        msg.textContent = "✓ Thanks! Sent."; msg.className = "status ok";
+      } catch (err) { msg.textContent = "⚠ Couldn't send it (" + err.message + "). Please try again later."; msg.className = "status warn"; }
+      send.disabled = false;
+    });
+  })();
+  // ❓ How to use: the tour (opens by itself the first time someone visits)
+  (function () {
+    const box = document.getElementById("tourBox");
+    if (!box || !box.showModal) return;
+    const steps = [...box.querySelectorAll(".tour-step")], dots = [...box.querySelectorAll(".tour-dots span")];
+    const back = document.getElementById("tourBack"), next = document.getElementById("tourNext");
+    let at = 0;
+    function show(n) {
+      at = Math.max(0, Math.min(steps.length - 1, n));
+      steps.forEach((s, i) => { s.hidden = i !== at; });
+      dots.forEach((d, i) => d.classList.toggle("on", i === at));
+      box.setAttribute("aria-labelledby", "tourTitle" + at);
+      back.style.visibility = at ? "visible" : "hidden";
+      next.textContent = at === steps.length - 1 ? "Start using it ✓" : "Next →";
+    }
+    function open() { show(0); box.showModal(); next.focus(); }
+    back.addEventListener("click", () => show(at - 1));
+    next.addEventListener("click", () => { if (at === steps.length - 1) box.close(); else show(at + 1); });
+    box.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight") { e.preventDefault(); if (at < steps.length - 1) show(at + 1); }
+      if (e.key === "ArrowLeft") { e.preventDefault(); show(at - 1); }
+    });
+    box.addEventListener("click", (e) => { if (e.target === box) box.close(); });   // click outside closes it
+    box.addEventListener("close", () => { try { localStorage.setItem("rs3profit-toured", "1"); } catch (e) {} });
+    document.getElementById("howtoBtn").addEventListener("click", open);
+    let seen = false;
+    try { seen = !!localStorage.getItem("rs3profit-toured") || !!localStorage.getItem("rs3profit-settings"); } catch (e) {}
+    if (!seen) setTimeout(open, 600);   // first visit only (someone who already has settings saved has used it before)
+  })();
+
+  // --- Bank value history (one save per day, from bank counts) ---
+  const BH_KEY = "rs3profit-bankhistory";
+  var bankHist = [];
+  try { bankHist = JSON.parse(localStorage.getItem(BH_KEY)) || []; } catch (e) {}
+  if (!Array.isArray(bankHist)) bankHist = [];
+  const bhDay = t => { const d = new Date(t); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+  const bhDate = t => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  const bhSigned = n => (n >= 0 ? "+" : "−") + shortGp(Math.abs(n));
+  const bhCls = n => n >= 0 ? "bh-up" : "bh-down";
+  function bhSave() {
+    try { localStorage.setItem(BH_KEY, JSON.stringify(bankHist)); return true; }
+    catch (e) { const m = document.getElementById("bhMsg"); m.className = "status warn"; m.textContent = "⚠ Couldn't save the history in this browser (storage full?)."; return false; }
+  }
+  function bhPut(snap) {   // one per day; the later one wins
+    const day = bhDay(snap.t);
+    const i = bankHist.findIndex(h => bhDay(h.t) === day);
+    if (i >= 0) { if (Date.parse(bankHist[i].t) > Date.parse(snap.t)) return false; bankHist[i] = snap; }
+    else bankHist.push(snap);
+    bankHist.sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
+    return true;
+  }
+  // Called after a bank count arrives: value it at today's prices and save it for its day
+  var bhBusy = false;
+  async function recordBankValue(tries) {
+    if (!bank || !bank.items || bhBusy) return;
+    const t = bank.saved && !isNaN(Date.parse(bank.saved)) ? new Date(bank.saved).toISOString() : new Date().toISOString();
+    const same = bankHist.find(h => bhDay(h.t) === bhDay(t));
+    if (same && Date.parse(same.t) >= Date.parse(t)) { renderBankHistory(); return; }
+    // Values are today's prices, so only save counts made today (older ones would be priced wrong)
+    if (bhDay(t) !== bhDay(Date.now())) { renderBankHistory(); return; }
+    if (!Object.keys(prices).length) { if ((tries || 0) < 30) setTimeout(() => recordBankValue((tries || 0) + 1), 2000); return; }
+    bhBusy = true;
+    try {
+      const names = Object.keys(bank.items).filter(n => !/^coins$/i.test(n));
+      await priceMakeItems(names);
+      const snap = { t, total: 0, items: {} };
+      Object.entries(bank.items).forEach(([name, qty]) => {
+        const each = /^coins$/i.test(name) ? 1 : guidePrice(name);
+        const price = isNaN(each) ? null : each;
+        snap.items[name] = [qty, price];
+        if (price !== null) snap.total += qty * price;
+      });
+      snap.total = Math.round(snap.total);
+      if (bhPut(snap) && bhSave()) {
+        const m = document.getElementById("bhMsg");
+        m.className = "status ok";
+        m.textContent = "✓ Saved today's value: " + shortGp(snap.total) + " gp (" + Object.keys(snap.items).length + " items).";
+      }
+    } finally { bhBusy = false; }
+    renderBankHistory();
+  }
+  function renderBankHistory() {
+    const chart = document.getElementById("bhChart"), movers = document.getElementById("bhMovers"), list = document.getElementById("bhList");
+    if (!chart) return;
+    chart.innerHTML = movers.innerHTML = list.innerHTML = "";
+    if (!bankHist.length) { list.innerHTML = '<p class="status">No saved values yet. Bring a bank count here (🏦 at the top) and today\'s value is saved.</p>'; return; }
+    if (bankHist.length >= 2) {
+      const W = Math.max(300, Math.round(chart.clientWidth || 600)), H = 160, padL = 8, padR = 8, padT = 10, padB = 20;
+      const totals = bankHist.map(h => h.total), lo = Math.min(...totals), hi = Math.max(...totals), span = hi - lo || 1;
+      const t0 = Date.parse(bankHist[0].t), t1 = Date.parse(bankHist[bankHist.length - 1].t), ts = t1 - t0 || 1;
+      const pts = bankHist.map(h => [padL + (Date.parse(h.t) - t0) / ts * (W - padL - padR), padT + (1 - (h.total - lo) / span) * (H - padT - padB)]);
+      chart.innerHTML = '<svg class="bh-chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Bank value over time">' +
+        '<polyline fill="none" stroke="var(--gold)" stroke-width="2" points="' + pts.map(p => p.join(",")).join(" ") + '"/>' +
+        pts.map((p, i) => '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="3.5" fill="var(--gold)"><title>' + esc(bhDate(bankHist[i].t) + ": " + shortGp(bankHist[i].total) + " gp") + '</title></circle>').join("") +
+        '<text x="' + padL + '" y="' + (H - 5) + '" fill="var(--muted)" font-size="11">' + esc(bhDate(bankHist[0].t)) + '</text>' +
+        '<text x="' + (W - padR) + '" y="' + (H - 5) + '" fill="var(--muted)" font-size="11" text-anchor="end">' + esc(bhDate(bankHist[bankHist.length - 1].t)) + '</text></svg>' +
+        '<p class="status" style="margin:2px 0 0">Highest ' + shortGp(hi) + ' gp · lowest ' + shortGp(lo) + ' gp</p>';
+      // What changed between the last two saves, split into items gained/used and price moves
+      const a = bankHist[bankHist.length - 2], b = bankHist[bankHist.length - 1];
+      const rows = []; let fromItems = 0, fromPrices = 0;
+      new Set([...Object.keys(a.items), ...Object.keys(b.items)]).forEach(name => {
+        const [q0, p0] = a.items[name] || [0, null], [q1, p1] = b.items[name] || [0, null];
+        const pNow = p1 ?? p0 ?? 0, pThen = p0 ?? p1 ?? 0;
+        const byQty = (q1 - q0) * pNow, byPrice = q0 * (pNow - pThen);
+        fromItems += byQty; fromPrices += byPrice;
+        if (byQty || byPrice) rows.push({ name, q0, q1, pThen, pNow, change: byQty + byPrice });
+      });
+      rows.sort((x, y) => Math.abs(y.change) - Math.abs(x.change));
+      const diff = fromItems + fromPrices, top = rows.slice(0, 10);
+      movers.innerHTML = '<p class="status" style="margin-top:8px">Since ' + esc(bhDate(a.t)) + ': <b class="' + bhCls(diff) + '">' + bhSigned(diff) +
+        ' gp</b> (items gained or used <span class="' + bhCls(fromItems) + '">' + bhSigned(fromItems) + '</span>, price changes <span class="' +
+        bhCls(fromPrices) + '">' + bhSigned(fromPrices) + '</span>)</p>' +
+        (top.length ? '<div class="table-wrap"><table><thead><tr><th>Biggest changes</th><th>Why</th><th>Change</th></tr></thead><tbody>' +
+          top.map(r => {
+            const why = [];
+            if (r.q1 !== r.q0) why.push((r.q1 > r.q0 ? "+" : "−") + gp(Math.abs(r.q1 - r.q0)) + (r.q1 === 0 ? " (all gone)" : r.q0 === 0 ? " (new)" : ""));
+            if (r.pThen && r.pNow !== r.pThen) why.push("price " + (r.pNow > r.pThen ? "+" : "−") + Math.abs((r.pNow - r.pThen) / r.pThen * 100).toFixed(1) + "%");
+            return '<tr><td>' + esc(r.name) + '</td><td>' + esc(why.join(", ")) + '</td><td class="' + bhCls(r.change) + '">' + bhSigned(r.change) + '</td></tr>';
+          }).join("") + '</tbody></table></div>' : "");
+    }
+    list.className = "bh-list";
+    bankHist.slice().reverse().forEach(h => {
+      const d = document.createElement("span"); d.textContent = bhDate(h.t);
+      const n = document.createElement("span"); n.className = "muted"; n.textContent = Object.keys(h.items).length + " items" + (h.from === "bankvaluer" ? " (Bank Valuer)" : "");
+      const v = document.createElement("b"); v.textContent = shortGp(h.total) + " gp";
+      const x = document.createElement("button"); x.className = "plain-btn"; x.textContent = "✕"; x.title = "Remove this save (click twice)";
+      let armed = null;
+      x.addEventListener("click", () => {
+        if (!armed) { x.textContent = "Remove?"; armed = setTimeout(() => { x.textContent = "✕"; armed = null; }, 4000); return; }
+        clearTimeout(armed);
+        bankHist = bankHist.filter(y => y !== h); bhSave(); renderBankHistory();
+      });
+      list.append(d, n, v, x);
+    });
+  }
+  document.getElementById("bhImportBtn").addEventListener("click", () => document.getElementById("bhImportFile").click());
+  document.getElementById("bhImportFile").addEventListener("change", async e => {
+    const f = e.target.files[0]; e.target.value = "";
+    const m = document.getElementById("bhMsg");
+    if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      // A Bank Valuer catalogue file, or one of this page's backups that has a history in it
+      let list = Array.isArray(data.history) ? data.history : null;
+      if (!list && data.app === "rs3-pages-backup" && data.data && data.data[BH_KEY]) list = JSON.parse(data.data[BH_KEY]);
+      if (!list) throw new Error("no history");
+      let added = 0;
+      list.forEach(h => {
+        if (!h || isNaN(Date.parse(h.t)) || typeof h.items !== "object" || !isFinite(h.total)) return;
+        const items = {};
+        Object.entries(h.items).forEach(([n, v]) => { if (Array.isArray(v)) items[String(n).slice(0, 120)] = [Number(v[0]) || 0, v[1] === null || v[1] === undefined ? null : Number(v[1])]; });
+        if (bhPut({ t: new Date(h.t).toISOString(), total: Math.round(h.total), items, from: h.from || "bankvaluer" })) added++;
+      });
+      bhSave(); renderBankHistory();
+      m.className = "status ok"; m.textContent = "✓ Imported " + added + " day" + (added === 1 ? "" : "s") + " of history.";
+    } catch (err) {
+      m.className = "status warn"; m.textContent = "That file has no value history in it. In the Bank Valuer, press 💾 Save catalogue and pick that file.";
+    }
+  });
+  renderBankHistory();
+
+  // --- 👀 Sell watch price history: 30-day average from the wiki's price service (one item per request) ---
+  const ST_KEY = "rs3profit-selltrend";
+  var sellTrends = { day: "", data: {} };
+  try { const v = JSON.parse(localStorage.getItem(ST_KEY)); if (v && v.day === bhDay(Date.now())) sellTrends = v; } catch (e) {}
+  sellTrends.day = bhDay(Date.now());
+  var sellTrendsBusy = 0;
+  function sellPct(name) {
+    const t = sellTrends && sellTrends.data[name];
+    if (t && t.avg30) return (guidePrice(name) - t.avg30) / t.avg30 * 100;
+    return trendPct(name);
+  }
+  var sellQueue = [];
+  function fetchSellTrends(names) {
+    if (!sellTrends) return;
+    const want = names.filter(n => !(n in sellTrends.data) && !sellQueue.includes(n));
+    if (!want.length) return;
+    sellQueue.push(...want);
+    sellTrendsBusy = sellQueue.length;
+    if (sellQueue.length === want.length) sellNext();
+  }
+  async function sellNext() {
+    const name = sellQueue[0];
+    if (!name) { sellTrendsBusy = 0; return; }
+    try {
+      const r = await fetch("https://api.weirdgloop.org/exchange/history/rs/last90d?name=" + encodeURIComponent(name));
+      const list = r.ok ? (await r.json())[name] : null;
+      const cut = Date.now() - 30 * 86400000;
+      const recent = Array.isArray(list) ? list.filter(x => x && x.timestamp >= cut && x.price > 0) : [];
+      sellTrends.data[name] = recent.length ? { avg30: recent.reduce((a, x) => a + x.price, 0) / recent.length } : null;
+    } catch (e) { sellTrends.data[name] = null; }
+    try { localStorage.setItem(ST_KEY, JSON.stringify(sellTrends)); } catch (e) {}
+    sellQueue.shift();
+    sellTrendsBusy = sellQueue.length;
+    if (!sellQueue.length || sellQueue.length % 5 === 0) renderSellWatch();
+    if (sellQueue.length) setTimeout(sellNext, 150);
+  }
+
+  // --- 🏦 Your bank: item values ---
+  var biAll = false;
+  function renderBankItems() {
+    const tbody = document.getElementById("biRows"), status = document.getElementById("biStatus");
+    if (!tbody) return;
+    const say = (t, k) => { status.textContent = t; status.className = "status" + (k ? " " + k : ""); };
+    if (!bank) { tbody.innerHTML = ""; say("🏦 Bring a bank count here (🏦 at the top) to see what your bank is worth.", "warn"); return; }
+    if (!Object.keys(prices).length) { say("Waiting for prices…"); return; }
+    const names = Object.keys(bank.items).filter(n => !/^coins$/i.test(n));
+    if (names.some(n => !priceEntry(n) && !makePriced.has(n))) { say("Checking prices for your bank…"); priceMakeItems(names).then(renderBankItems); return; }
+    const find = document.getElementById("biFind").value.trim().toLowerCase();
+    const rows = Object.entries(bank.items).map(([n, q]) => {
+      const each = /^coins$/i.test(n) ? 1 : guidePrice(n);
+      return { n, q, each: isNaN(each) ? null : each, worth: isNaN(each) ? 0 : each * q };
+    }).sort((a, b) => b.worth - a.worth || a.n.localeCompare(b.n));
+    const total = rows.reduce((a, r) => a + r.worth, 0), coins = rows.filter(r => /^coins$/i.test(r.n)).reduce((a, r) => a + r.worth, 0);
+    say("Worth " + shortGp(total) + " gp" + (coins ? " (🪙 coins " + shortGp(coins) + ", 📦 items " + shortGp(total - coins) + ")" : "") +
+        " · " + rows.length + " items · bank count from " + niceTime(bank.saved) + ".", "ok");
+    const shown = rows.filter(r => !find || r.n.toLowerCase().includes(find));
+    const cut = find || biAll ? shown : shown.slice(0, 50);
+    tbody.innerHTML = cut.map(r => '<tr><td style="white-space:normal">' + itemIcon(r.n) + esc(r.n) + '</td><td>' + gp(r.q) + '</td><td>' +
+      (r.each === null ? '<span class="muted">not on GE</span>' : gp(r.each)) + '</td><td>' + (r.each === null ? '–' : gp(r.worth)) + '</td></tr>').join("") ||
+      '<tr><td colspan="4" style="text-align:center;color:var(--muted)">No items match.</td></tr>';
+    const more = document.getElementById("biMore");
+    more.hidden = !!find || biAll || shown.length <= 50;
+    more.textContent = "Show all " + shown.length;
+    // Prices still on their way (another table asked for them first)? Draw again shortly
+    const missing = names.filter(n => !priceEntry(n)).length;
+    if (missing && biRetry < 6) { biRetry++; setTimeout(renderBankItems, 3000); } else if (!missing) biRetry = 0;
+  }
+  var biRetry = 0;
+  document.getElementById("biFind").addEventListener("input", renderBankItems);
+  document.getElementById("biMore").addEventListener("click", () => { biAll = true; renderBankItems(); });
+  renderBankItems();
+  // Redraw the chart at its real width (it's drawn while the section may still be folded away)
+  if (window.ResizeObserver) {
+    let lastW = 0;
+    new ResizeObserver(es => { const w = Math.round(es[0].contentRect.width); if (w && Math.abs(w - lastW) > 20) { lastW = w; renderBankHistory(); } })
+      .observe(document.getElementById("bhChart"));
+  }
 </script>
 </body>
 </html>
