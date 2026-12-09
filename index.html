@@ -364,6 +364,54 @@
   .plan-totals .plan-profit { border-color: var(--gold); }
   .plan-totals .plan-profit b { font-size: 1.3rem; }
 
+  .gear-styles { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 10px; }
+  .gear-style-btn { background: var(--input-bg); border: 1px solid var(--panel-edge); border-radius: 8px; color: var(--muted); font: inherit; font-weight: bold; padding: 6px 14px; cursor: pointer; }
+  .gear-style-btn:hover { color: var(--gold); border-color: var(--gold); }
+  .gear-style-btn.current { color: #1b1712; background: var(--gold); border-color: var(--gold); }
+  .gear-styles img { width: 18px; height: 18px; vertical-align: -3px; }
+  .gear-levels label { white-space: nowrap; }
+  .gear-levels input.gear-typed { border-color: var(--gold); }
+  .gear-item { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .gear-item img { width: 28px; height: 28px; object-fit: contain; }
+  .gear-item a { color: var(--text); }
+  .gear-tag { font-size: .75rem; color: var(--orange); border: 1px solid var(--panel-edge); border-radius: 8px; padding: 0 5px; white-space: nowrap; }
+  .gear-hint { color: var(--muted); font-size: .82rem; margin-top: 4px; }
+  .gear-hint .gear-item img { width: 20px; height: 20px; }
+  .gear-hint .gear-item a { color: var(--muted); }
+  .gear-table td, .gear-table th { text-align: left; vertical-align: middle; }
+  .gear-gain { font-size: .85rem; line-height: 1.45; white-space: nowrap; }
+  .gear-value { color: var(--gold); margin-top: 2px; }
+  .doll-wrap { display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-start; }
+  .doll { display: grid; grid-template-columns: repeat(3, 64px); gap: 8px; padding: 14px; background: var(--input-bg); border: 1px solid var(--panel-edge); border-radius: 12px; width: max-content; }
+  .doll-blank { width: 64px; height: 64px; }
+  .doll-slot { position: relative; width: 64px; height: 64px; display: flex; align-items: center; justify-content: center; background: #231d15; border: 2px solid var(--panel-edge); border-radius: 8px; cursor: pointer; padding: 0; font: inherit; }
+  .doll-slot img { width: 44px; height: 44px; object-fit: contain; }
+  .doll-slot:hover { border-color: var(--gold-dim); }
+  .doll-slot.doll-pick { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(232,196,106,.35); }
+  .doll-slot.doll-best { border-color: #3c7a3f; }
+  .doll-slot.doll-pick.doll-best { border-color: var(--gold); }
+  .doll-slot.doll-off { opacity: .35; cursor: default; }
+  .doll-name { color: var(--muted); font-size: .7rem; text-align: center; line-height: 1.1; }
+  .doll-mark { position: absolute; right: 2px; top: 0; font-size: .8rem; font-weight: bold; }
+  .doll-ok { color: var(--green); }
+  .doll-upm { color: var(--gold); }
+  .doll-weapons { margin-bottom: 8px; }
+  .doll-weapons .gear-style-btn { padding: 4px 10px; font-size: .85rem; }
+  .doll-key { font-size: .8rem; margin: 6px 0 0; }
+  .doll-detail { flex: 1 1 300px; min-width: 260px; }
+  .doll-title { color: var(--gold); margin: 0 0 8px; }
+  .doll-cards { display: flex; gap: 10px; align-items: stretch; flex-wrap: wrap; }
+  .doll-card { flex: 1 1 150px; background: var(--input-bg); border: 1px solid var(--panel-edge); border-radius: 10px; padding: 8px 10px; text-align: center; }
+  .doll-card .gear-item { justify-content: center; }
+  .doll-card .gear-item img { display: none; }
+  .doll-card-h { color: var(--muted); font-size: .8rem; margin-bottom: 4px; }
+  .doll-big img { width: 56px; height: 56px; object-fit: contain; }
+  .doll-arrow { align-self: center; color: var(--gold); font-size: 1.4rem; }
+  .doll-compare { margin-top: 10px; }
+  .doll-compare .gear-gain { font-size: .95rem; white-space: normal; }
+  .gear-table tr.gear-or td { text-align: center; color: var(--muted); font-size: .8rem; padding: 2px; }
+  .gear-table tr.gear-gap td { padding: 4px; border: none; }
+  .gear-table tr.gear-w1 td:first-child, .gear-table tr.gear-w2 td:first-child { color: var(--gold); }
   /* Calculator / Production log tabs */
   .tab-bar { display: flex; gap: 6px; margin: 14px 0; border-bottom: 2px solid var(--panel-edge); }
   .tab-btn {
@@ -616,7 +664,7 @@
 
   /* Phone and iPad layout: tabs in an even row, log totals two across, wide tables as cards */
   @media (max-width: 600px) {
-    .tab-bar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .tab-bar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .tab-btn { padding: 8px 4px; font-size: .9rem; text-align: center; }
     .log-totals { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
     .log-totals > :last-child:nth-child(odd) { grid-column: 1 / -1; }
@@ -710,6 +758,7 @@
     <button class="tab-btn" id="tabBtnCalc" role="tab" data-tab="calc">💰 Calculator</button>
     <button class="tab-btn" id="tabBtnLog" role="tab" data-tab="log">📒 Production log</button>
     <button class="tab-btn" id="tabBtnBank" role="tab" data-tab="bank">🏦 My bank</button>
+    <button class="tab-btn" id="tabBtnGear" role="tab" data-tab="gear">⚔ Best equipment</button>
   </div>
 
   <div class="panel">
@@ -2000,6 +2049,67 @@
   </div><!-- end of the calculator tab -->
 
   <!-- 🏦 My bank: what's in your bank, what it's worth over time, and what to do with it -->
+  <!-- ===================== BEST EQUIPMENT TAB ===================== -->
+  <div id="tabGear" hidden>
+  <div class="panel" id="gearPanel">
+    <h2>⚔ Best equipment for your levels</h2>
+    <p class="explain">Slot by slot, the best gear your levels let you wear, whether you already own it (bank, backpack
+      and worn items from your bank count) and what it costs on the Grand Exchange. "What the upgrade gives you" compares it with the best you already have, so you can see if it's worth the gp. Levels come from
+      ↻ Update my levels at the top; type in a box to try other levels.</p>
+    <div class="gear-styles" id="gearStyle" role="tablist">
+      <button class="gear-style-btn" data-style="m"><img src="https://runescape.wiki/images/Attack-icon.png" alt="" referrerpolicy="no-referrer"> Melee</button>
+      <button class="gear-style-btn" data-style="r"><img src="https://runescape.wiki/images/Ranged-icon.png" alt="" referrerpolicy="no-referrer"> Ranged</button>
+      <button class="gear-style-btn" data-style="g"><img src="https://runescape.wiki/images/Magic-icon.png" alt="" referrerpolicy="no-referrer"> Magic</button>
+    </div>
+    <div class="settings">
+      <label for="gearArmour">Armour:</label>
+      <select id="gearArmour">
+        <option value="power">Power armour (more damage, for bossing and slayer)</option>
+        <option value="tank">Tank armour (more defence)</option>
+      </select>
+      <label for="gearBudget" title="Only suggest Grand Exchange items that cost up to this much each">Max price per item:</label>
+      <select id="gearBudget">
+        <option value="0">No limit</option>
+        <option value="1000000">1M</option>
+        <option value="5000000">5M</option>
+        <option value="10000000">10M</option>
+        <option value="25000000">25M</option>
+        <option value="50000000">50M</option>
+        <option value="100000000">100M</option>
+        <option value="250000000">250M</option>
+        <option value="500000000">500M</option>
+      </select>
+    </div>
+    <div class="settings gear-levels"><label>Attack <input type="number" id="gearLvlAttack" min="1" max="120" style="width:4.2em"></label> <label>Strength <input type="number" id="gearLvlStrength" min="1" max="120" style="width:4.2em"></label> <label>Defence <input type="number" id="gearLvlDefence" min="1" max="120" style="width:4.2em"></label> <label>Ranged <input type="number" id="gearLvlRanged" min="1" max="120" style="width:4.2em"></label> <label>Magic <input type="number" id="gearLvlMagic" min="1" max="120" style="width:4.2em"></label> <label>Prayer <input type="number" id="gearLvlPrayer" min="1" max="120" style="width:4.2em"></label> <button class="plain-btn" id="gearLvlReset" title="Forget the levels you typed and use your hiscore levels">↺ My hiscore levels</button></div>
+    <p class="status" id="gearStatus"></p>
+    <div class="gear-styles" id="gearView">
+      <button class="gear-style-btn" data-view="doll">🧍 Equipment view</button>
+      <button class="gear-style-btn" data-view="table">📋 Table view</button>
+    </div>
+    <div id="gearDollWrap">
+      <div class="doll-wrap">
+        <div>
+          <div class="gear-styles doll-weapons" id="gearWeapons">
+            <button class="gear-style-btn" data-w="dual">Main + off-hand</button>
+            <button class="gear-style-btn" data-w="2h">Two-handed</button>
+          </div>
+          <div class="doll" id="gearDoll"></div>
+          <p class="status doll-key">✓ best you can wear · ⬆ upgrade available</p>
+        </div>
+        <div class="doll-detail" id="gearDetail"></div>
+      </div>
+    </div>
+    <div class="table-wrap" id="gearTableWrap"><table class="gear-table">
+      <thead><tr><th>Slot</th><th>Best you can wear</th><th>Needs</th><th>You have</th><th>What the upgrade gives you</th><th>Upgrade cost</th></tr></thead>
+      <tbody id="gearRows"></tbody>
+    </table></div>
+    <p class="footnote">Gear stats, tiers and level requirements from the <a href="https://runescape.wiki/" target="_blank" rel="noopener">RuneScape Wiki</a>;
+      prices are GE guide prices. Quest and other unlock requirements aren't checked, so look at the item's wiki page before
+      buying. "Best" goes by tier and damage bonus, not by special effects or set bonuses. Bows and crossbows also need ammo of
+      the same tier. Necromancy isn't covered.</p>
+  </div>
+  </div>
+
   <div id="tabBank" hidden>
   <details class="privacy-note">
     <summary>🔒 What happens to your bank data</summary>
@@ -3595,6 +3705,7 @@
       await loadBankPublic();
       recordBankValue(); renderBankItems(); renderSellWatch();
       renderPotions(); renderSmithing(); renderStarbloom(); renderMakeIdeas();
+      if (typeof renderGear === "function") renderGear();
       if (!document.getElementById("tabLog").hidden) renderLog();
       return;
     }
@@ -6666,6 +6777,7 @@
   }
 
   function renderAll() {
+    if (typeof renderGear === "function") renderGear();
     renderPotions();
     renderSmithing();
     renderIncense();
@@ -7741,6 +7853,8 @@
     document.getElementById("tabCalc").hidden = name !== "calc";
     document.getElementById("tabLog").hidden = name !== "log";
     document.getElementById("tabBank").hidden = name !== "bank";
+    document.getElementById("tabGear").hidden = name !== "gear";
+    if (name === "gear" && typeof renderGear === "function") renderGear();
     if (name === "bank" && typeof renderBankItems === "function") { renderBankItems(); renderBankHistory(); renderSellWatch(); renderMakeIdeas(); }
     document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("current", b.dataset.tab === name));
     try { localStorage.setItem("rs3profit-tab", name); } catch (e) {}
@@ -9873,7 +9987,7 @@
   // Show what we have straight away, then load the fish list (so we
   // know which fish to price), then load fresh prices for everything.
   loadSaved();
-  try { showTab(["log", "bank"].includes(localStorage.getItem("rs3profit-tab")) ? localStorage.getItem("rs3profit-tab") : "calc"); } catch (e) { showTab("calc"); }
+  try { showTab(["log", "bank", "gear"].includes(localStorage.getItem("rs3profit-tab")) ? localStorage.getItem("rs3profit-tab") : "calc"); } catch (e) { showTab("calc"); }
   applyUnprofitableToggle();
   renderAll();
   Promise.all([loadFish(), loadBurnTable(), loadSpots(), loadHerblore(), loadSmithing(), loadJewellery(),
@@ -10227,9 +10341,310 @@
   }
 </script>
 <script>
+  // --- ⚔ Best equipment ---
+  // For each gear slot: the best item your levels let you wear, whether you already own it
+  // (bank + backpack + worn, from your bank count) and what it costs on the GE.
+  // Gear stats, tiers and level requirements: the RuneScape Wiki's Infobox Bonuses data,
+  // saved in gear-data.json (rows: name, class, slot, tier, type, damage, armour, str, rng, mag,
+  // prayer, degrades, ge, reqs). Prices: the wiki's GE price list.
+  const GEAR_SKILL = { A: "Attack", S: "Strength", D: "Defence", R: "Ranged", M: "Magic", P: "Prayer", H: "Constitution",
+    L: "Slayer", G: "Agility", U: "Summoning", N: "Dungeoneering", I: "Invention", Q: "Archaeology", m: "Mining",
+    s: "Smithing", c: "Crafting", f: "Fletching", w: "Woodcutting", F: "Firemaking", i: "Fishing", k: "Cooking",
+    h: "Herblore", t: "Thieving", u: "Hunter", a: "Farming", r: "Runecrafting", o: "Construction", d: "Divination", x: "Necromancy" };
+  const GEAR_LEVEL_BOXES = ["Attack", "Strength", "Defence", "Ranged", "Magic", "Prayer"];
+  const GEAR_STYLES = { m: { name: "Melee", icon: "Attack", bonus: 7 }, r: { name: "Ranged", icon: "Ranged", bonus: 8 }, g: { name: "Magic", icon: "Magic", bonus: 9 } };
+  const GEAR_SLOTS = [
+    { id: "2h", name: "Two-handed weapon", group: "w2" },
+    { id: "mh", name: "Main-hand weapon", group: "w1" },
+    { id: "ow", name: "Off-hand weapon", group: "w1" },
+    { id: "hd", name: "Head" }, { id: "bd", name: "Body" }, { id: "lg", name: "Legs" },
+    { id: "gl", name: "Hands" }, { id: "bt", name: "Feet" },
+    { id: "nk", name: "Neck" }, { id: "rg", name: "Ring" }, { id: "cp", name: "Cape" }
+  ];
+  const GEAR_ARMOUR = new Set(["hd", "bd", "lg", "gl", "bt"]);
+  const GEAR_WEAPON = new Set(["2h", "mh", "ow"]);
+  let gearData = null, gearLoading = false, gearPrices = null;
+  let gearSet = { style: "m", armour: "power", levels: {}, view: "doll", weapons: "dual", pick: "bd", budget: 0 };
+  try { Object.assign(gearSet, JSON.parse(localStorage.getItem("rs3profit-gear")) || {}); } catch (e) {}
+  const saveGearSet = () => { try { localStorage.setItem("rs3profit-gear", JSON.stringify(gearSet)); } catch (e) {} };
+
+  async function loadGearData() {
+    if (gearData || gearLoading) return;
+    gearLoading = true;
+    try {
+      const [d, p] = await Promise.all([
+        fetch("gear-data.json").then(r => { if (!r.ok) throw new Error("status " + r.status); return r.json(); }),
+        fetch("https://runescape.wiki/?title=Module:GEPrices/data.json&action=raw").then(r => r.ok ? r.json() : null).catch(() => null)
+      ]);
+      gearData = d.rows.map(r => ({ name: r[0], cls: r[1], slot: r[2], tier: r[3], type: r[4], dmg: r[5], arm: r[6],
+        bon: { m: r[7], r: r[8], g: r[9] }, pray: r[10], degrades: !!r[11], ge: !!r[12],
+        reqs: [...String(r[13] || "").matchAll(/([A-Za-z])(\d+)/g)].map(m => ({ skill: GEAR_SKILL[m[1]] || m[1], level: Number(m[2]) })) }));
+      gearData.made = d.made;
+      gearPrices = p;
+    } catch (e) {
+      document.getElementById("gearStatus").textContent = "⚠ Couldn't load the gear list (" + e.message + "). Try again in a bit.";
+      document.getElementById("gearStatus").className = "status warn";
+    }
+    gearLoading = false;
+    renderGear();
+  }
+
+  // Your level in a skill: a number you typed here, else your hiscores, else unknown (null)
+  function gearLevel(skill) {
+    const typed = Number(gearSet.levels[skill]);
+    if (typed > 0) return typed;
+    const hs = Number((typeof accountLevels === "object" && accountLevels) ? accountLevels[skill] : NaN);
+    return hs > 0 ? hs : null;
+  }
+  function gearCanWear(it) { return it.reqs.every(q => { const l = gearLevel(q.skill); return l === null || l >= q.level; }); }
+  function gearPrice(name) {
+    if (gearPrices && gearPrices[name] > 0) return gearPrices[name];
+    const g = typeof guidePrice === "function" ? guidePrice(name) : NaN;
+    return g > 0 ? g : NaN;
+  }
+
+  // How good an item is in a slot for a style (bigger = better). null = not for this style.
+  function gearScore(it, style) {
+    if (it.slot === "2h" || it.slot === "mh" || it.slot === "ow") {
+      if (it.cls !== style || it.type === "X" || /hatchet|pickaxe|harpoon|mattock|skillchompa/i.test(it.name)) return null;   // (skilling tools also count as weapons in the game)
+      // Tier first: thrown weapons list damage with their ammo built in, bows and crossbows don't
+      return it.tier * 10000 + it.dmg;
+    }
+    if (GEAR_ARMOUR.has(it.slot)) {
+      if (["m", "r", "g"].includes(it.cls) && it.cls !== style) return null;
+      const bonus = it.bon[style] || 0;
+      const power = it.type === "P" || bonus > 0;
+      const wanted = gearSet.armour === "power" ? power : !power;
+      return (wanted ? 1e6 : 0) + it.tier * 1000 + (it.cls === style ? 500 : 0) + bonus * 10 + it.arm / 100;
+    }
+    // Neck, ring, cape: the style's damage bonus counts most, then prayer, then tier
+    if (["m", "r", "g"].includes(it.cls) && it.cls !== style) return null;
+    return (it.bon[style] || 0) * 1000 + it.pray * 50 + it.tier + it.arm / 1000;
+  }
+
+  // What you own, by gear name: { qty, worn } (bank + backpack + worn are one count;
+  // the scanner adds a "worn" list when it can tell)
+  function gearOwned() {
+    const own = {};
+    if (!bank || !bank.items || !gearData) return own;
+    const byLower = {};
+    gearData.forEach(it => byLower[it.name.toLowerCase()] = it.name);
+    const worn = bank.worn || {};
+    const add = (raw, qty) => {
+      let key = byLower[raw.toLowerCase()];
+      // "Amulet of glory (4)", "Noxious scythe (shadow)", "Abyssal whip (yellow)" → the plain item
+      if (!key) {
+        const m = raw.match(/^(.*?)\s*\((\d+|t|e|i|or|shadow|blood|ice|barrows|third age|aurora|soul|blue|green|yellow|white|red|frozen|warped|crucible)\)$/i);
+        if (m) key = byLower[m[1].toLowerCase()];
+      }
+      if (!key) return;
+      const o = own[key] || (own[key] = { qty: 0, worn: false });
+      o.qty += qty;
+      if (worn[raw]) o.worn = true;
+    };
+    Object.entries(bank.items).forEach(([n, q]) => add(n, Number(q) || 1));
+    return own;
+  }
+
+  function gearItemHtml(it, extra) {
+    if (!it) return '<span class="status">–</span>';
+    const icon = "https://runescape.wiki/images/" + encodeURIComponent(it.name.replace(/ /g, "_")) + ".png";
+    const tags = [];
+    if (it.degrades) tags.push('<span class="gear-tag" title="Uses charges or degrades: it needs repairing or recharging as you use it">⚠ degrades</span>');
+    if (!it.ge) tags.push('<span class="gear-tag" title="Can\'t be bought on the Grand Exchange">not on GE</span>');
+    return '<span class="gear-item"><img src="' + icon + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility=\'hidden\'">' +
+      '<a href="https://runescape.wiki/w/' + encodeURIComponent(it.name.replace(/ /g, "_")) + '" target="_blank" rel="noopener">' + esc(it.name) + '</a>' +
+      (tags.length ? ' ' + tags.join(" ") : '') + (extra || '') + '</span>';
+  }
+  const gearReqText = it => it.reqs.length ? it.reqs.map(q => q.level + " " + q.skill).join(", ") : "none";
+
+  // What the upgrade gives you over the best you have now: each stat old → new, and gp per bit gained
+  const GEAR_BONUS_NAME = { m: "Strength", r: "Ranged", g: "Magic" };
+  function gearGain(from, to, style, price) {
+    if (!to) return "–";
+    const f = from || { tier: 0, dmg: 0, arm: 0, bon: { m: 0, r: 0, g: 0 }, pray: 0 };
+    const lines = [];
+    const fmt = n => Number.isInteger(n) ? gp(n) : n.toFixed(1);
+    const add = (label, a, b, pct) => {
+      if (a === b && !(label === "Tier")) return;
+      const d = b - a;
+      const cls = d > 0 ? "profit-pos" : d < 0 ? "profit-neg" : "status";
+      lines.push(label + " " + fmt(a) + " → " + fmt(b) + ' <span class="' + cls + '">(' + (d > 0 ? "+" : "") + fmt(Math.round(d * 10) / 10) +
+        (pct && a > 0 ? ", " + (d > 0 ? "+" : "") + Math.round(d / a * 100) + "%" : "") + ')</span>');
+    };
+    add("Tier", f.tier, to.tier);
+    const weapon = GEAR_WEAPON.has(to.slot);
+    if (weapon) add("Damage", f.dmg, to.dmg, true);
+    else {
+      add(GEAR_BONUS_NAME[style] + " bonus", f.bon[style] || 0, to.bon[style] || 0, true);
+      add("Armour", Math.round(f.arm), Math.round(to.arm), true);
+      add("Prayer", f.pray, to.pray);
+    }
+    // Value for money: gp for each +1% damage (weapons) or each +1 damage bonus (armour, jewellery)
+    let value = "";
+    if (price > 0) {
+      if (weapon && f.dmg > 0 && to.dmg > f.dmg) value = gp(price / ((to.dmg - f.dmg) / f.dmg * 100)) + " gp per +1% damage";
+      else if (!weapon && (to.bon[style] || 0) > (f.bon[style] || 0)) value = gp(price / ((to.bon[style] || 0) - (f.bon[style] || 0))) + " gp per +1 " + GEAR_BONUS_NAME[style] + " bonus";
+      else if (!weapon && to.arm > f.arm) value = gp(price / (to.arm - f.arm)) + " gp per +1 armour";
+    }
+    if (!lines.length) return '<span class="status">same stats</span>';
+    if (!weapon && to.tier < f.tier && (to.bon[style] || 0) > (f.bon[style] || 0))
+      lines.push('<span class="status">Lower tier, but it adds damage: power armour trades some defence for a ' + GEAR_BONUS_NAME[style] + ' bonus.</span>');
+    return '<div class="gear-gain">' + lines.join("<br>") + (value ? '<div class="gear-value">💰 ' + value + '</div>' : '') + '</div>';
+  }
+
+  function renderGear() {
+    const panel = document.getElementById("tabGear");
+    if (!panel || panel.hidden) return;
+    // Level boxes: your hiscore levels unless you typed your own
+    GEAR_LEVEL_BOXES.forEach(skill => {
+      const box = document.getElementById("gearLvl" + skill);
+      if (document.activeElement === box) return;
+      const typed = Number(gearSet.levels[skill]);
+      const hs = Number(accountLevels && accountLevels[skill]);
+      box.value = typed > 0 ? typed : hs > 0 ? hs : "";
+      box.classList.toggle("gear-typed", typed > 0);
+    });
+    document.querySelectorAll("#gearStyle .gear-style-btn").forEach(b => b.classList.toggle("current", b.dataset.style === gearSet.style));
+    document.getElementById("gearArmour").value = gearSet.armour;
+    document.getElementById("gearBudget").value = String(gearSet.budget || 0);
+    const status = document.getElementById("gearStatus");
+    if (!gearData) {
+      status.textContent = "Loading the gear list from the RuneScape Wiki…"; status.className = "status";
+      loadGearData();
+      return;
+    }
+    const style = gearSet.style;
+    const noLevels = GEAR_LEVEL_BOXES.every(s => gearLevel(s) === null);
+    const own = gearOwned();
+    const haveBank = !!(bank && bank.items);
+    const rows = [];
+    const cost = {};   // per slot: GE cost to get the best (0 = you have it)
+    GEAR_SLOTS.forEach(slot => {
+      const all = gearData.filter(it => it.slot === slot.id).map(it => ({ it, score: gearScore(it, style) })).filter(x => x.score !== null && x.score > 0);
+      const usable = all.filter(x => gearCanWear(x.it));
+      // Best you could own: anything on the GE, plus anything not on the GE that you already have
+      const pick = list => list.reduce((a, b) => (!a || b.score > a.score ? b : a), null);
+      // Budget: only GE items whose price fits (0 = no limit)
+      const fits = it => !(gearSet.budget > 0) || gearPrice(it.name) <= gearSet.budget;
+      const bestBuy = pick(usable.filter(x => x.it.ge && fits(x.it)));
+      const bestOwn = pick(usable.filter(x => own[x.it.name]));
+      const best = bestOwn && (!bestBuy || bestOwn.score >= bestBuy.score) ? bestOwn : bestBuy;
+      // The next step up: the cheapest level that unlocks something better
+      const later = all.filter(x => x.it.ge && fits(x.it) && !gearCanWear(x.it) && (!best || x.score > best.score));
+      let next = null;
+      later.forEach(x => {
+        const need = Math.max(...x.it.reqs.map(q => q.level));
+        if (!next || need < next.need || (need === next.need && x.score > next.x.score)) next = { x, need };
+      });
+      const hasBest = best && own[best.it.name];
+      const price = best && !hasBest && best.it.ge ? gearPrice(best.it.name) : NaN;
+      cost[slot.id] = !best || hasBest ? 0 : price > 0 ? price : 0;
+      let have;
+      if (!haveBank) have = '<span class="status">no bank count yet</span>';
+      else if (hasBest) have = '<span class="profit-pos">✓ ' + (own[best.it.name].worn ? "🛡 wearing it" : "🏦 you have it") + '</span>';
+      else if (bestOwn) have = '<span class="status">Best you have:</span> ' + gearItemHtml(bestOwn.it, own[bestOwn.it.name].worn ? ' <span class="gear-tag">🛡 worn</span>' : '');
+      else have = '<span class="profit-neg">✗ nothing for this slot</span>';
+      const hints = [];
+      if (next) hints.push('At ' + next.x.it.reqs.map(q => q.level + " " + q.skill).join(", ") + ': ' + gearItemHtml(next.x.it) +
+        (gearPrice(next.x.it.name) > 0 ? ' <span class="status">(' + gp(gearPrice(next.x.it.name)) + ')</span>' : ''));
+      rows.push({ slot, best, bestOwn, hasBest, price, have, hints, html:
+        '<tr' + (slot.group ? ' class="gear-' + slot.group + '"' : '') + '><td class="name">' + esc(slot.name) + '</td>' +
+        '<td>' + (best ? gearItemHtml(best.it) : '<span class="status">nothing you can wear yet</span>') +
+          (hints.length ? '<div class="gear-hint">' + hints.join('<br>') + '</div>' : '') + '</td>' +
+        '<td>' + (best ? esc(gearReqText(best.it)) : '–') + '</td>' +
+        '<td>' + have + '</td>' +
+        '<td>' + (hasBest || !best ? '–' : gearGain(bestOwn && bestOwn.it, best.it, style, price)) + '</td>' +
+        '<td>' + (hasBest || !best ? '–' : price > 0 ? gp(price) : best.it.ge ? '<span class="status">no price</span>' : '<span class="status">not on GE</span>') + '</td></tr>' });
+    });
+    // The weapon choice: a two-handed weapon, or a main-hand + off-hand pair
+    const body = rows.map(r => r.html);
+    body.splice(1, 0, '<tr class="gear-or"><td colspan="6">— or —</td></tr>');
+    body.splice(4, 0, '<tr class="gear-gap"><td colspan="6"></td></tr>');
+    document.getElementById("gearRows").innerHTML = body.join("");
+    renderGearDoll(rows, style, own);
+    document.getElementById("gearDollWrap").hidden = gearSet.view !== "doll";
+    document.getElementById("gearTableWrap").hidden = gearSet.view === "doll";
+    document.querySelectorAll("#gearView .gear-style-btn").forEach(b => b.classList.toggle("current", b.dataset.view === gearSet.view));
+    // Total: every armour/jewellery slot, plus the cheaper of the two weapon setups
+    let total = 0, missing = 0;
+    Object.entries(cost).forEach(([id, c]) => { if (!GEAR_WEAPON.has(id) && c > 0) { total += c; missing++; } });
+    const w2 = cost["2h"], w1 = cost.mh + cost.ow;
+    const weaponCost = Math.min(w2, w1);
+    if (weaponCost > 0) { total += weaponCost; missing++; }
+    status.className = "status" + (noLevels ? " warn" : "");
+    status.innerHTML = noLevels
+      ? "⚠ No levels yet: type your RuneScape name at the top and press ↻ Update my levels, or fill in the boxes. Until then every item counts as wearable."
+      : (missing ? "Upgrading the " + missing + " slot" + (missing === 1 ? "" : "s") + " you don't own the best for costs about <b>" + gp(total) + "</b> on the GE" + (weaponCost > 0 ? " (weapons: the cheaper of the two setups)" : "") + "." +
+         (gearSet.budget > 0 ? " Only items up to " + gp(gearSet.budget) + " gp each are suggested." : "") :
+         "✓ You own the best " + GEAR_STYLES[style].name.toLowerCase() + " gear your levels allow.") +
+        (haveBank ? "" : " Scan your bank (🏦 Scan my bank at the top) to see what you already own.");
+  }
+
+
+  // --- Equipment-screen view: the slots laid out like a character's worn equipment ---
+  // Each square shows the best item you have for that slot; ✓ = it's the best you can wear,
+  // ⬆ = there's an upgrade. Click a square to compare it with the best.
+  const GEAR_DOLL = [[null, "hd", null], ["cp", "nk", null], ["W1", "bd", "W2"], [null, "lg", null], ["gl", "bt", "rg"]];
+  function renderGearDoll(rows, style, own) {
+    const by = {}; rows.forEach(r => by[r.slot.id] = r);
+    const two = gearSet.weapons === "2h";
+    const slotFor = id => id === "W1" ? (two ? "2h" : "mh") : id === "W2" ? (two ? null : "ow") : id;
+    if (!by[gearSet.pick] || (two && (gearSet.pick === "mh" || gearSet.pick === "ow")) || (!two && gearSet.pick === "2h")) gearSet.pick = "bd";
+    const icon = it => '<img src="https://runescape.wiki/images/' + encodeURIComponent(it.name.replace(/ /g, "_")) + '.png" alt="" referrerpolicy="no-referrer" onerror="this.style.visibility=\'hidden\'">';
+    const cells = [];
+    GEAR_DOLL.forEach(line => line.forEach(id => {
+      if (!id) { cells.push('<div class="doll-blank"></div>'); return; }
+      const sid = slotFor(id);
+      if (!sid) { cells.push('<div class="doll-slot doll-off" title="The two-handed weapon uses this hand too"><span class="doll-name">2h</span></div>'); return; }
+      const r = by[sid];
+      const mine = r.bestOwn && r.bestOwn.it;
+      const state = !r.best ? "" : r.hasBest ? "best" : "up";
+      cells.push('<button class="doll-slot doll-' + state + (gearSet.pick === sid ? ' doll-pick' : '') + '" data-slot="' + sid + '" title="' + esc(r.slot.name + (mine ? ": " + mine.name : ": nothing yet")) + '">' +
+        (mine ? icon(mine) : '<span class="doll-name">' + esc(r.slot.name.replace(/ weapon$/, "")) + '</span>') +
+        (state === "best" ? '<span class="doll-mark doll-ok">✓</span>' : state === "up" ? '<span class="doll-mark doll-upm">⬆</span>' : '') + '</button>');
+    }));
+    document.getElementById("gearDoll").innerHTML = cells.join("");
+    document.querySelectorAll("#gearDoll .doll-slot[data-slot]").forEach(b => b.addEventListener("click", () => { gearSet.pick = b.dataset.slot; saveGearSet(); renderGearDoll(rows, style, own); }));
+    document.querySelectorAll("#gearWeapons .gear-style-btn").forEach(b => b.classList.toggle("current", b.dataset.w === gearSet.weapons));
+    // The picked slot, side by side: what you have vs the best
+    const r = by[gearSet.pick];
+    const mine = r.bestOwn && r.bestOwn.it;
+    const card = (title, it, note) => '<div class="doll-card"><div class="doll-card-h">' + title + '</div>' +
+      (it ? '<div class="doll-big">' + icon(it) + '</div>' + gearItemHtml(it) + '<div class="status">Needs ' + esc(gearReqText(it)) + '</div>' : '<div class="status" style="padding:20px 0">' + note + '</div>') + '</div>';
+    let html = '<h3 class="doll-title">' + esc(r.slot.name) + '</h3>';
+    if (!r.best) html += '<p class="status">Nothing you can wear here yet.</p>';
+    else if (r.hasBest) html += '<div class="doll-cards">' + card("You have the best", r.best.it) + '</div><p class="profit-pos">✓ Nothing better for your levels' + (own[r.best.it.name] && own[r.best.it.name].worn ? " (you're wearing it)" : "") + '.</p>';
+    else {
+      html += '<div class="doll-cards">' + card("You have", mine, bank && bank.items ? "Nothing for this slot" : "No bank count yet") +
+        '<div class="doll-arrow">→</div>' + card("Best you can wear", r.best.it) + '</div>';
+      html += '<div class="doll-compare">' + gearGain(mine, r.best.it, style, r.price) + '</div>';
+      html += '<p>Upgrade cost: <b>' + (r.price > 0 ? gp(r.price) + ' gp' : r.best.it.ge ? 'no price' : 'not on the GE') + '</b></p>';
+    }
+    if (r.hints.length) html += '<div class="gear-hint">' + r.hints.join('<br>') + '</div>';
+    document.getElementById("gearDetail").innerHTML = html;
+  }
+  document.querySelectorAll("#gearWeapons .gear-style-btn").forEach(b => b.addEventListener("click", () => { gearSet.weapons = b.dataset.w; saveGearSet(); renderGear(); }));
+  document.querySelectorAll("#gearView .gear-style-btn").forEach(b => b.addEventListener("click", () => { gearSet.view = b.dataset.view; saveGearSet(); renderGear(); }));
+
+  // Controls
+  document.querySelectorAll("#gearStyle .gear-style-btn").forEach(b => b.addEventListener("click", () => { gearSet.style = b.dataset.style; saveGearSet(); renderGear(); }));
+  document.getElementById("gearBudget").addEventListener("change", e => { gearSet.budget = Number(e.target.value) || 0; saveGearSet(); renderGear(); });
+  document.getElementById("gearArmour").addEventListener("change", e => { gearSet.armour = e.target.value; saveGearSet(); renderGear(); });
+  GEAR_LEVEL_BOXES.forEach(skill => document.getElementById("gearLvl" + skill).addEventListener("change", e => {
+    const v = Math.floor(Number(e.target.value));
+    const hs = Number(accountLevels && accountLevels[skill]);
+    if (v > 0 && v <= 120 && v !== hs) gearSet.levels[skill] = v; else delete gearSet.levels[skill];
+    saveGearSet(); renderGear();
+  }));
+  document.getElementById("gearLvlReset").addEventListener("click", () => { gearSet.levels = {}; saveGearSet(); renderGear(); });
+  // (the page may have opened on this tab before this script ran)
+  renderGear();
+</script>
+<script>
 // Phone/iPad layout: which tables turn into cards, and each cell's label (its column heading)
 (function () {
-  var phone = ["wcRows", "farmRows", "huntRows", "arcRows", "biRows", "watchRows", "makeRows"];
+  var phone = ["wcRows", "farmRows", "huntRows", "arcRows", "biRows", "watchRows", "makeRows", "gearRows"];
   var tablet = ["wcRows", "farmRows", "huntRows", "arcRows", "makeRows"];
   function label(table) {
     var heads = table.tHead ? [].map.call(table.tHead.rows[0].cells, function (c) { return c.textContent.trim(); }) : [];
