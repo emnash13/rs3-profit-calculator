@@ -438,7 +438,13 @@
   .goal-from { color: var(--green); font-size: .85rem; }
   #goalStart.goal-auto { color: var(--muted); }
   .goal-icon { width: 26px; height: 26px; vertical-align: middle; }
-  .goal-quick { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+  .goal-field { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .goal-quick { display: inline-flex; gap: 4px; flex-wrap: nowrap; }
+  @media (max-width: 760px) {
+    .goal-settings .goal-field { flex: 1 1 100%; flex-wrap: wrap; }
+    .goal-target { flex-wrap: wrap; }
+    .goal-target .goal-quick { flex: 1 1 100%; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  }
   .goal-quick .plain-btn { padding: 2px 8px; }
   .goal-need { margin: 6px 0 12px; font-size: 1.05rem; }
   .goal-routes { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
@@ -455,6 +461,9 @@
   .goal-steps .sub { display: block; color: var(--muted); font-size: .85rem; margin: 2px 0 0 5.6em; }
   @media (max-width: 600px) { .goal-steps .sub { margin-left: 0; } }
   .goal-lv { display: inline-block; min-width: 5.2em; color: var(--gold); font-weight: bold; }
+  .goal-log { margin: 4px 0 0 5.6em; padding: 2px 10px; font-size: .85rem; }
+  .goal-table .goal-log { margin: 0; white-space: nowrap; }
+  @media (max-width: 600px) { .goal-log { margin-left: 0; } }
   .goal-h { margin: 6px 0 8px; font-size: 1rem; }
   .goal-table td, .goal-table th { text-align: left; vertical-align: middle; }
   @media (max-width: 600px) { .tab-bar > .tab-btn:last-child:nth-child(odd) { grid-column: 1 / -1; } }
@@ -2246,17 +2255,17 @@
       and the ⚡ fastest and 💰 cheapest way there, switching to better methods as they unlock. Methods and gp come from this page's tables at
       today's GE prices (after the 2% tax) and from the RuneScape Wiki's money making guides. Click a route to sort the list below by it.</p>
     <div class="settings goal-settings">
-      <img id="goalSkillIcon" class="goal-icon" alt="" referrerpolicy="no-referrer">
-      <label for="goalSkill">Skill:</label> <select id="goalSkill"></select>
-      <label for="goalStart" title="Filled in from your hiscores when you press ↻ Update my levels at the top. Type a level (1–120) or an XP amount to try something else; clear it to go back to your hiscore XP.">Starting from:</label>
-      <input id="goalStart" type="text" inputmode="numeric" style="width:9em"> <span class="goal-from" id="goalStartFrom"></span>
-      <label for="goalTarget">Target level:</label> <input id="goalTarget" type="number" min="2" max="120" style="width:4.5em">
-      <span class="goal-quick" id="goalQuick"><button class="plain-btn" data-lv="50">50</button><button class="plain-btn" data-lv="70">70</button><button class="plain-btn" data-lv="80">80</button><button class="plain-btn" data-lv="90">90</button><button class="plain-btn" data-lv="99">99</button><button class="plain-btn" data-lv="120">120</button></span>
+      <span class="goal-field"><img id="goalSkillIcon" class="goal-icon" alt="" referrerpolicy="no-referrer">
+        <label for="goalSkill">Skill:</label> <select id="goalSkill"></select></span>
+      <span class="goal-field"><label for="goalStart" title="Filled in from your hiscores when you press ↻ Update my levels at the top. Type a level (1–120) or an XP amount to try something else; clear it to go back to your hiscore XP.">Starting from:</label>
+        <input id="goalStart" type="text" inputmode="numeric" style="width:9em"> <span class="goal-from" id="goalStartFrom"></span></span>
+      <span class="goal-field goal-target"><label for="goalTarget">Target level:</label> <input id="goalTarget" type="number" min="2" max="120" style="width:4.5em">
+        <span class="goal-quick" id="goalQuick"><button class="plain-btn" data-lv="50">50</button><button class="plain-btn" data-lv="70">70</button><button class="plain-btn" data-lv="80">80</button><button class="plain-btn" data-lv="90">90</button><button class="plain-btn" data-lv="99">99</button><button class="plain-btn" data-lv="120">120</button></span></span>
     </div>
     <div class="settings goal-settings">
       <label title="Leave out things that trade under 100 a day on the GE (their prices aren't reliable and you couldn't sell many)"><input type="checkbox" id="goalNoThin"> Only things that trade 100+ a day</label>
-      <label for="goalMaxLoss" title="Leave out methods that cost more than this per XP (e.g. 10). Empty = no limit.">Max cost per XP:</label>
-      <input id="goalMaxLoss" type="text" inputmode="decimal" placeholder="no limit" style="width:6em"> gp
+      <span class="goal-field"><label for="goalMaxLoss" title="Leave out methods that cost more than this per XP (e.g. 10). Empty = no limit.">Max cost per XP:</label>
+      <input id="goalMaxLoss" type="text" inputmode="decimal" placeholder="no limit" style="width:6em"> gp</span>
     </div>
     <div id="goalOut"></div>
     <p class="footnote">Times count banking (your "seconds to bank" setting) and assume you keep at it, with no breaks. XP boosts, outfits, portables and
@@ -11902,7 +11911,8 @@
         const best = (trading.length ? trading : sellable).reduce((a, b) => b.money > a.money ? b : a);
         const perHour = 3600 / makeSeconds(r);
         add({ name: recipeName(r), level: r.level, xpEach: r.xp, xpHr: r.xp * perHour, gpHr: (best.money - cost) * perHour,
-              icon: r.product, vol: best.vol, perHour, src: "Potions table" });
+              icon: r.product, vol: best.vol, perHour, src: "Potions table",
+              log: { item: r.product, per: 1, mats: null, sell: sellPrice(r.product) } });
       });
     });
     if (skill === "Smithing") safe(() => {
@@ -11910,7 +11920,8 @@
         const net = sellNet(r.product) * r.out, cost = smithMakeCost(r), sec = smithSeconds(r);
         if (isNaN(net) || isNaN(cost) || !(sec > 0)) return;
         add({ name: r.product, how: r.section, level: r.level, xpEach: r.xp, xpHr: r.xp * 3600 / sec, gpHr: (net - cost) * 3600 / sec,
-              icon: r.product, vol: volume(r.product), perHour: 3600 / sec * r.out, src: "Smithing table" });
+              icon: r.product, vol: volume(r.product), perHour: 3600 / sec * r.out, src: "Smithing table",
+              log: { item: r.product, per: r.out, mats: r.mats, sell: sellPrice(r.product) } });
       });
     });
     const RECIPE = { Fletching: [() => fletchRecipes, fletchSeconds], Cooking: [() => cookRecipes, cookSeconds],
@@ -11921,7 +11932,8 @@
         if (isNaN(x.each) || isNaN(x.sell)) return;
         const xpItem = r.xp / (r.out || 1);
         add({ name: r.product, how: r.how, level: r.level, xpEach: xpItem, xpHr: xpItem * x.perHour, gpHr: x.hour,
-              icon: r.product, vol: x.vol, perHour: x.perHour, guess: !r.ticks, src: skill + " table" });
+              icon: r.product, vol: x.vol, perHour: x.perHour, guess: !r.ticks, src: skill + " table",
+              log: { item: r.product, per: 1, mats: r.mats.map(m => ({ name: m.name, count: m.count / (r.out || 1) })), sell: x.sell } });
       });
     });
     if (skill === "Crafting") safe(() => {
@@ -11929,7 +11941,8 @@
         const x = jewelRow(r, null);
         if (isNaN(x.each) || isNaN(x.sell) || !(x.xp > 0) || !(x.seconds > 0)) return;
         add({ name: r.product, how: "jewellery", level: r.level, xpEach: x.xp, xpHr: x.xpHour, gpHr: x.hour,
-              icon: r.product, vol: x.vol, perHour: x.perHour, src: "Jewellery table" });
+              icon: r.product, vol: x.vol, perHour: x.perHour, src: "Jewellery table",
+              log: { item: r.product, per: r.out, mats: r.mats, sell: sellPrice(r.product) } });
       });
     });
     if (skill === "Magic") safe(() => {
@@ -11937,7 +11950,9 @@
         if (r.why.some(w => !/ Magic$/.test(w))) return;   // needs a quest or another skill
         add({ name: r.spell, how: r.kind === "alch" || r.kind === "enchant" || r.kind === "superheat" || r.kind === "lunar" ? "on " + r.in : "",
               level: r.level, xpEach: r.xp, xpHr: r.xpHour, gpHr: -r.cost * r.perHour,
-              icon: r.icon || r.sell || null, vol: r.vol, perHour: r.perHour, src: "Magic levelling table" });
+              icon: r.icon || r.sell || null, vol: r.vol, perHour: r.perHour, src: "Magic levelling table",
+              log: { item: r.sell || r.in || r.spell, per: 1, sell: r.outGross || NaN,
+                     mats: r.runes.list.concat(["alch", "enchant", "lunar"].includes(r.kind) && r.in ? [{ name: r.in, count: 1 }] : []) } });
       });
     });
     if (skill === "Summoning") safe(() => {
@@ -11946,7 +11961,8 @@
         if (isNaN(x.each) || !(x.xp > 0)) return;
         const sec = 1.2 + bankSeconds() / 9;   // (a guess: infusing is quick; charms are what really limit you)
         add({ name: p.product, how: x.asScrolls ? "sold as scrolls" : "", level: p.level, xpEach: x.xp, xpHr: x.xp * 3600 / sec,
-              gpHr: x.each * 3600 / sec, icon: p.product, vol: x.vol, perHour: 3600 / sec, guess: true, charm: p.charm, src: "Summoning table" });
+              gpHr: x.each * 3600 / sec, icon: p.product, vol: x.vol, perHour: 3600 / sec, guess: true, charm: p.charm, src: "Summoning table",
+              log: { item: p.product, per: 1, mats: p.mats, sell: x.sell } });
       });
     });
     (goalMmg || []).forEach(g => {
@@ -11959,6 +11975,7 @@
             // No level given for this skill (e.g. Attack XP from a boss that needs 90 Magic): use the guide's highest requirement
             level: g.reqs[skill] || Math.max(1, ...Object.values(g.reqs)), reqs: g.reqs, xpHr: g.xpHr[skill], gpHr: get - cost, combat: g.combat,
             icon: main && main.name, vol: main && priceEntry(main.name) ? volume(main.name) : NaN, perHour: main ? main.qty : 0,
+            log: { mmg: true, item: main ? main.name : g.name, outs: g.outs, ins: g.ins, title: g.name },
             src: "wiki money making guide", link: "https://runescape.wiki/w/" + encodeURI(g.page.replace(/ /g, "_")).replace(/\?/g, "%3F") });
     });
     return list;
@@ -12005,6 +12022,36 @@
     return { steps, gaps, hours: steps.reduce((t, s) => t + s.hours, 0), gp: steps.reduce((t, s) => t + s.gp, 0) };
   }
 
+  // 📒 Start a production log batch for a route step (or "just this" for a method)
+  let goalShown = { fast: null, cheap: null, rows: [] };
+  function goalLogStep(s, skill) {
+    const m = s.m, L = m.log;
+    if (!L || typeof newBatch !== "function") return null;
+    const from = goalLevelOf(s.fromXp), to = s.toXp >= goalXpFor(120) ? 120 : goalLevelOf(s.toXp);
+    const ing = {};
+    let qty, type = "Processing", sellEach = L.sell;
+    if (L.mmg) {
+      const main = L.outs.find(x => x.name === L.item);
+      qty = Math.max(1, Math.round(main ? main.qty * s.hours : s.hours));
+      L.ins.forEach(x => { ing[x.name] = Math.ceil(x.qty * s.hours); });
+      if (!L.ins.length) type = "Gathering";
+      sellEach = main ? L.outs.reduce((t, x) => t + x.qty * (goalBuy(x) || 0), 0) / main.qty : NaN;   // (all the drops, per main item)
+    } else {
+      const units = Math.max(1, Math.ceil(s.count));
+      qty = Math.max(1, Math.round(units * (L.per || 1)));
+      if (L.mats) L.mats.forEach(x => { ing[x.name] = (ing[x.name] || 0) + Math.ceil(x.count * units); });
+    }
+    const notes = "From 🎯 Goals: " + skill + " " + from + " → " + to + " with " + m.name + (m.how ? " (" + m.how + ")" : "") +
+      ", about " + gp(s.xp) + " XP in " + hoursText(s.hours) + (L.mmg ? " (rates from the wiki's money making guide)" : "") + ".";
+    const b = newBatch(L.item, qty, { useBank: !!bank, skill, type, ingredients: L.mats === null ? null : ing, notes });
+    let spend = 0, bankValue = 0;
+    b.buys.forEach(l => { const each = goalBuy({ name: l.name, wiki: NaN }); if (!isNaN(each)) { spend += (l.qty || 0) * each; bankValue += (l.owned || 0) * each; } });
+    b.planned = { at: today(), soldAs: "As made", money: isNaN(sellEach) ? 0 : qty * sellEach, spend, bankValue,
+                  profit: s.gp, seconds: s.hours * 3600 };
+    saveBatches();
+    return b;
+  }
+
   function goalStartXp(skill) {
     const typed = String(goalSet.start || "").trim();
     if (typed) {
@@ -12032,7 +12079,7 @@
         (r.gp < 0 ? ' <span class="muted">cost</span>' : ' <span class="muted">profit</span>') + '</div>' +
       (r.gaps.length ? '<p class="status warn">Nothing here trains ' + esc(skill) + ' at level ' + r.gaps.map(g => g[0] + (g[1] > g[0] + 1 ? '–' + (g[1] - 1) : '')).join(', ') +
         ': that XP isn\'t counted.</p>' : '') +
-      '<ol class="goal-steps">' + r.steps.map(s => {
+      '<ol class="goal-steps">' + r.steps.map((s, i) => {
         const other = goalOtherNeeds(s.m, skill);
         const thin = s.m.perHour > 0 && s.m.vol >= 0 && s.m.perHour > s.m.vol;
         return '<li><span class="goal-lv">' + goalLevelOf(s.fromXp) + ' → ' + (s.toXp >= goalXpFor(120) ? 120 : goalLevelOf(s.toXp)) + '</span> ' +
@@ -12041,7 +12088,9 @@
           gp(s.xp) + ' XP · ' + hoursText(s.hours) + ' · ' + goalGpText(s.gp) + ' gp' +
           (s.m.guess ? ' · <span class="muted" title="The wiki doesn\'t say how long this takes, so the time is a guess">≈ time guessed</span>' : '') +
           (thin ? '<br><span class="low-volume">🐢 only ~' + gp(s.m.vol) + ' sell a day: selling ' + gp(s.m.perHour) + ' an hour will take longer</span>' : '') +
-          (other.length ? '<br><span class="low-volume">needs ' + esc(other.join(", ")) + '</span>' : '') + '</span></li>';
+          (other.length ? '<br><span class="low-volume">needs ' + esc(other.join(", ")) + '</span>' : '') + '</span>' +
+          (s.m.log ? '<button class="plain-btn goal-log" data-glog="' + kind + ':' + i + '" title="Adds this step to the 📒 Production log: what to make, how many, ingredients and the planned gp and time">📒 Start batch</button>' : '') +
+          '</li>';
       }).join('') + '</ol></div>';
   }
 
@@ -12092,20 +12141,23 @@
       return;
     }
     const fast = goalRoute(usable, startXp, toXp, "fast"), cheap = goalRoute(usable, startXp, toXp, "cheap");
+    goalShown = { fast, cheap, rows: [], skill, startXp, toXp, need };
     // Every method, best for the chosen route first; "only this" = doing just this from now (if you can now)
     const sortBy = goalSet.route === "fast" ? (a, b) => b.xpHr - a.xpHr : (a, b) => goalPerXp(b) - goalPerXp(a);
     const rows = usable.slice().sort((a, b) => (a.level > startLvl) - (b.level > startLvl) || sortBy(a, b)).slice(0, 60);
+    goalShown.rows = rows;
     out.innerHTML = head +
       '<div class="goal-routes">' + goalRouteHtml(fast, "fast", skill) + goalRouteHtml(cheap, "cheap", skill) + '</div>' +
       '<h3 class="goal-h">All ways to train ' + esc(skill) + ' <span class="muted">(' + usable.length + (usable.length > 60 ? ', top 60' : '') + ')</span></h3>' +
-      '<div class="table-wrap"><table class="goal-table"><thead><tr><th>Method</th><th>Level</th><th>XP/hr</th><th>gp/hr</th><th>gp per XP</th><th>Just this to ' + target + '</th></tr></thead><tbody>' +
-      rows.map(m => {
+      '<div class="table-wrap"><table class="goal-table"><thead><tr><th>Method</th><th>Level</th><th>XP/hr</th><th>gp/hr</th><th>gp per XP</th><th>Just this to ' + target + '</th><th></th></tr></thead><tbody>' +
+      rows.map((m, i) => {
         const later = m.level > startLvl, hrs = need / m.xpHr;
         return '<tr' + (later ? ' class="locked-row" title="Unlocks at level ' + m.level + '"' : '') + '>' +
           '<td style="white-space:normal;min-width:170px">' + goalMethodName(m) + '<span class="sub">' + esc(m.src) + (m.guess ? ' · ≈ time guessed' : '') + '</span></td>' +
           '<td>' + m.level + '</td><td>' + gp(m.xpHr) + '</td><td>' + profit(m.gpHr) + '</td>' +
           '<td>' + goalPerXpText(goalPerXp(m)) + '</td>' +
-          '<td>' + (later ? '<span class="muted">from ' + m.level + '</span>' : hoursText(hrs) + '<span class="sub">' + goalGpText(hrs * m.gpHr) + ' gp</span>') + '</td></tr>';
+          '<td>' + (later ? '<span class="muted">from ' + m.level + '</span>' : hoursText(hrs) + '<span class="sub">' + goalGpText(hrs * m.gpHr) + ' gp</span>') + '</td>' +
+          '<td>' + (!later && m.log ? '<button class="plain-btn goal-log" data-glog="row:' + i + '" title="Adds doing just this, from now to your target, to the 📒 Production log">📒 Start batch</button>' : '') + '</td></tr>';
       }).join('') + '</tbody></table></div>' +
       (all.length > usable.length ? '<p class="status">' + (all.length - usable.length) + ' more left out by the settings above' +
         (goalSet.noThin ? ' (items that trade under ' + MIN_VOLUME + ' a day, or that need other levels you don\'t have)' : '') + '.</p>' : '');
@@ -12122,6 +12174,26 @@
     on("goalNoThin", "change", e => { goalSet.noThin = e.target.checked; saveGoalSet(); renderGoals(); });
     on("goalMaxLoss", "change", e => { goalSet.maxLoss = e.target.value.trim(); saveGoalSet(); renderGoals(); });
     on("goalOut", "click", e => {
+      const lb = e.target.closest("[data-glog]");
+      if (lb) {
+        const [k, i] = lb.dataset.glog.split(":");
+        let st;
+        if (k === "row") {
+          const m = goalShown.rows[Number(i)];
+          if (m) { const hours = goalShown.need / m.xpHr;
+            st = { m, xp: goalShown.need, fromXp: goalShown.startXp, toXp: goalShown.toXp, hours, gp: hours * m.gpHr, count: m.xpEach ? goalShown.need / m.xpEach : NaN }; }
+        } else st = goalShown[k] && goalShown[k].steps[Number(i)];
+        const b = st && goalLogStep(st, goalShown.skill);
+        if (b) {
+          lb.textContent = "✓ Added"; lb.disabled = true;
+          const note = document.createElement("span");
+          note.className = "status ok goal-log-msg";
+          note.innerHTML = ' <a href="#">Open the production log</a>';
+          note.querySelector("a").addEventListener("click", ev => { ev.preventDefault(); showTab("log"); window.scrollTo(0, 0); });
+          lb.after(note);
+        }
+        return;
+      }
       const card = e.target.closest("[data-route]");
       if (!card || e.target.closest("a")) return;
       goalSet.route = card.dataset.route; saveGoalSet(); renderGoals();
