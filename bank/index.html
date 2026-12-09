@@ -168,6 +168,7 @@
   .metal-cell input { width: 62px; flex: none; text-align: right; padding: 3px 5px; }
   .metal-cell.has span { color: var(--gold); }
   img.icon { width: 36px; height: 34px; object-fit: contain; vertical-align: middle; background: #0e0c09; border-radius: 3px; }
+  #itemsPanel th:nth-child(4), #itemsPanel td:nth-child(4), #itemsPanel th:nth-child(5), #itemsPanel td:nth-child(5) { display: none; }
 </style>
 </head>
 <body>
@@ -184,8 +185,8 @@
 <div class="panel">
   <div id="alt1Status" class="status"></div>
   <div class="row" style="margin-top:8px">
-    <button class="btn" id="scanBtn">📸 Scan bank</button>
-    <button class="btn" id="packBtn" title="Reads the backpack panel on the right of your open bank">🎒 Scan backpack</button>
+    <button class="btn" id="scanBtn" title="Reads your open bank and the backpack shown beside it">📸 Scan bank + backpack</button>
+    <button class="btn" id="packBtn" style="display:none">🎒 Scan backpack</button>
     <button class="plain-btn" id="shotBtn">🖼 Use a screenshot</button>
     <button class="plain-btn" id="newCountBtn" title="Clear the items counted so far">↺ New count</button>
     <button class="plain-btn" id="undoBtn" style="display:none" title="Take back your last name, Ignore or untradeable choice">↶ Undo</button>
@@ -197,7 +198,7 @@
   <div class="row" style="margin-top:8px">
     <label for="pouchBox">👛 Coin pouch:</label>
     <input type="text" id="pouchBox" placeholder="e.g. 72,237,725 or 72.2m" style="width:170px">
-    <span class="muted" id="pouchNote" style="font-size:.85rem">The coins you carry — 🎒 Scan backpack reads it from under your backpack in the bank ("Coin Pouch"), or type it in. Counted with your coins and remembered.</span>
+    <span class="muted" id="pouchNote" style="font-size:.85rem">The coins you carry — 📸 Scan reads it from under your backpack in the bank ("Coin Pouch"), or type it in. Counted with your coins and remembered.</span>
   </div>
   <div id="scanStatus" class="status">Open your bank in RuneScape, move your mouse off it, then press Scan.
     Scroll down and scan again to add the rest. Your backpack is scanned from the panel on the
@@ -287,7 +288,7 @@
   <div id="outfitList"></div>
 </div>
 
-<div class="panel" id="historyPanel">
+<div class="panel" id="historyPanel" style="display:none">
   <h2>📈 Value history</h2>
   <div class="status" style="margin:0 0 6px">Scan <b>all</b> of your bank first (scroll and scan until
     everything is counted), then save today's value. One save per day — saving again replaces today's.</div>
@@ -298,9 +299,11 @@
   <div id="histList" style="margin-top:8px"></div>
 </div>
 
+<p class="status" style="text-align:center">📈 Your bank value history is on the <a href="../index.html" target="_blank" rel="noopener">Profit Calculator</a> now: each count you send there is saved for its day. Older history from this app: press 💾 Save catalogue below, then 📂 Import Bank Valuer history on the website.</p>
+
 <div class="panel" id="itemsPanel" style="display:none">
   <div class="row" style="justify-content:space-between; margin-bottom:6px">
-    <h2 style="margin:0">Items</h2>
+    <h2 style="margin:0">Items <span class="muted" style="font-size:.8rem">— check the names, ✏ to fix one</span></h2>
     <label class="muted" style="font-size:.85rem">Sort by
       <select id="itemSort">
         <option value="total">Total value</option>
@@ -322,6 +325,9 @@
 <div class="panel">
   <h2>📚 Catalogue</h2>
   <div class="status" id="catalogueInfo" style="margin:0"></div>
+  <label class="status" style="display:block;margin:6px 0 0"><input type="checkbox" id="autoBox"> 🤖 Name items by picture when the match is clear (marked 🤖 until you check them; ✏ fixes a wrong one)</label>
+  <label class="status" style="display:block;margin:6px 0 0"><input type="checkbox" id="shareBox"> 🌐 Share the names I give with other players (only the item's picture fingerprint and its name, never amounts or your RuneScape name)</label>
+  <div class="status" id="sharedInfo" style="margin:0"></div>
   <div class="status muted" id="learnInfo" style="margin:0"></div>
   <div class="row" style="margin-top:6px">
     <button class="plain-btn" id="catSave">💾 Save catalogue</button>
@@ -469,7 +475,7 @@
         (inAlt1 ? " (Alt1 puts it in Pictures → Screenshots 1)." : " in your Downloads folder.");
     }, "image/png");
   });
-  document.getElementById("scanBtn").addEventListener("click", () => scanGame("bank"));
+  document.getElementById("scanBtn").addEventListener("click", () => scanGame("both"));
   document.getElementById("packBtn").addEventListener("click", () => scanGame("pack"));
 
   const shotFile = document.getElementById("shotFile");
@@ -779,6 +785,78 @@
     return null;
   }
 
+  // --- Worn equipment, shown under the backpack in the bank window ---
+  // Each equipment slot is a square with a light left edge (117,106,99). We find those edges,
+  // work out the plain slot background from all the slots together (the middle value of each
+  // pixel), lift each item off it onto bank brown, and fingerprint it like any bank item.
+  // Empty slots show a faded outline with no black edges, so they're skipped.
+  const WORN_EDGE = [117, 106, 99];
+  function readWorn(img, below) {
+    const W = img.width, H = img.height, d = img.data;
+    const isEdge = (x, y) => { const i = (y * W + x) * 4; return Math.abs(d[i] - WORN_EDGE[0]) <= 3 && Math.abs(d[i + 1] - WORN_EDGE[1]) <= 3 && Math.abs(d[i + 2] - WORN_EDGE[2]) <= 3; };
+    const sum = (x, y) => { const i = (y * W + x) * 4; return d[i] + d[i + 1] + d[i + 2]; };
+    const edgeSum = WORN_EDGE[0] + WORN_EDGE[1] + WORN_EDGE[2];
+    // Look below the backpack (where the bank shows equipment), or the whole picture
+    const xa = below ? Math.max(1, below.x0 - 20) : 1, xb = below ? Math.min(W - 2, below.x1 + 20) : W - 2;
+    const ya = below ? below.y1 : 0, yb = below ? Math.min(H, below.y1 + (below.y1 - below.y0) * 1.6) : H;
+    const found = [];
+    for (let x = xa; x <= xb; x++) {
+      let y = ya;
+      while (y < yb) {
+        if (!isEdge(x, y)) { y++; continue; }
+        const y0 = y;
+        while (y < yb && isEdge(x, y)) y++;
+        const n = y - y0;
+        if (n >= 22 && n <= 44) {
+          const mid = y0 + (n >> 1);
+          if (sum(x + 1, mid) < edgeSum - 60 && !(sum(x - 1, mid) < edgeSum - 60)) found.push({ x, y0, n });
+        }
+      }
+    }
+    if (found.length < 5) return null;
+    // All slots are one size: keep the most common edge length
+    const counts = {};
+    found.forEach(f => counts[f.n] = (counts[f.n] || 0) + 1);
+    const n = Number(Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0]);
+    const slotsAt = found.filter(f => Math.abs(f.n - n) <= 1);
+    if (slotsAt.length < 5) return null;
+    const S = n + 3;   // inner square size (29 → 32)
+    const cut = f => { const out = new Uint8ClampedArray(S * S * 4);
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+        const sx = f.x + 1 + x, sy = f.y0 - 1 + y, o = (y * S + x) * 4;
+        if (sx >= W || sy < 0 || sy >= H) continue;
+        const i = (sy * W + sx) * 4; out[o] = d[i]; out[o + 1] = d[i + 1]; out[o + 2] = d[i + 2]; out[o + 3] = 255;
+      } return out; };
+    const crops = slotsAt.map(cut);
+    // The plain slot = the middle value of each pixel across all slots
+    const blank = new Uint8ClampedArray(S * S * 4);
+    const tmp = [];
+    for (let k = 0; k < S * S * 4; k++) {
+      tmp.length = 0; crops.forEach(c => tmp.push(c[k])); tmp.sort((a, b) => a - b);
+      blank[k] = tmp[tmp.length >> 1];
+    }
+    const slots = [];
+    slotsAt.forEach((f, idx) => {
+      const c = crops[idx];
+      let dark = 0;
+      for (let k = 0; k < c.length; k += 4) if (c[k] + c[k + 1] + c[k + 2] < 40) dark++;
+      if (dark < 15) return;   // empty: only a faded outline
+      const P = 44, ox = Math.floor((P - S) / 2), oy = P - S - 3;
+      const box = new ImageData(P, P);
+      for (let i = 0; i < P * P; i++) { box.data[i * 4] = BANK_BG[0]; box.data[i * 4 + 1] = BANK_BG[1]; box.data[i * 4 + 2] = BANK_BG[2]; box.data[i * 4 + 3] = 255; }
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+        const k = (y * S + x) * 4;
+        if (Math.abs(c[k] - blank[k]) + Math.abs(c[k + 1] - blank[k + 1]) + Math.abs(c[k + 2] - blank[k + 2]) <= 18) continue;
+        const o = ((y + oy) * P + x + ox) * 4;
+        box.data[o] = c[k]; box.data[o + 1] = c[k + 1]; box.data[o + 2] = c[k + 2];
+      }
+      const text = readNumber(box);
+      const print = fingerprint(box);
+      if (print) slots.push({ icon: box, qty: text.qty, print, left: null, where: "worn" });
+    });
+    return { slots, total: slotsAt.length };
+  }
+
   function readFramedGrid(img, st) {
     const W = img.width, H = img.height, d = img.data;
     const isLine = (x, y) => {
@@ -853,6 +931,9 @@
         const o = ((y + oy) * P + x + ox) * 4;
         box.data[o] = d[i]; box.data[o + 1] = d[i + 1]; box.data[o + 2] = d[i + 2];
       }
+      let lifted = 0;
+      for (let i = 0; i < P * P; i++) if (box.data[i * 4] !== BANK_BG[0] || box.data[i * 4 + 1] !== BANK_BG[1] || box.data[i * 4 + 2] !== BANK_BG[2]) lifted++;
+      if (lifted < 15) continue;   // just a speck of the faded emblem: an empty square
       const text = readNumber(box);
       slots.push({ icon: box, qty: text.qty, print: fingerprint(box), row: r, col: c });
     }
@@ -874,6 +955,15 @@
   // bright green pixels ("1" = green).
   // (These came from your Oct 18 screen, "72,237,725" — the other digits get learned)
   const POUCH_GLYPHS_SEEN = {
+    "4:9:1:011111110011001100110011001100110011": "1",
+    "6:10:0:000010000011000111001111011011010011110011111111000011000011": "4",
+    "7:10:0:0000100000011000011100011110011011001001101100110111111100001100000110": "4",
+    "2:4:8:01011111": ",",
+    "6:10:0:001100011111000001000001000011000110000110001100011000111111": "2",
+    "7:10:0:0011000011111000000100000010000011000011000001100001100001100001111111": "2",
+    "7:10:0:0001100011111001000100100011110001111000111100011010001101101100011110": "0",
+    "5:10:0:00011011111100010000101111100110001100011100101111": "6",
+
     "6:9:0:111111000011000010000110000110000100001100001000011000": "7",
     "5:9:0:111101001100001000110001000110011001100011111": "2",
     "5:9:0:111101001100001000110111000011000011001111110": "3",
@@ -928,7 +1018,21 @@
       m.x0 = Math.min(m.x0, p.x0); m.x1 = Math.max(m.x1, p.x1); m.y0 = Math.min(m.y0, p.y0); m.y1 = Math.max(m.y1, p.y1);
       m.px.push(...p.px);
     });
-    const chars = merged.map(p => {
+    const lineH = bottom - top + 1, maxW = Math.max(5, Math.round(lineH * 0.8));
+    const cut = p => {
+      const w = p.x1 - p.x0 + 1;
+      if (w <= maxW) return [p];
+      const cols = new Array(w).fill(0);
+      p.px.forEach(([x]) => cols[x - p.x0]++);
+      let at = -1;
+      for (let i = 3; i <= w - 4; i++) if (at < 0 || cols[i] < cols[at]) at = i;
+      if (at < 0) return [p];
+      const part = px => px.length ? { x0: Math.min(...px.map(q => q[0])), x1: Math.max(...px.map(q => q[0])), y0: Math.min(...px.map(q => q[1])), y1: Math.max(...px.map(q => q[1])), px } : null;
+      const a = part(p.px.filter(([x]) => x - p.x0 < at)), b = part(p.px.filter(([x]) => x - p.x0 > at));
+      return a && b ? [...cut(a), ...cut(b)] : [p];
+    };
+    const pieces = [].concat(...merged.map(cut));
+    const chars = pieces.map(p => {
       const w = p.x1 - p.x0 + 1, h = p.y1 - p.y0 + 1, on = new Set(p.px.map(([x, y]) => (y - p.y0) * w + x - p.x0));
       let bits = "";
       for (let i = 0; i < w * h; i++) bits += on.has(i) ? "1" : "0";
@@ -1312,6 +1416,188 @@
     }
   });
 
+  // ------------------------------------------------------------
+  // Shared learning: names other players taught the scanner
+  // ------------------------------------------------------------
+  // When you name an item, its picture fingerprint and the name can be sent to the shared list
+  // (nothing else: no amounts, no RuneScape name). Everyone downloads the list. A shared name is
+  // used on its own only when 2+ different players agree and nobody disagrees much; otherwise it
+  // is shown first in the suggestions, marked 🌐, for you to confirm. Your own names always win.
+  const Shared = (() => {
+    const URL_ = "https://zikxuuzemwxjcpdinblp.supabase.co", KEY_ = "sb_publishable_KtQ4IMOdRqpvVCrokVNwyw_0_yxftB2";   // filled in by make_public_bank.py
+    const LS_ON = "bankvaluer-share", LS_ID = "bankvaluer-contributor", LS_Q = "bankvaluer-share-queue", LS_C = "bankvaluer-shared-cache";
+    const REFRESH_MS = 6 * 3600 * 1000;
+    let trusted = [], hints = [], loadedAt = 0, state = "";
+    const get = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } };
+    const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+    const ready = () => !/^__/.test(URL_);
+    const on = () => get(LS_ON, true) !== false;
+    function myId() {
+      let id = get(LS_ID, "");
+      if (!/^rs3c_[A-Za-z0-9_-]{32,64}$/.test(id)) {
+        const b = crypto.getRandomValues(new Uint8Array(24)); let s = "";
+        b.forEach(x => s += String.fromCharCode(x));
+        id = "rs3c_" + btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+        put(LS_ID, id);
+      }
+      return id;
+    }
+    async function rpc(fn, body) {
+      const r = await fetch(URL_ + "/rest/v1/rpc/" + fn, { method: "POST",
+        headers: { "apikey": KEY_, "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+      if (!r.ok) { let m = "status " + r.status; try { m = (await r.json()).message || m; } catch (e) {} throw new Error(m); }
+      return r.json();
+    }
+    // Which names to trust: group identical-looking pictures and count the players behind each name
+    function build(rows) {
+      rows = rows.filter(r => r && typeof r.n === "string" && r.p && Array.isArray(r.p.v) && r.p.v.length === 192);
+      const buckets = {};
+      rows.forEach(r => { const k = r.p.w + "x" + r.p.h; (buckets[k] || (buckets[k] = [])).push(r); });
+      const near = r => {
+        const out = [];
+        for (let dw = -1; dw <= 1; dw++) for (let dh = -1; dh <= 1; dh++)
+          (buckets[(r.p.w + dw) + "x" + (r.p.h + dh)] || []).forEach(q => { if (printDistance(r.p, q.p) < MATCH) out.push(q); });
+        return out;
+      };
+      const t = [], h = [];
+      rows.forEach(r => {
+        const votes = {};
+        near(r).forEach(q => { votes[q.n] = (votes[q.n] || 0) + (q.c || 1); });
+        const mine = votes[r.n] || 0;
+        const other = Math.max(0, ...Object.entries(votes).filter(([n]) => n !== r.n).map(([, c]) => c));
+        const entry = { name: r.n, print: r.p, votes: mine };
+        if (mine >= 2 && mine >= other * 2) t.push(entry); else h.push(entry);
+      });
+      trusted = t; hints = h;
+    }
+    async function load(force) {
+      const cache = get(LS_C, null);
+      if (cache && Array.isArray(cache.rows) && !force && Date.now() - cache.t < REFRESH_MS) {
+        build(cache.rows); loadedAt = cache.t; state = ""; return true;
+      }
+      if (!ready()) return false;
+      try {
+        const rows = await rpc("get_shared_prints");
+        put(LS_C, { t: Date.now(), rows });
+        build(rows); loadedAt = Date.now(); state = "";
+        return true;
+      } catch (e) {
+        if (cache && Array.isArray(cache.rows)) { build(cache.rows); loadedAt = cache.t; }
+        state = "⚠ Couldn't reach the shared names (" + e.message + ").";
+        return false;
+      }
+    }
+    // A shared name for this picture: trusted ones only (used without asking)
+    function match(slot) {
+      if (!slot.print) return null;
+      let best = null;
+      for (const e of trusted) {
+        const d = printDistance(e.print, slot.print);
+        if (d < MATCH && (!best || d < best.d)) best = { name: e.name, d };
+      }
+      if (!best) return null;
+      // Another shared name about as close? Then it's not safe to pick one
+      const rival = trusted.some(e => e.name !== best.name && printDistance(e.print, slot.print) < Math.max(best.d * 1.5, 1));
+      return rival ? null : { name: best.name, d: best.d, shared: true };
+    }
+    // Names other players gave a picture like this one (for the suggestions), most votes first
+    function hintsFor(slot) {
+      if (!slot.print) return [];
+      const v = {};
+      trusted.concat(hints).forEach(e => { if (printDistance(e.print, slot.print) < CLOSE) v[e.name] = Math.max(v[e.name] || 0, e.votes); });
+      return Object.keys(v).sort((a, b) => v[b] - v[a]);
+    }
+    // Queue a name you gave; sent a few seconds later in one go
+    let timer = null;
+    function add(name, print) {
+      if (!on() || !ready() || !print || !Array.isArray(print.v) || print.v.length !== 192) return;
+      if (name !== "(untradeable)" && isSkipped(name)) return;
+      const q = get(LS_Q, []);
+      if (q.length > 2000) return;
+      q.push({ name, print: { w: print.w, h: print.h, v: print.v } });
+      put(LS_Q, q);
+      clearTimeout(timer); timer = setTimeout(flush, 5000);
+    }
+    async function flush() {
+      if (!on() || !ready()) return;
+      let q = get(LS_Q, []);
+      if (!q.length) return;
+      await loadGeNames();
+      if (!geNames) return;   // can't check names right now; try again later
+      // Only real Grand Exchange names (or "untradeable") are ever sent
+      q = q.filter(x => x.name === "(untradeable)" || geNames.has(x.name));
+      const batch = q.slice(0, 200);
+      try {
+        if (batch.length) await rpc("submit_prints", { contributor_id: myId(), entries: batch });
+        put(LS_Q, q.slice(batch.length));
+        state = "";
+        if (q.length > batch.length) timer = setTimeout(flush, 2000);
+      } catch (e) { put(LS_Q, q); state = "⚠ Couldn't send your names yet (" + e.message + ")."; }
+      showSharedInfo();
+    }
+    // Take back a queued name that hasn't been sent yet (a quick fix of a wrong name)
+    function drop(name, print) {
+      put(LS_Q, get(LS_Q, []).filter(x => !(x.name === name && printDistance(x.print, print) < MATCH)));
+    }
+    function setOn(v) { put(LS_ON, !!v); if (!v) put(LS_Q, []); }
+    const info = () => (ready() ? "" : "Shared names aren't set up on this copy. ") +
+      (loadedAt ? "🌐 Shared names: " + trusted.length + " confirmed by 2+ players, " + hints.length + " suggestions. " : "") +
+      (get(LS_Q, []).length && on() ? get(LS_Q, []).length + " of yours waiting to send. " : "") + state;
+    return { load, match, hintsFor, add, drop, flush, on, setOn, info };
+  })();
+  function showSharedInfo() {
+    const el = document.getElementById("sharedInfo");
+    if (el) el.textContent = Shared.info();
+  }
+  // After the shared list arrives: anything on the "to name" list that it now recognises gets counted
+  function applyShared() {
+    const before = toName.length;
+    toName = toName.filter(s => {
+      const m = identifyHow(s);
+      if (!m.name) return true;
+      if (!isSkipped(m.name) && s.where === "bank" && !counted.bank[m.name])
+        counted.bank[m.name] = { name: m.name, qty: s.qty === null ? 1 : s.qty, icon: s.icon, d: m.d, slot: s };
+      return false;
+    });
+    tallyPack();
+    showSharedInfo();
+    if (before) showResults();
+  }
+
+  // --- Fixing a wrong name in the item list ---
+  // Your fix replaces your own name for that picture (and is shared like any name you give).
+  function fixName(slot, oldName, newName) {
+    catalogue = catalogue.filter(c => !(c.name === oldName && printDistance(c.print, slot.print) < CLOSE));
+    if (slot.where === "bank") delete counted.bank[oldName];
+    Shared.drop(oldName, slot.print);
+    learn(slot, newName);
+  }
+  function startFix(td, it) {
+    const input = document.createElement("input");
+    input.type = "text"; input.value = ""; input.placeholder = "Right name for this item";
+    input.style.width = "100%";
+    const msg = document.createElement("div"); msg.className = "muted"; msg.style.fontSize = ".75rem";
+    const save = async () => {
+      const name = input.value.trim();
+      if (!name) return;
+      await loadGeNames();
+      if (geNames && !geNames.has(name) && !isSkipped(name)) {
+        msg.textContent = "That isn't a Grand Exchange item name — pick one from the list (or type (untradeable)).";
+        return;
+      }
+      fixName(it.slot, it.name, name);
+    };
+    input.addEventListener("keydown", e => { if (e.key === "Enter") save(); if (e.key === "Escape") renderItemRows(); });
+    const ok = document.createElement("button"); ok.className = "plain-btn"; ok.textContent = "✓ Save";
+    ok.addEventListener("click", save);
+    const no = document.createElement("button"); no.className = "plain-btn"; no.textContent = "✕";
+    no.addEventListener("click", () => renderItemRows());
+    td.innerHTML = "";
+    td.append(namePicker(input), ok, no, msg);
+    loadGeNames();
+    input.focus();
+  }
+
   // Which item is this slot? Returns a name, or null if we don't know it yet.
   function identify(slot) {
     return identifyHow(slot).name;
@@ -1323,11 +1609,13 @@
     const close = scored.filter(x => x.d < MATCH);
     if (close.length) {
       const names = new Set(close.map(x => x.c.name));
-      if (names.size === 1) return { name: close[0].c.name, d: Math.min(...close.map(x => x.d)) };
+      if (names.size === 1) return { name: close[0].c.name, d: Math.min(...close.map(x => x.d)), auto: close.every(x => x.c.auto) };
       // Several items share this picture: pick the one whose neighbour matches
       close.sort((a, b) => printDistance(a.c.left, slot.left) - printDistance(b.c.left, slot.left));
-      return { name: close[0].c.name, d: close[0].d };
+      return { name: close[0].c.name, d: close[0].d, auto: !!close[0].c.auto };
     }
+    const sharedName = Shared.match(slot);
+    if (sharedName) return sharedName;
     // No near-perfect match. Pictures can come out a little different from
     // one scan to the next (colours shift slightly), so also accept the
     // closest one if it's still close (under CLOSE), and clearly closer
@@ -1341,7 +1629,7 @@
         best = x;
       } else if (x.c.name !== best.c.name && (!second || x.d < second.d)) second = x;
     }
-    if (best && best.d < CLOSE && (!second || second.d > best.d * 2)) return { name: best.c.name, d: best.d };
+    if (best && best.d < CLOSE && (!second || second.d > best.d * 2)) return { name: best.c.name, d: best.d, auto: !!best.c.auto };
     return { name: null, d: Infinity };
   }
 
@@ -1392,8 +1680,9 @@
   // The backpack always fits on screen, so each backpack scan simply
   // replaces the last one — and there the same item CAN be in several
   // slots (e.g. 9 sharks), so those are added together.
-  let counted = { bank: {}, pack: {} };   // item name → { name, qty, icon }
-  let lastPack = [];                      // the slots from the latest backpack scan
+  let counted = { bank: {}, pack: {}, worn: {} };   // item name → { name, qty, icon }
+  let lastPack = [];
+  let lastWorn = [];                      // the slots from the latest worn-equipment read                      // the slots from the latest backpack scan
   let toName = [];                        // slots we don't recognise yet
   let seenBank = [];                      // every bank slot scanned in this count
   // The metal bank (typed in by hand — see Step 10): item name → quantity.
@@ -1406,8 +1695,8 @@
   try { pouch = Math.max(0, Number(localStorage.getItem("bankvaluer-pouch")) || 0); } catch (e) {}
 
   function newCount() {
-    counted = { bank: {}, pack: {} };
-    lastPack = [];
+    counted = { bank: {}, pack: {}, worn: {} };
+    lastPack = []; lastWorn = [];
     toName = [];
     seenBank = [];
     showResults();
@@ -1417,11 +1706,18 @@
 
   // Add up the backpack from its latest scan
   function tallyPack() {
+    counted.worn = {};
+    lastWorn.forEach(s => {
+      const name = identify(s);
+      if (!name || isSkipped(name)) return;
+      const it = counted.worn[name] || (counted.worn[name] = { name, qty: 0, icon: s.icon, slot: s, ...howFlags(s) });
+      it.qty += s.qty === null ? 1 : s.qty;
+    });
     counted.pack = {};
     lastPack.forEach(s => {
       const name = identify(s);
       if (!name || isSkipped(name)) return;
-      const it = counted.pack[name] || (counted.pack[name] = { name, qty: 0, icon: s.icon });
+      const it = counted.pack[name] || (counted.pack[name] = { name, qty: 0, icon: s.icon, slot: s, ...howFlags(s) });
       it.qty += s.qty === null ? 1 : s.qty;
     });
   }
@@ -1431,7 +1727,7 @@
   // are different items; in the backpack, identical pictures are the same item.
   function needsName(s) {
     const same = u => printDistance(u.print, s.print) < MATCH &&
-                      (s.where === "pack" || u.where === "pack" || printDistance(u.left, s.left) < MATCH);
+                      (s.where !== "bank" || u.where !== "bank" || printDistance(u.left, s.left) < MATCH);
     if (!toName.some(same)) toName.push(s);
   }
 
@@ -1472,7 +1768,7 @@
           // A looser match from a later scroll doesn't replace a better one
           if (old && d > old.d + 3) return;
           if (!old) fresh++;
-          counted.bank[name] = { name, qty: s.qty === null ? (old ? old.qty : 1) : s.qty, icon: s.icon, d };
+          counted.bank[name] = { name, qty: s.qty === null ? (old ? old.qty : 1) : s.qty, icon: s.icon, d, slot: s, ...howFlags(s) };
         });
         messages.push("Bank: read " + (result.slots.length - skippedEmpty) + " slots (" + fresh + " new items counted" +
           (skippedEmpty ? "; skipped " + skippedEmpty + " empty spaces and placeholders" : "") + ")." +
@@ -1487,8 +1783,11 @@
         found = true;
         lastPack = result.slots;
         lastPack.forEach(s => { s.where = "pack"; const n = identify(s); if (!n) needsName(s); });
+        const worn = readWorn(pixels, result.area);
+        if (worn) { lastWorn = worn.slots; lastWorn.forEach(s => { const n = identify(s); if (!n) needsName(s); }); }
         tallyPack();
-        messages.push("Backpack: " + result.slots.length + " of " + result.total + " slots in use.");
+        messages.push("Backpack: " + result.slots.length + " of " + result.total + " slots in use." +
+          (worn ? " Worn: " + worn.slots.length + " item" + (worn.slots.length === 1 ? "" : "s") + "." : ""));
         // The Coin Pouch, written under the backpack
         const coins = readCoinPouch(pixels, result.area);
         if (coins && coins.qty !== undefined) {
@@ -1602,18 +1901,53 @@
     note.className = "status" + (ok ? " ok" : " warn");
   });
 
+  const AUTO_RATIO = 1.5;
+  let autoNamedLast = 0;
+  function autoNameOn() { return localStorage.getItem("bankvaluer-autoname") !== "off"; }
+  // Names the slots on the to-name list that clearly look like one wiki picture.
+  // Returns how many were named. Each slot is only tried once.
+  function autoNameConfident() {
+    if (!spriteIndex || !autoNameOn()) return 0;
+    const taken = new Set();
+    let n = 0;
+    for (const s of toName) {
+      if (s.autoTried || !s.print) continue;
+      s.autoTried = true;
+      if (typeof Shared !== "undefined" && Shared.hintsFor(s).length) continue;   // other players named it: let the player pick
+      suggest(s);
+      const r = s.ranked || [];
+      if (r.length < 2 || !(r[0][1] > 0) || r[1][1] / r[0][1] < AUTO_RATIO) continue;
+      const name = r[0][0];
+      if (taken.has(name) || isSkipped(name)) continue;
+      if (s.where === "bank" && counted.bank[name]) continue;   // each item is in the bank once: this one's a look-alike
+      taken.add(name);
+      // added at the front, so ↶ Undo of a name you gave yourself isn't affected
+      catalogue.unshift({ name, print: s.print, left: s.left, pic: slotPicture(s), fp: FP_VERSION, auto: true });
+      if (s.where === "bank") counted.bank[name] = { name, qty: s.qty === null ? 1 : s.qty, icon: s.icon, slot: s, auto: true };
+      n++;
+    }
+    if (!n) return 0;
+    saveCatalogue();
+    toName = toName.filter(u => identify(u) === null);
+    tallyPack();
+    autoNamedLast += n;
+    return n;
+  }
+  function howFlags(s) { const h = identifyHow(s); return { shared: !!h.shared, auto: !!h.auto }; }
+
   async function showResults() {
     const unknown = toName;
 
     // Combine bank, backpack and metal bank: one row per item, remembering where it is
     const merged = {};
-    const add = (name, qty, where, icon) => {
-      const m = merged[name] || (merged[name] = { name, qty: 0, bank: 0, pack: 0, metal: 0, pouch: 0, icon: null });
+    const add = (name, qty, where, icon, src) => {
+      const m = merged[name] || (merged[name] = { name, qty: 0, bank: 0, pack: 0, worn: 0, metal: 0, pouch: 0, icon: null });
       m.qty += qty;
       m[where] += qty;
       if (icon && !m.icon) m.icon = icon;
+      if (src && src.slot && !m.slot) { m.slot = src.slot; m.shared = src.shared; m.auto = src.auto; }
     };
-    for (const where of ["bank", "pack"]) Object.values(counted[where]).forEach(it => add(it.name, it.qty, where, it.icon));
+    for (const where of ["bank", "pack", "worn"]) Object.values(counted[where]).forEach(it => add(it.name, it.qty, where, it.icon, it));
     Object.entries(metal).forEach(([name, qty]) => { if (qty > 0) add(name, qty, "metal", null); });
     if (pouch > 0) add("Coins", pouch, "pouch", null);
     await getPrices(Object.keys(merged));
@@ -1628,8 +1962,8 @@
     current = { items, total, bank: bankTotal, pack: packTotal, metal: metalTotal };   // for "Save today's value" and Sell watch
     showMetalTotal();
     shareCounts(items);
-    document.getElementById("sellPanel").style.display = items.length ? "block" : "none";
-    document.getElementById("makePanel").style.display = items.length ? "block" : "none";
+    document.getElementById("sellPanel").style.display = "none";   // on the website now (👀 Bank sell watch)
+    document.getElementById("makePanel").style.display = "none";   // on the website now (🛠 What should I make?)
 
     // Total
     document.getElementById("resultsPanel").style.display = (items.length || unknown.length) ? "block" : "none";
@@ -1654,6 +1988,11 @@
     document.getElementById("unknownCount").textContent = unknown.length ? "(" + unknown.length + " left)" : "";
     ul.innerHTML = "";
     if (unknown.length) { loadGeNames(); await loadSpriteIndex(); }
+    if (unknown.length && autoNameConfident()) {
+      setScanStatus(scanStatus.textContent.replace(/ 🤖.*$/, "") + " 🤖 Named " + autoNamedLast + " new item" + (autoNamedLast === 1 ? "" : "s") +
+        " by picture — check " + (autoNamedLast === 1 ? "it" : "them") + " in the item list (✏ fixes a wrong one).", scanStatus.className.replace("status", "").trim());
+      return showResults();
+    }
     unknown.slice(0, namingPage).forEach(s => {
       const div = document.createElement("div");
       div.className = "unknown";
@@ -1663,6 +2002,7 @@
       // "Looks like…" — the closest-looking items from the wiki's pictures
       const sugg = document.createElement("div");
       sugg.className = "suggestions";
+      const sharedSet = new Set(Shared.hintsFor(s));
       suggest(s).forEach(name => {
         const b = document.createElement("button");
         b.className = "sugg";
@@ -1671,7 +2011,8 @@
         im.src = wikiImage(name);
         im.alt = "";
         const label = document.createElement("span");
-        label.textContent = name;
+        label.textContent = (sharedSet.has(name) ? "🌐 " : "") + name;
+        if (sharedSet.has(name)) b.title = name + " (named by another player)";
         b.append(im, label);
         b.addEventListener("click", () => learn(s, name));
         sugg.appendChild(b);
@@ -1816,18 +2157,27 @@
         '<td class="name"></td><td>' + gp(it.qty) + '</td>' +
         '<td>' + (it.each === null ? '<span class="muted">not on GE</span>' : gp(it.each)) + '</td>' +
         '<td>' + (it.each === null ? '–' : shortGp(it.total)) + '</td>');
-      tr.querySelector(".name").textContent = it.name;
+      tr.querySelector(".name").textContent = (it.auto ? "🤖 " : it.shared ? "🌐 " : "") + it.name;
+      if (it.slot) {
+        const fix = document.createElement("button");
+        fix.className = "plain-btn"; fix.textContent = "✏"; fix.title = "Wrong item? Fix its name" + (it.auto ? " (🤖 = named by picture, not checked yet)" : it.shared ? " (🌐 = named by other players)" : "");
+        fix.style.cssText = "padding:0 6px;margin-left:6px;font-size:.75rem";
+        const td = tr.querySelector(".name");
+        fix.addEventListener("click", () => startFix(td, it));
+        td.appendChild(fix);
+      }
       // Show where it is when it's (also) in the backpack, metal bank or coin pouch
-      if (it.pack || it.metal || it.pouch) {
+      if (it.pack || it.worn || it.metal || it.pouch) {
         const where = document.createElement("div");
         where.className = "muted";
         where.style.fontSize = ".75rem";
         const parts = [];
         if (it.bank) parts.push("bank " + gp(it.bank));
         if (it.pack) parts.push("backpack " + gp(it.pack));
+        if (it.worn) parts.push("worn " + gp(it.worn));
         if (it.metal) parts.push("metal bank " + gp(it.metal));
         if (it.pouch) parts.push("coin pouch " + gp(it.pouch));
-        where.textContent = parts.length > 1 ? parts.join(" · ") : it.pack ? "🎒 backpack" : it.pouch ? "👛 coin pouch" : "⚒ metal bank";
+        where.textContent = parts.length > 1 ? parts.join(" · ") : it.pack ? "🎒 backpack" : it.worn ? "🛡 worn" : it.pouch ? "👛 coin pouch" : "⚒ metal bank";
         tr.querySelector(".name").appendChild(where);
       }
       rows.appendChild(tr);
@@ -2084,20 +2434,24 @@
         all.push({ key, d });
       }
       all.sort((a, b) => a.d - b.d);
-      slot.shortlist = all.slice(0, 300);
+      slot.shortlist = all.slice(0, 1000);
     }
     const mine = toWikiColours(slot.print.v), myHues = hues(slot.print);
     const named = alreadyFound();
-    const best = {};
+    const best = {}, bestAll = {};
     for (const { key, d } of slot.shortlist) {
       const name = key.split("#")[0];
-      if (named.has(name)) continue;
+      const isNamed = named.has(name);
       const q = spriteIndex[key];
       if (!q.hues) q.hues = hues(q);
       const score = d + colourDistance(mine, q.v) * 0.004 + hueDistance(myHues, q.hues) * 0.25;
+      if (!(name in bestAll) || score < bestAll[name]) bestAll[name] = score;
+      if (isNamed) continue;
       if (!(name in best) || score < best[name]) best[name] = score;
     }
-    return Object.keys(best).sort((a, b) => best[a] - best[b]).slice(0, 10);
+    slot.ranked = Object.keys(bestAll).sort((a, b) => bestAll[a] - bestAll[b]).slice(0, 2).map(n => [n, bestAll[n]]);
+    const fromShared = Shared.hintsFor(slot).filter(n => !named.has(n));
+    return [...new Set(fromShared.concat(Object.keys(best).sort((a, b) => best[a] - best[b])))].slice(0, 10);
   }
   // The pictures we have for an item: "Name", and/or its stack pictures "Name#1"…
   const STACK_SIZES = [1, 2, 3, 4, 5, 25, 100, 250, 1000, 10000];
@@ -2128,12 +2482,13 @@
   }
   function learn(slot, name) {
     catalogue.push({ name, print: slot.print, left: slot.left, pic: slotPicture(slot), fp: FP_VERSION });
+    Shared.add(name, slot.print);
     saveCatalogue();
     // Anything else on the list that's now recognised comes off it too
     const removed = toName.filter(u => u === slot || identify(u) !== null);
     toName = toName.filter(u => !removed.includes(u));
     remember({ entries: 1, slots: removed, name });
-    if (!isSkipped(name) && slot.where === "bank") counted.bank[name] = { name, qty: slot.qty === null ? 1 : slot.qty, icon: slot.icon };
+    if (!isSkipped(name) && slot.where === "bank") counted.bank[name] = { name, qty: slot.qty === null ? 1 : slot.qty, icon: slot.icon, slot };
     tallyPack();
     showResults();
   }
@@ -2720,7 +3075,7 @@
   // here to keep the saved catalogue small.
   clickTwice(document.getElementById("untradeBtn"), "Click again — only do this for a Non-tradeable scan!", () => {
     const n = toName.length;
-    toName.forEach(s => catalogue.push({ name: "(untradeable)", print: s.print, left: s.left, pic: null }));
+    toName.forEach(s => { catalogue.push({ name: "(untradeable)", print: s.print, left: s.left, pic: null }); Shared.add("(untradeable)", s.print); });
     remember({ entries: n, slots: toName, name: "(untradeable)" });
     toName = [];
     saveCatalogue();
@@ -3149,6 +3504,18 @@
     if (metalShotFile.files[0]) loadImageFile(metalShotFile.files[0], readMetalBank);
     metalShotFile.value = "";
   });
+  // Shared learning start-up
+  (() => {
+    const box = document.getElementById("shareBox");
+    box.checked = Shared.on();
+    box.addEventListener("change", () => { Shared.setOn(box.checked); showSharedInfo(); });
+    Shared.load().then(() => { applyShared(); Shared.flush(); });
+  })();
+  (() => {
+    const box = document.getElementById("autoBox");
+    box.checked = autoNameOn();
+    box.addEventListener("change", () => localStorage.setItem("bankvaluer-autoname", box.checked ? "on" : "off"));
+  })();
 </script>
 <p class="status" style="text-align:center;font-size:0.8em;opacity:0.8;margin:20px 0">Free, unofficial fan-made tool. Created using intellectual property belonging to Jagex Limited under the terms of Jagex's Fan Content Policy. Not endorsed by or affiliated with Jagex. Prices and pictures from the RuneScape Wiki.</p>
 </body>
