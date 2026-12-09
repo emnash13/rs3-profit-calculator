@@ -457,6 +457,7 @@
     table.stack tr { position: relative; }
   }
   .goal-settings { align-items: center; }
+  .goal-lvl { color: var(--gold); white-space: nowrap; }
   .goal-from { color: var(--green); font-size: .85rem; }
   #goalStart.goal-auto { color: var(--muted); }
   .goal-icon { width: 26px; height: 26px; vertical-align: middle; }
@@ -2380,6 +2381,7 @@
       <span class="goal-field"><img id="goalSkillIcon" class="goal-icon" alt="" referrerpolicy="no-referrer">
         <label for="goalSkill">Skill:</label> <select id="goalSkill"></select></span>
       <span class="goal-field"><label for="goalStart" title="Filled in from your hiscores when you press ↻ Update my levels at the top. Type a level (1–120) or an XP amount to try something else; clear it to go back to your hiscore XP.">Starting from:</label>
+        <b class="goal-lvl" id="goalStartLvl"></b>
         <input id="goalStart" type="text" inputmode="numeric" style="width:9em"> <span class="goal-from" id="goalStartFrom"></span></span>
       <span class="goal-field goal-target"><label for="goalTarget">Target level:</label> <input id="goalTarget" type="number" min="2" max="120" style="width:4.5em">
         <span class="goal-quick" id="goalQuick"><button class="plain-btn" data-lv="50">50</button><button class="plain-btn" data-lv="70">70</button><button class="plain-btn" data-lv="80">80</button><button class="plain-btn" data-lv="90">90</button><button class="plain-btn" data-lv="99">99</button><button class="plain-btn" data-lv="120">120</button></span></span>
@@ -12418,7 +12420,8 @@
     startBox.dataset.auto = fromHiscores ? startBox.value : "";
     startBox.placeholder = "type a level or XP";
     startBox.classList.toggle("goal-auto", fromHiscores);
-    document.getElementById("goalStartFrom").textContent = fromHiscores ? (accountXp[skill] >= 0 ? "✓ your hiscore XP" : "✓ your hiscore level")
+    document.getElementById("goalStartLvl").textContent = "Level " + startLvl;
+    document.getElementById("goalStartFrom").textContent = fromHiscores ? (accountXp[skill] >= 0 ? "XP ✓ from your hiscores" : "✓ from your hiscore level")
       : typedStart ? "(clear it to use your hiscores)" : "";
     const targetBox = document.getElementById("goalTarget");
     let target = Number(goalSet.target) || 0;
@@ -12429,7 +12432,7 @@
     const toXp = goalXpFor(target), need = Math.max(0, toXp - startXp);
     const known = accountXp[skill] >= 0 && !String(goalSet.start || "").trim();
     let head = '<p class="goal-need"><b>' + esc(skill) + ' ' + startLvl + ' → ' + target + ':</b> ' + gp(need) + ' XP to go' +
-      ' <span class="muted">(' + gp(startXp) + ' now' + (String(goalSet.start || "").trim() ? ', as typed' : known ? ', from your hiscores' : accountLevels[skill] ? ', from your level' : '') + ' · ' + gp(toXp) + ' at ' + target + ')</span></p>';
+      ' <span class="muted">(now level ' + startLvl + ', ' + gp(startXp) + ' XP' + (String(goalSet.start || "").trim() ? ', as typed' : known ? ', from your hiscores' : accountLevels[skill] ? ', from your level' : '') + ' · ' + gp(toXp) + ' at ' + target + ')</span></p>';
     if (!(accountXp[skill] >= 0) && !String(goalSet.start || "").trim())
       head += '<p class="status">Type your RuneScape name at the top and press ↻ Update my levels &amp; quests to start from your hiscore XP, or type a starting level or XP above.</p>';
     if (skill === "Invention") head += '<p class="status warn">Invention is an elite skill with its own, bigger XP table, so the XP here is too low.</p>';
