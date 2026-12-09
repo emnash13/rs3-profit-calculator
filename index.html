@@ -412,6 +412,28 @@
   .gear-table tr.gear-or td { text-align: center; color: var(--muted); font-size: .8rem; padding: 2px; }
   .gear-table tr.gear-gap td { padding: 4px; border: none; }
   .gear-table tr.gear-w1 td:first-child, .gear-table tr.gear-w2 td:first-child { color: var(--gold); }
+  /* 💹 Flipping tab */
+  .fl-h3 { color: var(--gold); margin: 14px 0 6px; font-size: 1.05rem; }
+  .fl-table th[data-k] { cursor: pointer; }
+  .fl-table th[data-k]:hover { color: var(--gold); }
+  .fl-table th.fl-sorted { color: var(--gold); }
+  .fl-table th.fl-sorted::after { content: " " attr(data-dir); font-size: .75em; }
+  .fl-star { background: none; border: 0; color: var(--muted); font-size: 1.15rem; cursor: pointer; padding: 0 2px; }
+  .fl-star.on, .fl-star:hover { color: var(--gold); }
+  .fl-pick { color: var(--text); text-decoration: none; }
+  .fl-pick:hover { color: var(--gold); }
+  .fl-cards { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0; }
+  .fl-card { flex: 1 1 150px; background: var(--input-bg); border: 1px solid var(--panel-edge); border-radius: 10px; padding: 8px 10px; }
+  .fl-card-h { color: var(--muted); font-size: .8rem; margin-bottom: 2px; }
+  .fl-chart { margin: 10px 0; }
+  .fl-chart svg { width: 100%; height: 140px; background: var(--input-bg); border: 1px solid var(--panel-edge); border-radius: 10px; }
+  .fl-chart-h { font-size: .9rem; margin-bottom: 4px; }
+  .fl-sell { white-space: nowrap; }
+  .fl-sell input { width: 100px; }
+  @media (max-width: 600px) {
+    table.stack td.fl-star-td { position: absolute; right: 4px; }
+    table.stack tr { position: relative; }
+  }
   /* Calculator / Production log tabs */
   .tab-bar { display: flex; gap: 6px; margin: 14px 0; border-bottom: 2px solid var(--panel-edge); }
   .tab-btn {
@@ -715,6 +737,7 @@
   .outfit .done { color: #4caf50; }
   details.bh-fold > summary { cursor: pointer; color: var(--muted); font-size: .9rem; margin-top: 8px; }
   details.outfits-more > summary { cursor: pointer; color: var(--muted); font-size: .9rem; margin-top: 8px; }
+  @media (max-width: 600px) { .tab-bar > .tab-btn:last-child:nth-child(odd) { grid-column: 1 / -1; } }
 </style>
 </head>
 
@@ -780,6 +803,7 @@
     <button class="tab-btn" id="tabBtnLog" role="tab" data-tab="log">📒 Production log</button>
     <button class="tab-btn" id="tabBtnBank" role="tab" data-tab="bank">🏦 My bank</button>
     <button class="tab-btn" id="tabBtnGear" role="tab" data-tab="gear">⚔ Best equipment</button>
+    <button class="tab-btn" id="tabBtnFlip" role="tab" data-tab="flip">💹 Flipping</button>
   </div>
 
   <div class="panel">
@@ -957,49 +981,6 @@
 
 
 
-
-  <!-- Flipping: buy low, sell high, no skills needed -->
-  <div class="panel">
-    <h2>🔁 Flipping finder</h2>
-    <p class="explain">Items where people who sell straight away get noticeably less than people who buy straight away
-      pay. You put in a buy offer at the lower price and a sell offer at the higher one, and keep the gap. The
-      2% GE tax on the sale is taken off (items under 50 gp don't pay it). Bonds are left out — one bought
-      on the GE can't be traded again — and gaps over 50% (usually a few odd trades) go to the bottom. Prices are the last day's
-      average from every trade the game reports to the RuneScape Wiki. "Per 4 hours" is capped by the GE buy
-      limit, your cash, and a sixth of a day's trades (you won't get all of them). Offers can take a while to fill,
-      and prices move, so check the "Last hour" column, and start small with anything new.</p>
-    <div class="settings">
-      <label for="flipCash" title="How much gp you're happy to tie up in one flip">Cash for one flip:</label>
-      <input type="number" id="flipCash" min="0" step="1000000" placeholder="no limit" style="width:130px">
-      <label for="flipMinVol" title="Both the buying side and the selling side need at least this many trades a day">Trades a day at least:</label>
-      <input type="number" id="flipMinVol" min="0" value="500" style="width:90px">
-      <label for="flipSort">Sort by</label>
-      <select id="flipSort">
-        <option value="hour4">Profit per 4 hours</option>
-        <option value="pct">Margin %</option>
-        <option value="each">Margin each</option>
-      </select>
-      <button class="small-btn" id="flipFind">🔍 Find flips</button>
-    </div>
-    <p class="status" id="flipStatus">Press 🔍 Find flips to download today's trades (about 2 MB).</p>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>Item</th>
-            <th title="Average price people got selling straight away — put your buy offer in around here">Buy at</th>
-            <th title="Average price people paid buying straight away — put your sell offer in around here">Sell at</th>
-            <th title="Sell at − 2% tax − Buy at">Margin each</th>
-            <th title="How many sold straight away / bought straight away in the last day">Traded a day</th>
-            <th title="GE buy limit: how many you can buy every 4 hours">Limit</th>
-            <th title="How many to flip, the cash it ties up, and the profit, per 4-hour buy limit">Per 4 hours</th>
-            <th title="Is the gap still there in the last hour's trades?">Last hour</th>
-          </tr>
-        </thead>
-        <tbody id="flipRows"></tbody>
-      </table>
-    </div>
-  </div>
 
   <!-- Herblore -->
   <div class="panel">
@@ -2128,6 +2109,107 @@
       prices are GE guide prices. Quest and other unlock requirements aren't checked, so look at the item's wiki page before
       buying. "Best" goes by tier and damage bonus, not by special effects or set bonuses. Bows and crossbows also need ammo of
       the same tier. Necromancy isn't covered.</p>
+  </div>
+  </div>
+
+  <!-- ===================== FLIPPING TAB ===================== -->
+  <div id="tabFlip" hidden>
+  <div class="panel">
+    <h2>💹 Flipping</h2>
+    <p class="explain">Buy an item for less than other players pay for it, then sell it back. Put a buy offer in at
+      <b>Buy at</b> (what people get when they sell straight away) and a sell offer at <b>Sell at</b> (what people pay
+      when they buy straight away), and keep the gap. The 2% GE tax on the sale is taken off (items under 50 gp don't
+      pay it). <b>Per buy limit</b> is the profit if you flip a whole buy limit; <b>Per 4 hours</b> is what you can
+      realistically do, capped by the limit, your cash and a sixth of a day's trades. Prices come from every trade the game
+      reports to the RuneScape Wiki. Bonds are left out, and gaps over 30% are hidden unless you ask for them.
+      Click a column heading to sort, ☆ to add an item to your watchlist, or a name to open it in the calculator.</p>
+    <div class="settings">
+      <label for="flSrc">Prices from</label>
+      <select id="flSrc">
+        <option value="latest">Latest trades (live)</option>
+        <option value="hour">Last hour's average</option>
+        <option value="day">Last day's average</option>
+      </select>
+      <label for="flCash" title="How much gp you're happy to tie up in one flip">Cash for one flip:</label>
+      <input type="number" id="flCash" min="0" placeholder="no limit" style="width:120px" step="1000000">
+      <label for="flMinVol" title="Both the buying side and the selling side need at least this many trades a day">Trades a day at least:</label>
+      <input type="number" id="flMinVol" min="0" placeholder="0" style="width:90px">
+    </div>
+    <div class="settings">
+      <label for="flMinPrice">Item price from</label> <input type="number" id="flMinPrice" min="0" placeholder="any" style="width:100px">
+      <label for="flMaxPrice">to</label> <input type="number" id="flMaxPrice" min="0" placeholder="any" style="width:110px">
+      <label for="flMinPct">Margin at least</label> <input type="number" id="flMinPct" min="0" placeholder="0" style="width:60px" step="0.5"> %
+      <select id="flMembers" title="Free-to-play players can only trade F2P items">
+        <option value="all">All items</option>
+        <option value="f2p">Free-to-play only</option>
+        <option value="mem">Members only</option>
+      </select>
+    </div>
+    <div class="settings">
+      <input type="search" id="flSearch" placeholder="🔎 Find an item" style="width:180px">
+      <label title="Show items whose gap is over 30% (often a few odd trades or a price being pushed around)"><input type="checkbox" id="flRisky"> Show risky gaps</label>
+      <label title="Download the latest trades again every minute while this tab is open"><input type="checkbox" id="flAuto"> Update every minute</label>
+      <button class="small-btn" id="flRefresh">🔄 Refresh prices</button>
+    </div>
+    <p class="status" id="flStatus">Open this tab to download the GE trades (about 1 MB).</p>
+    <h3 class="fl-h3">⭐ My watchlist</h3>
+    <div class="table-wrap"><table class="fl-table">
+      <thead><tr><th></th><th>Item</th><th>Buy at</th><th>Sell at</th><th>Tax</th><th>Margin each</th><th>Traded a day</th><th>Buy limit</th><th>Per buy limit</th><th>Per 4 hours</th><th>Last hour</th></tr></thead>
+      <tbody id="flWatchRows"></tbody>
+    </table></div>
+    <h3 class="fl-h3">🔎 Best flips right now</h3>
+    <div class="table-wrap"><table class="fl-table" id="flTable">
+      <thead><tr>
+        <th></th>
+        <th data-k="name">Item</th>
+        <th data-k="lo" title="Price people got selling straight away: put your buy offer in around here">Buy at</th>
+        <th data-k="hi" title="Price people paid buying straight away: put your sell offer in around here">Sell at</th>
+        <th data-k="tax" title="2% GE tax on one sale (none under 50 gp)">Tax</th>
+        <th data-k="each" title="Sell at − tax − Buy at">Margin each</th>
+        <th data-k="vol" title="How many sold straight away / bought straight away in the last day">Traded a day</th>
+        <th data-k="limit" title="GE buy limit: how many you can buy every 4 hours">Buy limit</th>
+        <th data-k="perLimit" title="Profit if you buy a whole buy limit and sell it all">Per buy limit</th>
+        <th data-k="hour4" title="How many you can realistically flip in 4 hours, the cash it ties up, and the profit">Per 4 hours</th>
+        <th data-k="hourEach" title="Is the gap still there in the last hour's trades?">Last hour</th>
+      </tr></thead>
+      <tbody id="flRows"></tbody>
+    </table></div>
+    <p><button class="small-btn" id="flMore" hidden>Show 50 more</button></p>
+  </div>
+
+  <div class="panel" id="flCalcPanel">
+    <h2>🧮 Flip calculator</h2>
+    <p class="explain">Pick an item to see the margin after tax, the lowest price you can sell at without losing money,
+      and its price over the last 90 days. Change the prices to try your own offers.</p>
+    <div class="settings">
+      <input type="text" id="flcItem" list="flNames" placeholder="Item name" style="width:220px" autocomplete="off">
+      <datalist id="flNames"></datalist>
+      <label for="flcBuy">Buy at</label> <input type="number" id="flcBuy" min="0" placeholder="gp" style="width:110px">
+      <label for="flcSell">Sell at</label> <input type="number" id="flcSell" min="0" placeholder="gp" style="width:110px">
+      <label for="flcQty">How many</label> <input type="number" id="flcQty" min="0" placeholder="buy limit" style="width:100px">
+      <button class="small-btn" id="flcTrack" title="Add this to 📒 My flips so you can see when the buy limit resets">➕ Track this flip</button>
+    </div>
+    <p class="status" id="flcMsg"></p>
+    <div id="flcOut"></div>
+  </div>
+
+  <div class="panel">
+    <h2>📒 My flips</h2>
+    <p class="explain">Flips you're doing now, when you can buy the item again (the buy limit resets 4 hours after your
+      first buy), and what you'd make selling at today's price. Mark them sold to keep a record of your profit after tax.
+      Saved in this browser (and in 💾 Save backup).</p>
+    <div class="fl-cards" id="flTotals"></div>
+    <div class="table-wrap"><table class="fl-table">
+      <thead><tr><th>Item</th><th>Bought</th><th>Buy limit resets</th><th>Selling now</th><th>Your sell price</th><th></th></tr></thead>
+      <tbody id="flOpenRows"></tbody>
+    </table></div>
+    <h3 class="fl-h3">Sold</h3>
+    <div class="table-wrap"><table class="fl-table">
+      <thead><tr><th>Item</th><th>How many</th><th>Bought at</th><th>Sold at</th><th>Profit</th><th>When</th><th></th></tr></thead>
+      <tbody id="flDoneRows"></tbody>
+    </table></div>
+    <p class="footnote">Prices from the <a href="https://prices.runescape.wiki/" target="_blank" rel="noopener">RuneScape Wiki's real-time prices</a>;
+      90-day prices from the wiki's GE guide prices. Offers can take a while to fill and prices move, so start small with anything new.</p>
   </div>
   </div>
 
@@ -7228,8 +7310,7 @@
   const JUMP_NAMES = [   // shorter names for some headings
     [/Best thing/, "⭐ Best Today"], [/What should I make/, "🛠 What to make"], [/sell watch/, "👀 Sell watch"],
     [/Incense/, "🕯️ Incense"], [/Jewellery$/, "💍 Jewellery"], [/Enchanting/, "🔮 Enchanting"],
-    [/Magic — Levelling/, "📈 Magic levelling"], [/Starbloom/, "🧵 Starbloom"], [/Divination/, "✨ Divination"],
-    [/Flipping/, "🔁 Flipping"]
+    [/Magic — Levelling/, "📈 Magic levelling"], [/Starbloom/, "🧵 Starbloom"], [/Divination/, "✨ Divination"]
   ];
   // --- Fold sections ---
   // Every section on the Calculator tab (except ⭐ Best Today) folds up to its
@@ -7594,9 +7675,6 @@
         makeSort: document.getElementById("makeSort").value,
         makeTopUp: document.getElementById("makeTopUp").checked,
         watchFlagged: document.getElementById("watchFlagged").checked,
-        flipCash: document.getElementById("flipCash").value,
-        flipMinVol: document.getElementById("flipMinVol").value,
-        flipSort: document.getElementById("flipSort").value,
         enchantWay: document.getElementById("enchantWay").value,
         enchantSort: document.getElementById("enchantSort").value,
         enchantStaff: document.getElementById("enchantStaff").checked,
@@ -7708,9 +7786,6 @@
         document.getElementById("makeSort").value = s.makeSort || "total";
         document.getElementById("makeTopUp").checked = !!s.makeTopUp;
         document.getElementById("watchFlagged").checked = !!s.watchFlagged;
-        if (s.flipCash != null) document.getElementById("flipCash").value = s.flipCash;
-        if (s.flipMinVol != null) document.getElementById("flipMinVol").value = s.flipMinVol;
-        if (s.flipSort) document.getElementById("flipSort").value = s.flipSort;
         document.getElementById("enchantWay").value = s.enchantWay || "best";
         document.getElementById("enchantSort").value = s.enchantSort || "hour";
         document.getElementById("enchantStaff").checked = !!s.enchantStaff;
@@ -7898,6 +7973,8 @@
     document.getElementById("tabCalc").hidden = name !== "calc";
     document.getElementById("tabLog").hidden = name !== "log";
     document.getElementById("tabBank").hidden = name !== "bank";
+    document.getElementById("tabFlip").hidden = name !== "flip";
+    if (name === "flip" && typeof renderFlipTab === "function") renderFlipTab();
     document.getElementById("tabGear").hidden = name !== "gear";
     if (name === "gear" && typeof renderGear === "function") renderGear();
     if (name === "bank" && typeof renderOutfits === "function") renderOutfits();
@@ -8876,75 +8953,6 @@
     btn.disabled = true;
   });
   ["makeSkill", "makeSort", "makeTopUp"].forEach(id => document.getElementById(id).addEventListener("change", () => { saveSettings(); renderMakeIdeas(); }));
-
-  // --- 🔁 Flipping finder ---
-  // prices.runescape.wiki: "mapping" (every item's name and buy limit) and the last day's / hour's trades
-  let flipData = null;   // { items: { id: { name, limit } }, day, hour, at }
-  async function loadFlips() {
-    const status = document.getElementById("flipStatus"), btn = document.getElementById("flipFind");
-    btn.disabled = true;
-    status.textContent = "Downloading today's trades…"; status.className = "status";
-    try {
-      const get = p => fetch(TRADE_API + p).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
-      const [map, day, hour] = await Promise.all([flipData ? null : get("mapping"), get("24h"), get("1h")]);
-      const items = flipData ? flipData.items : {};
-      if (map) map.forEach(m => { items[m.id] = { name: m.name, limit: m.limit || null }; });
-      flipData = { items, day: day.data || {}, hour: hour.data || {}, at: new Date().toISOString() };
-    } catch (e) {
-      status.textContent = "Couldn't download the trades right now — try again in a bit."; status.className = "status warn";
-    }
-    btn.disabled = false;
-    renderFlips();
-  }
-  // (geTax — the 2% GE tax — is with the small helpers near sellPrice. Flipping always counts it.)
-  function renderFlips() {
-    const tbody = document.getElementById("flipRows"), status = document.getElementById("flipStatus");
-    if (!flipData) return;
-    const cash = Number(document.getElementById("flipCash").value) || 0;
-    const minVol = Number(document.getElementById("flipMinVol").value) || 0;
-    const rows = [];
-    Object.entries(flipData.day).forEach(([id, d]) => {
-      const it = flipData.items[id];
-      if (!it || !(d.avgLowPrice > 0) || !(d.avgHighPrice > 0)) return;
-      if (/^Bond$/i.test(it.name)) return;   // a bond bought on the GE can't be traded on again
-      const lo = d.avgLowPrice, hi = d.avgHighPrice, lv = d.lowPriceVolume || 0, hv = d.highPriceVolume || 0;
-      if (Math.min(lv, hv) < minVol) return;
-      const each = hi - geTax(it.name, hi) - lo;
-      if (!(each > 0)) return;
-      let qty = Math.floor(Math.min(lv, hv) / 6);
-      if (it.limit) qty = Math.min(qty, it.limit);
-      if (cash) qty = Math.min(qty, Math.floor(cash / lo));
-      if (!(qty > 0)) return;
-      const h = flipData.hour[id];
-      const hourEach = h && h.avgLowPrice > 0 && h.avgHighPrice > 0 ? h.avgHighPrice - geTax(it.name, h.avgHighPrice) - h.avgLowPrice : NaN;
-      rows.push({ name: it.name, limit: it.limit, lo, hi, lv, hv, each, pct: each / lo * 100, qty, cash: qty * lo, hour4: qty * each,
-                  hourEach, hourN: h ? (h.lowPriceVolume || 0) + (h.highPriceVolume || 0) : 0 });
-    });
-    const sort = document.getElementById("flipSort").value;
-    // Gaps over 50% are nearly always a few odd trades, not a real price — those go to the bottom
-    const odd = x => x.pct > 50;
-    rows.sort((a, b) => (odd(a) !== odd(b) ? (odd(a) ? 1 : -1) : 0) || b[sort] - a[sort]);
-    const shown = rows.slice(0, 40);
-    status.textContent = rows.length ? "✓ " + rows.length + " items with a gap (best 40 shown) · trades downloaded " + niceTime(flipData.at) + "." : "No flips found with these settings.";
-    status.className = "status" + (rows.length ? " ok" : "");
-    tbody.innerHTML = shown.map(x => '<tr>' +
-      '<td style="white-space:normal;min-width:140px">' + itemIcon(x.name) + esc(x.name) +
-        (x.pct > 50 ? '<span class="sub profit-neg" title="Probably a few odd trades, not a real price">⚠ gap too big to be real — skip</span>'
-          : x.pct > 30 ? '<span class="sub low-volume" title="A gap this big often means few real sellers or a price being pushed around">⚠ big gap — be careful</span>' : '') + '</td>' +
-      '<td>' + gp(x.lo) + '</td>' +
-      '<td>' + gp(x.hi) + '</td>' +
-      '<td>' + profit(x.each) + '<span class="sub">' + x.pct.toFixed(1) + '%</span></td>' +
-      '<td>' + gp(x.lv) + ' / ' + gp(x.hv) + '</td>' +
-      '<td>' + (x.limit ? gp(x.limit) : '–') + '</td>' +
-      '<td style="white-space:normal">' + profit(x.hour4) + '<span class="sub">' + gp(x.qty) + ' · needs ' + shortGp(x.cash) + ' gp</span></td>' +
-      '<td>' + (isNaN(x.hourEach) ? '<span class="muted">no trades</span>'
-        : x.hourEach > 0 ? '<span class="profit-pos">✓ ' + gp(x.hourEach) + ' gap</span>' : '<span class="profit-neg">✗ gone</span>') +
-        '<span class="sub">' + gp(x.hourN) + ' trades</span></td>' +
-    '</tr>').join("");
-  }
-  document.getElementById("flipFind").addEventListener("click", loadFlips);
-  ["flipCash", "flipMinVol"].forEach(id => document.getElementById(id).addEventListener("input", () => { saveSettings(); renderFlips(); }));
-  document.getElementById("flipSort").addEventListener("change", () => { saveSettings(); renderFlips(); });
 
   // --- 👀 Bank sell watch ---
   function renderSellWatch() {
@@ -10033,6 +10041,7 @@
   // Show what we have straight away, then load the fish list (so we
   // know which fish to price), then load fresh prices for everything.
   loadSaved();
+  try { window.flStartTab = localStorage.getItem("rs3profit-tab"); } catch (e) {}
   try { showTab(["log", "bank", "gear"].includes(localStorage.getItem("rs3profit-tab")) ? localStorage.getItem("rs3profit-tab") : "calc"); } catch (e) { showTab("calc"); }
   applyUnprofitableToggle();
   renderAll();
@@ -11012,6 +11021,721 @@
     renderBankHistory = function () { const r = orig.apply(this, arguments); label(); return r; };
     label();
   })();
+</script>
+<script>
+
+  // --- 💹 Flipping tab ---
+
+  // Live GE trades from the RuneScape Wiki's price API (prices.runescape.wiki, TRADE_API):
+
+  //   mapping = every item's name and buy limit, latest = the last instant-buy/instant-sell price,
+
+  //   1h / 24h = average prices and how many traded. 90-day guide prices: api.weirdgloop.org.
+
+  // "Buy at" = what people get selling straight away (put your buy offer in there),
+
+  // "Sell at" = what people pay buying straight away (put your sell offer in there).
+
+  // The 2% GE tax (geTax, near sellPrice) always comes off the sale.
+
+  const FL_KEY = "rs3profit-flipset", FL_STARS = "rs3profit-flipstars", FL_LOG = "rs3profit-flips";
+
+  let flSet = { src: "latest", cash: "", minVol: 500, minPrice: "", maxPrice: "", minPct: "", search: "", risky: false,
+
+                members: "all", sort: "hour4", desc: true, auto: false, show: 50 };
+
+  try { Object.assign(flSet, JSON.parse(localStorage.getItem(FL_KEY)) || {}); } catch (e) {}
+
+  let flStars = [];
+
+  try { flStars = JSON.parse(localStorage.getItem(FL_STARS)) || []; } catch (e) {}
+
+  let flLog = [];
+
+  try { flLog = JSON.parse(localStorage.getItem(FL_LOG)) || []; } catch (e) {}
+
+  const flSaveSet = () => { try { localStorage.setItem(FL_KEY, JSON.stringify(flSet)); } catch (e) {} };
+
+  const flSaveStars = () => { try { localStorage.setItem(FL_STARS, JSON.stringify(flStars)); } catch (e) {} };
+
+  const flSaveLog = () => { try { localStorage.setItem(FL_LOG, JSON.stringify(flLog)); } catch (e) {} };
+
+
+
+  let fl = null;            // { items: { id: { name, limit, members } }, byName, latest, hour, day, at, dayAt }
+
+  let flLoading = false, flTimer = null, flRows = [];
+
+  const flEl = id => document.getElementById(id);
+
+  const FL_LIMIT_MS = 4 * 3600 * 1000;
+
+
+
+  async function flLoad(force) {
+
+    if (flLoading) return;
+
+    flLoading = true;
+
+    const st = flEl("flStatus"), btn = flEl("flRefresh");
+
+    btn.disabled = true;
+
+    st.textContent = "Downloading the latest GE trades…"; st.className = "status";
+
+    try {
+
+      const get = p => fetch(TRADE_API + p).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+
+      // The last day's totals change slowly: download them again only every 30 minutes
+
+      const needDay = !fl || force === "all" || Date.now() - fl.dayAt > 30 * 60 * 1000;
+
+      const [map, latest, hour, day] = await Promise.all([fl ? null : get("mapping"), get("latest"), get("1h"), needDay ? get("24h") : null]);
+
+      const next = fl || { items: {}, byName: {}, dayAt: 0 };
+
+      if (map) map.forEach(m => { next.items[m.id] = { name: m.name, limit: m.limit || null, members: !!m.members, alch: m.highalch || 0 };
+
+                                 next.byName[m.name.toLowerCase()] = m.id; });
+
+      next.latest = latest.data || {}; next.hour = hour.data || {};
+
+      if (day) { next.day = day.data || {}; next.dayAt = Date.now(); }
+
+      next.at = new Date().toISOString();
+
+      fl = next;
+
+      if (map) flFillNames();
+
+    } catch (e) {
+
+      st.textContent = "Couldn't download the GE trades right now (" + e.message + "). Try again in a bit."; st.className = "status warn";
+
+    }
+
+    btn.disabled = false;
+
+    flLoading = false;
+
+    renderFlipTab();
+
+  }
+
+  function flFillNames() {
+
+    const dl = flEl("flNames");
+
+    if (!dl || dl.options.length) return;
+
+    dl.innerHTML = Object.values(fl.items).map(it => '<option value="' + esc(it.name) + '">').join("");
+
+  }
+
+
+
+  // One item's prices from the chosen source
+
+  function flPrices(id) {
+
+    const now = Date.now() / 1000;
+
+    if (flSet.src === "latest") {
+
+      const l = fl.latest[id];
+
+      if (!l || !(l.low > 0) || !(l.high > 0)) return null;
+
+      return { lo: l.low, hi: l.high, age: Math.max(now - l.lowTime, now - l.highTime) };
+
+    }
+
+    const d = (flSet.src === "hour" ? fl.hour : fl.day)[id];
+
+    if (!d || !(d.avgLowPrice > 0) || !(d.avgHighPrice > 0)) return null;
+
+    return { lo: Math.round(d.avgLowPrice), hi: Math.round(d.avgHighPrice), age: NaN };
+
+  }
+
+  function flRow(id) {
+
+    const it = fl.items[id];
+
+    if (!it || /^Bond$/i.test(it.name)) return null;   // a bond bought on the GE can't be traded on again
+
+    const p = flPrices(id);
+
+    if (!p) return null;
+
+    const d = (fl.day || {})[id] || {}, h = fl.hour[id];
+
+    const lv = d.lowPriceVolume || 0, hv = d.highPriceVolume || 0;
+
+    const tax = geTax(it.name, p.hi), each = p.hi - tax - p.lo;
+
+    const cash = Number(flSet.cash) || 0;
+
+    let qty = Math.floor(Math.min(lv, hv) / 6);   // you won't get more than about a sixth of a day's trades in 4 hours
+
+    if (it.limit) qty = Math.min(qty, it.limit);
+
+    if (cash) qty = Math.min(qty, Math.floor(cash / p.lo));
+
+    qty = Math.max(qty, 0);
+
+    const hourEach = h && h.avgLowPrice > 0 && h.avgHighPrice > 0 ? h.avgHighPrice - geTax(it.name, h.avgHighPrice) - h.avgLowPrice : NaN;
+
+    return { id, name: it.name, members: it.members, limit: it.limit, lo: p.lo, hi: p.hi, age: p.age, tax, each,
+
+             pct: each / p.lo * 100, lv, hv, vol: Math.min(lv, hv), perLimit: it.limit ? it.limit * each : NaN,
+
+             qty, cash: qty * p.lo, hour4: qty * each, hourEach, hourN: h ? (h.lowPriceVolume || 0) + (h.highPriceVolume || 0) : 0 };
+
+  }
+
+  const flOdd = x => x.pct > 50;   // gaps over 50% are nearly always a few odd trades, not a real price
+
+
+
+  // Like shortGp, but billions as "1.47B"
+
+  const flGp = n => Math.abs(n) >= 1e9 ? (n / 1e9).toFixed(2) + "B" : shortGp(n);
+
+  function flAge(sec) {
+
+    if (isNaN(sec)) return "";
+
+    if (sec < 90) return "just now";
+
+    if (sec < 3600) return Math.round(sec / 60) + " min ago";
+
+    if (sec < 86400) return Math.round(sec / 3600) + " hr ago";
+
+    return Math.round(sec / 86400) + " days ago";
+
+  }
+
+  function flCells(x) {
+
+    const star = flStars.includes(String(x.id));
+
+    return '<td class="fl-star-td"><button class="fl-star' + (star ? ' on' : '') + '" data-star="' + x.id + '" title="' +
+
+        (star ? 'Take off my watchlist' : 'Add to my watchlist') + '">' + (star ? '★' : '☆') + '</button></td>' +
+
+      '<td style="white-space:normal;min-width:150px"><a href="#" class="fl-pick" data-name="' + esc(x.name) + '" title="Open in the flip calculator">' +
+
+        itemIcon(x.name) + esc(x.name) + '</a>' + (x.members ? '' : ' <span class="gear-tag" title="Free-to-play players can trade it too">F2P</span>') +
+
+        (flOdd(x) ? '<span class="sub profit-neg" title="Probably a few odd trades, not a real price">⚠ gap too big to be real — skip</span>'
+
+          : x.pct > 30 ? '<span class="sub low-volume" title="A gap this big often means few real sellers or a price being pushed around">⚠ big gap — be careful</span>' : '') + '</td>' +
+
+      '<td>' + gp(x.lo) + (x.age > 3 * 3600 ? '<span class="sub low-volume" title="The last trade at one of these prices was a while ago">' + flAge(x.age) + '</span>'
+
+        : !isNaN(x.age) ? '<span class="sub">' + flAge(x.age) + '</span>' : '') + '</td>' +
+
+      '<td>' + gp(x.hi) + '</td>' +
+
+      '<td>' + (x.tax ? '−' + gp(x.tax) : '<span class="muted">none</span>') + '</td>' +
+
+      '<td>' + profit(x.each) + '<span class="sub">' + x.pct.toFixed(1) + '%</span></td>' +
+
+      '<td>' + gp(x.lv) + ' / ' + gp(x.hv) + '</td>' +
+
+      '<td>' + (x.limit ? gp(x.limit) : '–') + '</td>' +
+
+      '<td>' + (isNaN(x.perLimit) ? '–' : profit(x.perLimit) + '<span class="sub">needs ' + flGp(x.limit * x.lo) + ' gp</span>') + '</td>' +
+
+      '<td style="white-space:normal">' + (x.qty > 0 ? profit(x.hour4) + '<span class="sub">' + gp(x.qty) + ' · needs ' + flGp(x.cash) + ' gp</span>' : '<span class="muted">–</span>') + '</td>' +
+
+      '<td>' + (isNaN(x.hourEach) ? '<span class="muted">' + (x.hourN ? 'only one side traded' : 'no trades') + '</span>'
+
+        : x.hourEach > 0 ? '<span class="profit-pos">✓ ' + gp(x.hourEach) + ' gap</span>' : '<span class="profit-neg">✗ gone</span>') +
+
+        '<span class="sub">' + gp(x.hourN) + ' trades</span></td>';
+
+  }
+
+
+
+  // Phone/iPad: these tables turn into cards like the rest of the site (table.stack, from the layout pass)
+
+  function flStack(tb) {
+
+    const table = tb.closest("table");
+
+    table.classList.add("stack");
+
+    const heads = [].map.call(table.tHead.rows[0].cells, c => c.textContent.trim());
+
+    [].forEach.call(tb.rows, tr => {
+
+      let col = 0;
+
+      [].forEach.call(tr.cells, td => { td.setAttribute("data-l", heads[col] || ""); col += td.colSpan || 1; });
+
+      const rest = [].slice.call(tr.cells, 1).filter(td => td.colSpan === 1 && td.textContent.trim());
+
+      tr.dataset.n = rest.length;
+
+      if (rest.length % 2 && rest.length !== 3) rest.reduce((a, b) => b.textContent.length > a.textContent.length ? b : a).classList.add("wide");
+
+    });
+
+  }
+
+
+
+  function renderFlipTab() {
+
+    const tab = flEl("tabFlip");
+
+    if (!tab || tab.hidden) return;
+
+    if (!fl) { if (!flLoading) flLoad(); return; }
+
+    const st = flEl("flStatus");
+
+    const minVol = Number(flSet.minVol) || 0, minP = Number(flSet.minPrice) || 0, maxP = Number(flSet.maxPrice) || 0;
+
+    const minPct = Number(flSet.minPct) || 0, q = String(flSet.search || "").trim().toLowerCase();
+
+    const all = [];
+
+    Object.keys(fl.latest).forEach(id => { const x = flRow(id); if (x) all.push(x); });
+
+    flRows = all.filter(x => x.each > 0 && x.vol >= minVol && x.qty > 0 &&
+
+      (!minP || x.lo >= minP) && (!maxP || x.lo <= maxP) && (!minPct || x.pct >= minPct) &&
+
+      (!q || x.name.toLowerCase().includes(q)) && (flSet.risky || x.pct <= 30) &&
+
+      (flSet.members === "all" || (flSet.members === "f2p") === !x.members));
+
+    const k = flSet.sort, dir = flSet.desc ? -1 : 1;
+
+    flRows.sort((a, b) => (flOdd(a) !== flOdd(b) ? (flOdd(a) ? 1 : -1) : 0) ||
+
+      (typeof a[k] === "string" ? a[k].localeCompare(b[k]) * dir : ((isNaN(a[k]) ? -Infinity : a[k]) - (isNaN(b[k]) ? -Infinity : b[k])) * dir));
+
+    const shown = flRows.slice(0, flSet.show);
+
+    flEl("flRows").innerHTML = shown.map(x => '<tr>' + flCells(x) + '</tr>').join("") ||
+
+      '<tr><td colspan="11" class="muted">No flips with these settings — try fewer trades a day or a lower margin.</td></tr>';
+
+    flStack(flEl("flRows"));
+
+    flEl("flMore").hidden = flRows.length <= flSet.show;
+
+    flEl("flMore").textContent = "Show 50 more (" + gp(flRows.length - flSet.show) + " left)";
+
+    document.querySelectorAll("#flTable th[data-k]").forEach(th => {
+
+      th.classList.toggle("fl-sorted", th.dataset.k === k);
+
+      th.dataset.dir = th.dataset.k === k ? (flSet.desc ? "▼" : "▲") : "";
+
+    });
+
+    st.textContent = "✓ " + gp(flRows.length) + " items with a gap after tax · prices " + niceTime(fl.at) +
+
+      (flSet.auto ? " · updating every minute" : "") + ".";
+
+    st.className = "status ok";
+
+
+
+    // Watchlist: starred items, whatever the filters say
+
+    const stars = flStars.map(id => flRow(id)).filter(Boolean);
+
+    flEl("flWatchRows").innerHTML = stars.map(x => '<tr>' + flCells(x) + '</tr>').join("") ||
+
+      '<tr><td colspan="11" class="muted">Press ☆ next to an item to keep an eye on it here.</td></tr>';
+
+    flStack(flEl("flWatchRows"));
+
+    renderFlipCalc();
+
+    renderFlipLog();
+
+  }
+
+
+
+  // --- 🧮 Flip calculator ---
+
+  // Smallest sell price that gets your money back after the tax
+
+  function flBreakEven(name, buy) {
+
+    let s = Math.max(1, Math.floor(buy / 0.98) - 2);
+
+    while (s - geTax(name, s) < buy) s++;
+
+    return s;
+
+  }
+
+  let flChartFor = "", flChart = null;
+
+  function renderFlipCalc() {
+
+    const name = flEl("flcItem").value.trim();
+
+    const id = fl && fl.byName[name.toLowerCase()];
+
+    const it = id ? fl.items[id] : null;
+
+    const out = flEl("flcOut");
+
+    const buy = Number(flEl("flcBuy").value) || 0, sell = Number(flEl("flcSell").value) || 0;
+
+    const qty = Number(flEl("flcQty").value) || (it && it.limit) || 0;
+
+    if (!it) { out.innerHTML = '<p class="muted">Pick an item (type its name, or click one in the lists above).</p>'; return; }
+
+    const tax = geTax(it.name, sell), each = sell - tax - buy;
+
+    const x = flRow(id);
+
+    out.innerHTML =
+
+      '<div class="fl-cards">' +
+
+        '<div class="fl-card"><div class="fl-card-h">Profit each</div>' + profit(each) + '<span class="sub">' + (buy ? (each / buy * 100).toFixed(1) + '% · ' : '') + 'tax ' + gp(tax) + '</span></div>' +
+
+        '<div class="fl-card"><div class="fl-card-h">Profit on ' + gp(qty) + '</div>' + profit(each * qty) + '<span class="sub">needs ' + flGp(buy * qty) + ' gp</span></div>' +
+
+        '<div class="fl-card"><div class="fl-card-h">Break-even sell price</div>' + gp(flBreakEven(it.name, buy)) + '<span class="sub">sell above this to make money</span></div>' +
+
+        '<div class="fl-card"><div class="fl-card-h">Buy limit</div>' + (it.limit ? gp(it.limit) + '<span class="sub">every 4 hours</span>' : '–') + '</div>' +
+
+        (x ? '<div class="fl-card"><div class="fl-card-h">Right now</div>' + gp(x.lo) + ' → ' + gp(x.hi) + '<span class="sub">' + gp(x.lv) + ' / ' + gp(x.hv) + ' traded a day</span></div>' : '') +
+
+        (it.alch && it.alch >= buy * 0.7 ? '<div class="fl-card"><div class="fl-card-h">High Alchemy</div>' + gp(it.alch) + '<span class="sub">' + (buy && it.alch > buy ? 'more than you pay!' : 'price rarely drops below this') + '</span></div>' : '') +
+
+      '</div>' +
+
+      '<div id="flcChart" class="fl-chart"></div>' +
+
+      '<p><a href="https://runescape.wiki/w/Exchange:' + encodeURIComponent(it.name.replace(/ /g, "_")) + '" target="_blank" rel="noopener">GE page on the RuneScape Wiki ↗</a></p>';
+
+    flDrawChart(it.name);
+
+  }
+
+  async function flDrawChart(name) {
+
+    if (flChartFor !== name) {
+
+      flChartFor = name; flChart = null;
+
+      try {
+
+        const r = await fetch("https://api.weirdgloop.org/exchange/history/rs/last90d?name=" + encodeURIComponent(name)).then(r => r.json());
+
+        if (flChartFor !== name) return;
+
+        flChart = (r[name] || []).map(p => ({ t: p.timestamp, p: p.price, v: p.volume }));
+
+      } catch (e) { flChart = []; }
+
+    }
+
+    const box = flEl("flcChart");
+
+    if (!box || flChartFor !== name) return;
+
+    if (!flChart) { box.innerHTML = '<p class="muted">Loading the last 90 days…</p>'; return; }
+
+    if (flChart.length < 2) { box.innerHTML = '<p class="muted">No price history for this item.</p>'; return; }
+
+    const W = 600, H = 140, pad = 4;
+
+    const ps = flChart.map(d => d.p), lo = Math.min(...ps), hi = Math.max(...ps), t0 = flChart[0].t, t1 = flChart[flChart.length - 1].t;
+
+    const X = t => pad + (t - t0) / ((t1 - t0) || 1) * (W - 2 * pad), Y = p => H - pad - (p - lo) / ((hi - lo) || 1) * (H - 2 * pad);
+
+    const line = flChart.map(d => X(d.t).toFixed(1) + "," + Y(d.p).toFixed(1)).join(" ");
+
+    const first = ps[0], last = ps[ps.length - 1], ch = (last - first) / first * 100;
+
+    box.innerHTML = '<div class="fl-chart-h">GE guide price, last 90 days: ' + gp(first) + ' → ' + gp(last) +
+
+      ' <span class="' + (ch >= 0 ? 'profit-pos' : 'profit-neg') + '">(' + (ch >= 0 ? '+' : '') + ch.toFixed(1) + '%)</span>' +
+
+      ' · low ' + gp(lo) + ' · high ' + gp(hi) + '</div>' +
+
+      '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="Price over the last 90 days">' +
+
+      '<polyline points="' + line + '" fill="none" stroke="var(--gold)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>';
+
+  }
+
+  function flPick(name) {
+
+    flEl("flcItem").value = name;
+
+    const id = fl && fl.byName[name.toLowerCase()];
+
+    const x = id && flRow(id);
+
+    flEl("flcBuy").value = x ? x.lo : "";
+
+    flEl("flcSell").value = x ? x.hi : "";
+
+    flEl("flcQty").value = id && fl.items[id].limit ? fl.items[id].limit : "";
+
+    renderFlipCalc();
+
+  }
+
+
+
+  // --- 📒 My flips ---
+
+  // { id, name, qty, buy, at, target, sold: { price, at } | null }
+
+  function flLimitLeft(name) {
+
+    // The buy limit counts everything you bought of an item in the 4 hours after your first buy
+
+    const now = Date.now();
+
+    const recent = flLog.filter(f => f.name === name && now - Date.parse(f.at) < FL_LIMIT_MS);
+
+    if (!recent.length) return null;
+
+    const first = Math.min(...recent.map(f => Date.parse(f.at)));
+
+    return { bought: recent.reduce((t, f) => t + f.qty, 0), resets: first + FL_LIMIT_MS };
+
+  }
+
+  function flCountdown(ms) {
+
+    const m = Math.max(0, Math.round(ms / 60000));
+
+    return m >= 60 ? Math.floor(m / 60) + "h " + (m % 60) + "m" : m + "m";
+
+  }
+
+  function renderFlipLog() {
+
+    const open = flLog.filter(f => !f.sold), done = flLog.filter(f => f.sold);
+
+    flEl("flOpenRows").innerHTML = open.map(f => {
+
+      const id = fl && fl.byName[f.name.toLowerCase()], it = id ? fl.items[id] : null, x = id ? flRow(id) : null;
+
+      const now = x ? x.hi : NaN, lim = flLimitLeft(f.name);
+
+      const nowEach = isNaN(now) ? NaN : now - geTax(f.name, now) - f.buy;
+
+      const tgtEach = f.target ? f.target - geTax(f.name, f.target) - f.buy : NaN;
+
+      return '<tr>' +
+
+        '<td style="white-space:normal;min-width:140px">' + itemIcon(f.name) + esc(f.name) + '<span class="sub">' + niceTime(f.at) + '</span></td>' +
+
+        '<td>' + gp(f.qty) + ' × ' + gp(f.buy) + '<span class="sub">' + flGp(f.qty * f.buy) + ' gp</span></td>' +
+
+        '<td>' + (!lim ? '<span class="profit-pos">✓ can buy again</span>'
+
+          : '<span class="low-volume">' + flCountdown(lim.resets - Date.now()) + '</span><span class="sub">' +
+
+            (it && it.limit ? gp(Math.max(0, it.limit - lim.bought)) + ' of ' + gp(it.limit) + ' left' : gp(lim.bought) + ' bought') + '</span>') + '</td>' +
+
+        '<td>' + (isNaN(now) ? '–' : gp(now) + '<span class="sub">' + profit(nowEach * f.qty) + ' if sold now</span>') + '</td>' +
+
+        '<td>' + (f.target ? gp(f.target) + '<span class="sub">' + profit(tgtEach * f.qty) + ' after tax</span>' : '–') + '</td>' +
+
+        '<td class="fl-sell"><input type="number" min="0" placeholder="sold at" value="' + (f.target || (isNaN(now) ? '' : now)) + '" data-sellin="' + f.id + '"> ' +
+
+          '<button class="small-btn" data-sold="' + f.id + '" title="Mark as sold at this price each">✓ Sold</button> ' +
+
+          '<button class="remove" data-flrm="' + f.id + '" title="Remove">✕</button></td>' +
+
+      '</tr>';
+
+    }).join("") || '<tr><td colspan="6" class="muted">Nothing on the go. Use ➕ Track this flip in the calculator when you put a buy offer in.</td></tr>';
+
+
+
+    const recentDone = done.slice().sort((a, b) => Date.parse(b.sold.at) - Date.parse(a.sold.at));
+
+    const made = f => f.qty * (f.sold.price - geTax(f.name, f.sold.price) - f.buy);
+
+    const since = ms => recentDone.filter(f => Date.now() - Date.parse(f.sold.at) < ms).reduce((t, f) => t + made(f), 0);
+
+    const today = recentDone.filter(f => new Date(f.sold.at).toDateString() === new Date().toDateString()).reduce((t, f) => t + made(f), 0);
+
+    flEl("flTotals").innerHTML = done.length
+
+      ? '<div class="fl-card"><div class="fl-card-h">Today</div>' + profit(today) + '</div>' +
+
+        '<div class="fl-card"><div class="fl-card-h">Last 7 days</div>' + profit(since(7 * 86400000)) + '</div>' +
+
+        '<div class="fl-card"><div class="fl-card-h">All flips (' + gp(done.length) + ')</div>' + profit(recentDone.reduce((t, f) => t + made(f), 0)) + '</div>'
+
+      : '';
+
+    flEl("flDoneRows").innerHTML = recentDone.slice(0, 30).map(f =>
+
+      '<tr><td style="white-space:normal;min-width:140px">' + itemIcon(f.name) + esc(f.name) + '</td>' +
+
+      '<td>' + gp(f.qty) + '</td><td>' + gp(f.buy) + '</td><td>' + gp(f.sold.price) + '</td>' +
+
+      '<td>' + profit(made(f)) + '<span class="sub">tax ' + gp(f.qty * geTax(f.name, f.sold.price)) + '</span></td>' +
+
+      '<td>' + niceTime(f.sold.at) + '</td>' +
+
+      '<td><button class="remove" data-flrm="' + f.id + '" title="Remove">✕</button></td></tr>').join("") ||
+
+      '<tr><td colspan="7" class="muted">Sold flips show up here with the profit after tax.</td></tr>';
+
+    flStack(flEl("flOpenRows")); flStack(flEl("flDoneRows"));
+
+  }
+
+
+
+  function setupFlipTab() {
+
+    if (!flEl("tabFlip")) return;
+
+    const bind = (id, key, ev, num) => {
+
+      const el = flEl(id);
+
+      if (el.type === "checkbox") el.checked = !!flSet[key]; else el.value = flSet[key] == null ? "" : flSet[key];
+
+      el.addEventListener(ev, () => {
+
+        flSet[key] = el.type === "checkbox" ? el.checked : el.value;
+
+        flSet.show = 50; flSaveSet();
+
+        if (key === "auto") flAuto();
+
+        renderFlipTab();
+
+      });
+
+    };
+
+    bind("flSrc", "src", "change"); bind("flCash", "cash", "input"); bind("flMinVol", "minVol", "input");
+
+    bind("flMinPrice", "minPrice", "input"); bind("flMaxPrice", "maxPrice", "input"); bind("flMinPct", "minPct", "input");
+
+    bind("flSearch", "search", "input"); bind("flRisky", "risky", "change"); bind("flMembers", "members", "change");
+
+    bind("flAuto", "auto", "change");
+
+    flEl("flRefresh").addEventListener("click", () => flLoad("all"));
+
+    flEl("flMore").addEventListener("click", () => { flSet.show += 50; renderFlipTab(); });
+
+    document.querySelectorAll("#flTable th[data-k]").forEach(th => th.addEventListener("click", () => {
+
+      if (flSet.sort === th.dataset.k) flSet.desc = !flSet.desc; else { flSet.sort = th.dataset.k; flSet.desc = th.dataset.k !== "name"; }
+
+      flSaveSet(); renderFlipTab();
+
+    }));
+
+    flEl("tabFlip").addEventListener("click", e => {
+
+      const star = e.target.closest("[data-star]"), pick = e.target.closest(".fl-pick");
+
+      const sold = e.target.closest("[data-sold]"), rm = e.target.closest("[data-flrm]");
+
+      if (star) {
+
+        const id = star.dataset.star, i = flStars.indexOf(id);
+
+        if (i >= 0) flStars.splice(i, 1); else flStars.push(id);
+
+        flSaveStars(); renderFlipTab();
+
+      } else if (pick) {
+
+        e.preventDefault(); flPick(pick.dataset.name);
+
+        flEl("flCalcPanel").scrollIntoView({ behavior: "smooth", block: "start" });
+
+      } else if (sold) {
+
+        const f = flLog.find(x => x.id === sold.dataset.sold), inp = document.querySelector('[data-sellin="' + sold.dataset.sold + '"]');
+
+        const price = Number(inp && inp.value);
+
+        if (!f || !(price > 0)) { if (inp) inp.focus(); return; }
+
+        f.sold = { price, at: new Date().toISOString() };
+
+        flSaveLog(); renderFlipLog();
+
+      } else if (rm) {
+
+        flLog = flLog.filter(x => x.id !== rm.dataset.flrm);
+
+        flSaveLog(); renderFlipLog();
+
+      }
+
+    });
+
+    ["flcBuy", "flcSell", "flcQty"].forEach(id => flEl(id).addEventListener("input", renderFlipCalc));
+
+    flEl("flcItem").addEventListener("change", () => flPick(flEl("flcItem").value.trim()));
+
+    flEl("flcTrack").addEventListener("click", () => {
+
+      const name = flEl("flcItem").value.trim(), id = fl && fl.byName[name.toLowerCase()];
+
+      const buy = Number(flEl("flcBuy").value), qty = Number(flEl("flcQty").value), sell = Number(flEl("flcSell").value);
+
+      const msg = flEl("flcMsg");
+
+      if (!id || !(buy > 0) || !(qty > 0)) { msg.textContent = "Pick an item and fill in the buy price and how many first."; msg.className = "status warn"; return; }
+
+      flLog.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: fl.items[id].name, qty, buy,
+
+                   at: new Date().toISOString(), target: sell > 0 ? sell : null, sold: null });
+
+      flSaveLog(); renderFlipLog();
+
+      msg.textContent = "✓ Added to 📒 My flips."; msg.className = "status ok";
+
+    });
+
+    // Keep the buy-limit countdowns ticking
+
+    setInterval(() => { if (!flEl("tabFlip").hidden && flLog.some(f => !f.sold)) renderFlipLog(); }, 30000);
+
+    flAuto();
+
+  }
+
+  function flAuto() {
+
+    clearInterval(flTimer); flTimer = null;
+
+    if (flSet.auto) flTimer = setInterval(() => { if (!flEl("tabFlip").hidden && !document.hidden) flLoad(); }, 60000);
+
+  }
+
+  setupFlipTab();
+
+  if (window.flStartTab === "flip" && typeof showTab === "function") showTab("flip");
+
 </script>
 <script>
 // Phone/iPad layout: which tables turn into cards, and each cell's label (its column heading)
