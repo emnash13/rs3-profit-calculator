@@ -774,6 +774,10 @@
   details.bh-fold > summary { cursor: pointer; color: var(--muted); font-size: .9rem; margin-top: 8px; }
   details.outfits-more > summary { cursor: pointer; color: var(--muted); font-size: .9rem; margin-top: 8px; }
   @media (max-width: 600px) { .tab-bar > .tab-btn:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+  .wiki-credit { margin: 0 0 8px; text-align: right; font-size: .78rem; color: var(--muted); }
+  .wiki-credit a, .tour-credit a, .wiki-thanks a { color: var(--gold); }
+  .tour-credit { font-size: .9rem; color: var(--muted); margin-top: 6px; }
+  .wiki-thanks { display: inline-block; max-width: 60em; margin: 6px 0; }
 </style>
 </head>
 
@@ -993,6 +997,7 @@
 
   <!-- ===================== CALCULATOR TAB ===================== -->
   <div id="tabCalc">
+  <p class="wiki-credit">📚 Data: <a href="https://runescape.wiki/" target="_blank" rel="noopener">RuneScape Wiki</a> (<a href="https://creativecommons.org/licenses/by-nc-sa/3.0/" target="_blank" rel="noopener">CC BY-NC-SA 3.0</a>). Thank you, wiki editors!</p>
 
   <!-- Jump to a section (filled in from the section headings; you can hide ones you don't use) -->
   <nav class="jump-bar" id="jumpBar" aria-label="Jump to a section"></nav>
@@ -2090,6 +2095,7 @@
   <!-- 🏦 My bank: what's in your bank, what it's worth over time, and what to do with it -->
   <!-- ===================== BEST EQUIPMENT TAB ===================== -->
   <div id="tabGear" hidden>
+  <p class="wiki-credit">📚 Data: <a href="https://runescape.wiki/" target="_blank" rel="noopener">RuneScape Wiki</a> (<a href="https://creativecommons.org/licenses/by-nc-sa/3.0/" target="_blank" rel="noopener">CC BY-NC-SA 3.0</a>). Thank you, wiki editors!</p>
   <div class="panel" id="gearPanel">
     <h2>⚔ Best equipment for your levels</h2>
     <p class="explain">Slot by slot, the best gear your levels let you wear, whether you already own it (bank, backpack
@@ -2157,6 +2163,7 @@
 
   <!-- ===================== FLIPPING TAB ===================== -->
   <div id="tabFlip" hidden>
+  <p class="wiki-credit">📚 Data: <a href="https://runescape.wiki/" target="_blank" rel="noopener">RuneScape Wiki</a> (<a href="https://creativecommons.org/licenses/by-nc-sa/3.0/" target="_blank" rel="noopener">CC BY-NC-SA 3.0</a>). Thank you, wiki editors!</p>
   <div class="panel">
     <h2>💹 Flipping</h2>
     <p class="explain">Buy an item for less than other players pay for it, then sell it back. Put a buy offer in at
@@ -2258,6 +2265,7 @@
 
   <!-- ===================== GOALS TAB ===================== -->
   <div id="tabGoals" hidden>
+  <p class="wiki-credit">📚 Data: <a href="https://runescape.wiki/" target="_blank" rel="noopener">RuneScape Wiki</a> (<a href="https://creativecommons.org/licenses/by-nc-sa/3.0/" target="_blank" rel="noopener">CC BY-NC-SA 3.0</a>). Thank you, wiki editors!</p>
   <div class="panel" id="goalPanel">
     <h2>🎯 Skill goals</h2>
     <p class="explain">Pick a skill and the level you want. It works out the XP you still need (from your hiscores: ↻ Update my levels at the top)
@@ -2284,6 +2292,7 @@
   </div>
 
   <div id="tabBank" hidden>
+  <p class="wiki-credit">📚 Data: <a href="https://runescape.wiki/" target="_blank" rel="noopener">RuneScape Wiki</a> (<a href="https://creativecommons.org/licenses/by-nc-sa/3.0/" target="_blank" rel="noopener">CC BY-NC-SA 3.0</a>). Thank you, wiki editors!</p>
   <details class="privacy-note">
     <summary>🔒 What happens to your bank data</summary>
     <p>A bank you scan or paste is kept <b>in this browser only</b>. Nothing leaves it unless you make a <b>🔑 Bank key</b>.</p>
@@ -2426,7 +2435,7 @@
   </section>
   <dialog id="tourBox" class="tour" aria-labelledby="tourTitle0">
     <form method="dialog" class="tour-close-row"><button class="tour-x" aria-label="Close the guide">✕</button></form>
-      <section class="tour-step" data-step="0"><div class="tour-icon" aria-hidden="true"><img src="https://runescape.wiki/images/Coins_10000.png" alt="" loading="lazy" referrerpolicy="no-referrer"></div><h2 id="tourTitle0">Welcome, adventurer!</h2><p>See what's worth making in RuneScape 3 today. Profits use live Grand Exchange prices, include the 2% GE tax, and are shown as <b>gp per hour</b>. It's free, and your settings stay in this browser.</p></section>
+      <section class="tour-step" data-step="0"><div class="tour-icon" aria-hidden="true"><img src="https://runescape.wiki/images/Coins_10000.png" alt="" loading="lazy" referrerpolicy="no-referrer"></div><h2 id="tourTitle0">Welcome, adventurer!</h2><p>See what's worth making in RuneScape 3 today. Profits use live Grand Exchange prices, include the 2% GE tax, and are shown as <b>gp per hour</b>. It's free, and your settings stay in this browser.</p><p class="tour-credit">Powered by the amazing <a href="https://runescape.wiki/" target="_blank" rel="noopener">RuneScape Wiki</a> 💛</p></section>
       <section class="tour-step" data-step="1" hidden><div class="tour-icon" aria-hidden="true"><span class="tour-skills"><img src="https://runescape.wiki/images/Attack-icon.png" alt="" width="25" height="25" referrerpolicy="no-referrer"><img src="https://runescape.wiki/images/Strength-icon.png" alt="" width="25" height="25" referrerpolicy="no-referrer"><img src="https://runescape.wiki/images/Defence-icon.png" alt="" width="25" height="25" referrerpolicy="no-referrer"><img src="https://runescape.wiki/images/Ranged-icon.png" alt="" width="25" height="25" referrerpolicy="no-referrer"><img src="https://runescape.wiki/images/Magic-icon.png" alt="" width="25" height="25" referrerpolicy="no-referrer"><img src="https://runescape.wiki/images/Constitution-icon.png" alt="" width="25" height="25" referrerpolicy="no-referrer"></span></div><h2 id="tourTitle1">1. Your levels</h2><p>Type your RuneScape name at the top and press <b>↻ Update my levels &amp; quests</b>. Your levels and quests fill in by themselves, so you only see things you can actually make. No name? Type a level into any section's level box instead.</p></section>
       <section class="tour-step" data-step="2" hidden><div class="tour-icon" aria-hidden="true"><img src="https://runescape.wiki/images/Grand_Exchange_clerk_chathead.png" alt="" loading="lazy" referrerpolicy="no-referrer"></div><h2 id="tourTitle2">2. Best thing to do today</h2><p>The cards show your top money-makers right now. Tap a card for the details and <b>Plan it →</b>. Put an amount in <b>💰 Money I can spend</b> to hide anything you can't afford yet, and open <b>🐢 Slow movers</b> for items that sell slowly but pay well over a week.</p></section>
       <section class="tour-step" data-step="3" hidden><div class="tour-icon" aria-hidden="true"><img src="https://runescape.wiki/images/Bank_chest.png" alt="" loading="lazy" referrerpolicy="no-referrer"></div><h2 id="tourTitle3">3. Your bank (optional)</h2><p>Add your bank to see what you can make from what you already have. <b>🏦 Scan my bank</b> reads it with the free <a href="https://runeapps.org/alt1" target="_blank" rel="noopener">Alt1 Toolkit</a>. Want it on your phone too? <b>🔑 Bank key</b> keeps a copy online that your other devices can load.</p></section>
@@ -2439,7 +2448,7 @@
   </dialog>
   <footer class="pub-footer">
     Free, unofficial fan-made tool. Created using intellectual property belonging to Jagex Limited under the terms of <a href="https://legal.jagex.com/docs/policies/fan-content-policy" target="_blank" rel="noopener">Jagex's Fan Content Policy</a>. This content is not endorsed by or affiliated with Jagex.<br>
-    Prices and recipes from the <a href="https://runescape.wiki/" target="_blank" rel="noopener">RuneScape Wiki</a> and the <a href="https://api.weirdgloop.org/" target="_blank" rel="noopener">Weird Gloop</a> price API (CC BY-NC-SA 3.0).<br>
+    <span class="wiki-thanks">💛 <b>A huge thank you to the <a href="https://runescape.wiki/" target="_blank" rel="noopener">RuneScape Wiki</a></b> and its volunteer editors. This tool would not exist without them. Recipes, action times, money making guides, equipment stats, buy limits, item pictures and Grand Exchange prices all come from the wiki, with prices through the <a href="https://api.weirdgloop.org/" target="_blank" rel="noopener">Weird Gloop</a> API and real trade prices from <a href="https://prices.runescape.wiki/" target="_blank" rel="noopener">prices.runescape.wiki</a>. Wiki content is used under <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/" target="_blank" rel="noopener">CC BY-NC-SA 3.0</a>. We combine it and work out profits from it, so any mistakes in those sums are ours, not the wiki's. If this helps you, consider <a href="https://runescape.wiki/w/RuneScape:Contributing" target="_blank" rel="noopener">helping the wiki</a>.</span><br>
     <!-- SUPPORT LINK: add a Ko-fi / Patreon link here before launch -->
   </footer>
 
