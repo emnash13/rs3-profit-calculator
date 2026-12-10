@@ -4043,9 +4043,11 @@
     if (m) return document.createTextNode(m);
     return null; // dropped
   }
+  // Only kept marks (▶ ✓ ©…), written plainly: nothing to do (swapping them would wake this script again, forever)
+  function rsNeedsFix(s) { RE.lastIndex = 0; var m; while ((m = RE.exec(s))) { if (!(KEEP[base(m[0])] && base(m[0]) === m[0])) { RE.lastIndex = 0; return true; } } RE.lastIndex = 0; return false; }
   function fixText(node) {
     var s = node.nodeValue;
-    if (!s || !TEST.test(s)) return;
+    if (!s || !TEST.test(s) || !rsNeedsFix(s)) return;
     var p = node.parentNode;
     if (!p) return;
     if (NO_IMG[p.nodeName] || (p.namespaceURI && p.namespaceURI !== "http://www.w3.org/1999/xhtml")) { node.nodeValue = strip(s); return; }
@@ -4071,9 +4073,9 @@
       var a = ATTRS[i];
       if (a === "value" && !(el.nodeName === "INPUT" && /^(button|submit|reset)$/i.test(el.type))) continue;
       var v = el.getAttribute && el.getAttribute(a);
-      if (v && TEST.test(v)) el.setAttribute(a, strip(v));
+      if (v && TEST.test(v)) { var sv = strip(v); if (sv !== v) el.setAttribute(a, sv); }
     }
-    if (el.nodeName === "INPUT" && /^(button|submit|reset)$/i.test(el.type) && TEST.test(el.value)) el.value = strip(el.value);
+    if (el.nodeName === "INPUT" && /^(button|submit|reset)$/i.test(el.type) && TEST.test(el.value) && strip(el.value) !== el.value) el.value = strip(el.value);
   }
   function walk(root) {
     if (!root) return;
