@@ -4349,6 +4349,10 @@
                  afterFlask: flask ? (net - price("Potion flask")) / doses : NaN };
       });
   }
+  // The "💰 By dose" button that opens it (nothing for things that aren't potions)
+  function doseButton(name) {
+    return doseOf(String(name || "")) ? '<button type="button" class="dose-btn" data-dose-item="' + esc(name) + '" title="What it sells for at 1, 2, 3, 4 doses and as a flask">💰 By dose</button>' : '';
+  }
   function doseBreakdown(product) {
     const d = doseOf(product), sizes = doseSizes(product);
     if (!d) return "";
@@ -4398,10 +4402,10 @@
 
     const optionCell = (o, p) => o ? profit(p) + '<span class="sub">vol ' + vol(o.vol) + trend(o.name) + '</span>' + sellNote(o.name) : '–';
     tbody.innerHTML = rows.map(x => '<tr data-recipe="' + x.r.id + '"' + (x.locked ? ' class="locked-row"' : '') + ' style="cursor:pointer" title="Click to plan a batch">' +
-      '<td style="white-space:normal;min-width:140px">' + esc(recipeName(x.r)) + '<span class="sub">Level ' + x.r.level +
+      '<td class="dose-hover" style="white-space:normal;min-width:140px">' + esc(recipeName(x.r)) + '<span class="sub">Level ' + x.r.level +
         (x.r.out !== (doseOf(x.r.product) ? doseOf(x.r.product).n : 1) ? ' · makes ' + gp(x.r.out / (doseOf(x.r.product) ? doseOf(x.r.product).n : 1)) : '') + '</span>' +
         reqsHtml(x.r) +
-        (doseOf(x.r.product) ? '<button type="button" class="dose-btn" data-doses="' + x.r.id + '" title="What it sells for at 1, 2, 3, 4 doses and as a flask">💰 By dose</button>' : '') + '</td>' +
+        doseButton(x.r.product) + '</td>' +
       '<td style="white-space:normal;min-width:150px;max-width:230px" title="' + esc(costTip(x.r)) + '">' + gp(x.cost) + '<span class="sub">' +
         x.r.mats.map(m => esc(m.name.replace(/ potion \(unfinished\)$/, " (unf)")) + trend(m.name)).join(" + ") + '</span></td>' +
       '<td>' + optionCell(x.options.made, x.profits.made) + '</td>' +
@@ -8319,10 +8323,6 @@
     // "I have it" / "undo" on a requirement (doesn't open the planner)
     const req = e.target.closest("[data-unlock], [data-relock]");
     if (req) { e.stopPropagation(); setUnlocked(req.dataset.unlock || req.dataset.relock, !!req.dataset.unlock); return; }
-    // "💰 By dose" (tap on a phone; on a computer hovering the name shows it too)
-    const db = e.target.closest(".dose-btn");
-    if (db) { e.stopPropagation(); dosePop.toggle(db); return; }
-    if (e.target.closest(".dose-pop")) return;
     const tr = e.target.closest("tr[data-recipe]");
     if (!tr) return;
     choosePlan(tr.dataset.recipe);
@@ -8332,20 +8332,20 @@
   });
 
   // The "By dose" pop-up: one box, moved next to whichever potion it's for.
-  // Hovering a potion's name (with a mouse) shows it; tapping the button pins
-  // it open until you tap elsewhere, press Esc, or tap the button again.
+  // Used wherever a potion shows a "💰 By dose" button (doseButton): the
+  // Potions table and the Production log. Hovering the potion's name (with a
+  // mouse) shows it; tapping the button pins it open until you tap
+  // elsewhere, press Esc, or tap the button again.
   dosePop = (() => {
     const box = document.createElement("div");
     box.className = "dose-pop";
     box.hidden = true;
     box.setAttribute("role", "dialog");
     document.body.appendChild(box);
-    let pinned = null, hoverId = null;
-    function rowFor(id) { return potionRowsData.find(x => String(x.r.id) === String(id)); }
-    function show(anchor, id) {
-      const row = rowFor(id);
-      if (!row) return hide();
-      box.innerHTML = doseBreakdown(row.r.product) + (pinned ? '<button type="button" class="dose-pop-close" aria-label="Close">✕</button>' : '');
+    let pinned = null, pinnedIn = null, hoverEl = null;
+    function show(anchor, name) {
+      if (!doseOf(name)) return hide();
+      box.innerHTML = doseBreakdown(name) + (pinned ? '<button type="button" class="dose-pop-close" aria-label="Close">✕</button>' : '');
       box.hidden = false;
       // Under the anchor, kept inside the window
       const a = anchor.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight;
@@ -8355,37 +8355,41 @@
       box.style.left = (left + window.scrollX) + "px";
       box.style.top = (top + window.scrollY) + "px";
     }
-    function hide() { box.hidden = true; pinned = null; hoverId = null; }
+    function hide() { box.hidden = true; pinned = null; pinnedIn = null; hoverEl = null; }
     function toggle(btn) {
-      const id = btn.dataset.doses;
-      if (pinned === id) return hide();
-      pinned = id; show(btn, id);
+      const name = btn.dataset.doseItem, list = btn.closest("[id]");
+      if (pinned === name && pinnedIn === (list && list.id)) return hide();
+      pinned = name; pinnedIn = list && list.id; show(btn, name);
     }
     box.addEventListener("click", e => { e.stopPropagation(); if (e.target.closest(".dose-pop-close")) hide(); });
-    document.addEventListener("click", e => { if (pinned && !box.contains(e.target) && !e.target.closest(".dose-btn")) hide(); });
+    // Capture phase, so the button works inside lists that handle their own clicks
+    document.addEventListener("click", e => {
+      const btn = e.target.closest && e.target.closest(".dose-btn");
+      if (btn) { e.stopPropagation(); e.preventDefault(); toggle(btn); return; }
+      if (pinned && !box.contains(e.target)) hide();
+    }, true);
     document.addEventListener("keydown", e => { if (e.key === "Escape" && !box.hidden) hide(); });
-    // Mouse hover on the Potion cell (not on touch screens, where it'd fight the tap)
-    const tbody = document.getElementById("potionRows");
+    // Mouse hover on the potion's name (not on touch screens, where it'd fight the tap)
     const canHover = window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)").matches;
     if (canHover) {
-      tbody.addEventListener("mouseover", e => {
-        if (pinned) return;
-        const td = e.target.closest("td:first-child"), btn = td && td.querySelector(".dose-btn");
-        if (!btn || hoverId === btn.dataset.doses) return;
-        hoverId = btn.dataset.doses; show(td, hoverId);
+      document.addEventListener("mouseover", e => {
+        if (pinned || !e.target.closest) return;
+        const el = e.target.closest(".dose-hover"), btn = el && el.querySelector(".dose-btn");
+        if (!btn || hoverEl === el) return;
+        hoverEl = el; show(el, btn.dataset.doseItem);
       });
-      tbody.addEventListener("mouseleave", () => { if (!pinned) hide(); });
-      tbody.addEventListener("mouseout", e => {
-        if (pinned || !hoverId) return;
-        const to = e.relatedTarget, td = e.target.closest("td:first-child");
-        if (td && !(to && td.contains(to))) hide();
+      document.addEventListener("mouseout", e => {
+        if (pinned || !hoverEl) return;
+        const to = e.relatedTarget;
+        if (!(to && hoverEl.contains(to))) { box.hidden = true; hoverEl = null; }
       });
     }
-    // Prices refresh and the table redraws: keep an open pop-up up to date
+    // Prices refresh and a table redraws: keep an open pop-up up to date
     return { toggle, hide, refresh() {
       if (box.hidden || !pinned) return hide();
-      const btn = tbody.querySelector('.dose-btn[data-doses="' + pinned + '"]');
-      btn ? show(btn, pinned) : hide();
+      const list = pinnedIn && document.getElementById(pinnedIn);
+      const btn = list && [...list.querySelectorAll(".dose-btn")].find(b => b.dataset.doseItem === pinned);
+      btn && btn.offsetParent ? show(btn, pinned) : hide();
     } };
   })();
 
@@ -10090,7 +10094,7 @@
 
   // --- Draw the batches ---
   const openCompare = new Set();   // batches showing the bank comparison
-  function renderLog() { keepScroll(document.getElementById("batchList"), drawLog); }
+  function renderLog() { keepScroll(document.getElementById("batchList"), drawLog); if (dosePop) dosePop.refresh(); }
   function drawLog() {
     renderLogTotals();
     renderLogCharts();
@@ -10172,7 +10176,7 @@
         (b.done ? '' : toBuyText(b)) + (b.timerStart ? ' · <span class="profit-pos">⏱ timer running</span>' : '') + '</div>';
       return '<div class="panel batch-card' + (b.done ? ' done' : '') + (folded ? ' folded' : '') + '" data-card="' + b.id + '">' +
         '<div class="batch-head"><h2><button class="fold-btn" data-act="fold" data-b="' + b.id + '" title="' + (folded ? 'Show this batch' : 'Fold this batch away') + '">' +
-          (folded ? '▸' : '▾') + '</button>' + (b.done ? '✅ ' : '🧪 ') + esc(b.item) + '</h2>' +
+          (folded ? '▸' : '▾') + '</button>' + '<span class="dose-hover">' + (b.done ? '✅ ' : '🧪 ') + esc(b.item) + (doseOf(b.item) ? ' ' + doseButton(b.item) : '') + '</span></h2>' +
           '<span class="status">' + esc([b.skill, b.type].filter(Boolean).join(" · ")) + ' · started ' + esc(b.started) +
             (b.completed ? ' · finished ' + esc(b.completed) : '') + (isNaN(ge) ? '' : ' · GE now ' + gp(ge)) + inBank +
             (b.notionUrl ? ' · <a href="' + esc(b.notionUrl) + '" target="_blank" rel="noopener" style="color:var(--gold)">from Notion</a>' : '') + '</span>' +
