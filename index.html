@@ -871,6 +871,35 @@
   .wiki-credit a, .tour-credit a, .wiki-thanks a { color: var(--gold); }
   .tour-credit { font-size: .9rem; color: var(--muted); margin-top: 6px; }
   .wiki-thanks { display: inline-block; max-width: 60em; margin: 6px 0; }
+
+  /* Potions: the "💰 By dose" button and its pop-up (prices at each dose size) */
+  .dose-btn {
+    display: inline-block; margin-top: 4px; padding: 3px 8px;
+    font: inherit; font-size: 12px; color: var(--gold);
+    background: var(--input-bg); border: 1px solid var(--panel-edge); border-radius: 6px;
+    cursor: pointer; min-height: 28px;
+  }
+  .dose-btn:hover, .dose-btn:focus-visible { border-color: var(--gold); }
+  .dose-pop {
+    position: absolute; z-index: 1000; max-width: min(360px, calc(100vw - 16px));
+    background: var(--panel); color: var(--text);
+    border: 1px solid var(--gold-dim); border-radius: 8px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.6); padding: 10px 12px; font-size: 14px;
+  }
+  .dose-pop[hidden] { display: none; }
+  .dose-pop-head { color: var(--gold); margin-bottom: 6px; padding-right: 24px; }
+  .dose-pop-head .item-icon { vertical-align: middle; }
+  .dose-pop-table { width: 100%; border-collapse: collapse; margin-bottom: 6px; }
+  .dose-pop-table th, .dose-pop-table td { padding: 3px 6px; text-align: right; border-bottom: 1px solid rgba(92,74,46,.5); white-space: nowrap; }
+  .dose-pop-table th:first-child, .dose-pop-table td:first-child { text-align: left; }
+  .dose-pop-table th { color: var(--muted); font-weight: normal; font-size: 12px; }
+  .dose-pop-table small { color: var(--muted); }
+  .dose-pop-table tr.dose-best td { color: var(--gold); font-weight: bold; }
+  .dose-pop .sub { display: block; color: var(--muted); font-size: 12px; white-space: normal; }
+  .dose-pop-close {
+    position: absolute; top: 6px; right: 6px; width: 28px; height: 28px;
+    background: none; border: none; color: var(--muted); font-size: 16px; cursor: pointer;
+  }
 </style>
 </head>
 
@@ -3690,6 +3719,15 @@
   // --- Step 3: Fetch live prices from the RuneScape Wiki ---
   // The wiki's price service lets any web page read it, so (unlike the
   // hiscores) no relay is needed. We ask for up to 50 items at a time.
+  let gePricesLoad = null;
+  function wikiGePrices(fresh) {
+    if (fresh || !gePricesLoad) {
+      const load = gePricesLoad = fetch("https://runescape.wiki/?title=Module:GEPrices/data.json&action=raw")
+        .then(r => r.ok ? r.json() : null).catch(() => null)
+        .then(d => { if (!d && gePricesLoad === load) gePricesLoad = null; return d; });   // failed: try again next time
+    }
+    return gePricesLoad;
+  }
   let livePricesDone = false;   // set once the first price load has finished (or failed)
   let prices = {};    // will look like { "Pure essence": { price: 20, volume: 12814714 }, ... }
   let pricesTime = null;
@@ -3705,8 +3743,16 @@
       // 50 names per request, a few requests at a time (there are a lot of potion items)
       const chunks = [];
       for (let i = 0; i < names.length; i += 50) chunks.push(names.slice(i, i + 50));
-      for (let i = 0; i < chunks.length; i += 4) {
-        await Promise.all(chunks.slice(i, i + 4).map(async batch => {
+      tradesEarly = fetchTrades(); tradesEarly.catch(() => {});
+      wikiGePrices(true);
+      alchsEarly = fetch("https://runescape.wiki/?title=" + encodeURIComponent("Module:GEHighAlchs/data.json") + "&action=raw")
+        .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+      alchsEarly.catch(() => {});
+      const queue = chunks.slice();
+      let failed = false;
+      await Promise.all(Array.from({ length: Math.min(4, queue.length) }, async () => {
+        while (queue.length && !failed) {
+          const batch = queue.shift();
           const url = "https://api.weirdgloop.org/exchange/history/rs/latest?name=" +
                       encodeURIComponent(batch.join("|"));
           // One retry after a second — the price service sometimes says "busy"
@@ -3715,10 +3761,10 @@
             await new Promise(r => setTimeout(r, 1000));
             response = await fetch(url);
           }
-          if (!response.ok) throw new Error("status " + response.status);
+          if (!response.ok) { failed = true; throw new Error("status " + response.status); }
           Object.assign(fresh, await response.json());
-        }));
-      }
+        }
+      }));
       prices = fresh;
       // The wiki tells us when the GE last updated these prices
       const first = Object.values(fresh)[0];
@@ -3789,10 +3835,15 @@
     return { price: ((d.avgHighPrice || 0) * hv + (d.avgLowPrice || 0) * lv) / (hv + lv),
              high: d.avgHighPrice, low: d.avgLowPrice, n: hv + lv };
   }
+  let tradesEarly = null;   // started alongside the GE prices
+  function fetchTrades() {
+    return Promise.all(["1h", "24h"].map(p => fetch(TRADE_API + p).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })));
+  }
   async function loadTradePrices() {
     const status = document.getElementById("tradeStatus");
     try {
-      const [hour, day] = await Promise.all(["1h", "24h"].map(p => fetch(TRADE_API + p).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })));
+      const early = tradesEarly; tradesEarly = null;
+      const [hour, day] = await (early || fetchTrades());
       const out = {};
       Object.entries(prices).forEach(([name, p]) => {
         if (!p || !p.id) return;
@@ -4202,6 +4253,7 @@
   // One row per potion recipe at or below your Herblore level that
   // can be sold on the GE. potionRowsData keeps the numbers for the planner.
   let potionRowsData = [];
+  let dosePop = null;   // the "💰 By dose" pop-up (made further down)
   let lastPlan = null;   // the batch planner's latest plan (for "Save to production log")
 
   function potionRows() {
@@ -4262,6 +4314,44 @@
     }).join("\n");
   }
 
+  // --- What a potion sells for at each dose size (the "💰 By dose" pop-up) ---
+  // Every size it trades as: (1) to (4), the (6) if there is one, and its
+  // flask. Prices follow "Price you sell at"; per dose is after the GE tax
+  // when that box is ticked (the tax is taken per potion or flask sold).
+  function doseSizes(product) {
+    const d = doseOf(product);
+    if (!d) return [];
+    const names = [1, 2, 3, 4, 6].map(n => d.base + " (" + n + ")").concat(flaskNames(d.base));
+    return [...new Set(names)].filter(n => !isNaN(sellPrice(n)))
+      .map(n => {
+        const doses = doseOf(n).n, each = sellPrice(n), net = sellNet(n);
+        const flask = / flask \(6\)$/.test(n);
+        return { name: n, doses, flask, each, net, perDose: net / doses, vol: volume(n),
+                 // A flask needs an empty potion flask, so making one costs that too
+                 afterFlask: flask ? (net - price("Potion flask")) / doses : NaN };
+      });
+  }
+  function doseBreakdown(product) {
+    const d = doseOf(product), sizes = doseSizes(product);
+    if (!d) return "";
+    if (!sizes.length) return '<b>' + esc(d.base) + '</b><div class="sub">No GE prices for any dose size yet.</div>';
+    // ★ the best per dose, out of the sizes that actually sell (100+ a day)
+    const value = s => s.flask ? s.afterFlask : s.perDose;
+    const trading = sizes.filter(s => s.vol >= MIN_VOLUME);
+    const best = (trading.length ? trading : sizes).reduce((a, b) => value(b) > value(a) ? b : a);
+    const basis = { lower: "the lower of GE and instant-sell", trade: "instant-sell", ge: "GE guide" }[document.getElementById("sellBasis").value] || "GE";
+    return '<div class="dose-pop-head">' + itemIcon(d.base + " (doses)") + ' <b>' + esc(d.base) + '</b> by dose</div>' +
+      '<table class="dose-pop-table"><thead><tr><th>Size</th><th>Sells for</th><th>Per dose' + (taxOn() ? '<br><small>after tax</small>' : '') + '</th><th>Sold/day</th></tr></thead><tbody>' +
+      sizes.map(s => '<tr' + (s === best ? ' class="dose-best"' : '') + '><td>' + (s.flask ? 'Flask (6)' : '(' + s.doses + ')') + (s === best ? ' ★' : '') + '</td>' +
+        '<td>' + gp(s.each) + '</td>' +
+        '<td>' + gp(s.perDose) + (s.flask && !isNaN(s.afterFlask) ? '<br><small>' + gp(s.afterFlask) + ' less the flask</small>' : '') + '</td>' +
+        '<td>' + vol(s.vol) + '</td></tr>').join("") +
+      '</tbody></table>' +
+      '<div class="sub">Prices: ' + basis + ' price' + (taxOn() ? ', per dose after the 2% GE tax' : ' (GE tax not counted: the box is unticked)') +
+      '. ★ = most per dose' + (trading.length ? ' of the sizes that sell 100+ a day' : ' (no size sells 100+ a day, so it may be slow to sell)') + '. Decanting is free at Bob Barter' +
+      (sizes.some(s => s.flask) ? '; a flask also needs an empty potion flask (' + gp(price("Potion flask")) + ' gp)' : '') + '.</div>';
+  }
+
   function renderPotions() {
     const tbody = document.getElementById("potionRows");
     const sortBy = document.getElementById("potionSort").value;
@@ -4292,7 +4382,8 @@
     tbody.innerHTML = rows.map(x => '<tr data-recipe="' + x.r.id + '"' + (x.locked ? ' class="locked-row"' : '') + ' style="cursor:pointer" title="Click to plan a batch">' +
       '<td style="white-space:normal;min-width:140px">' + esc(recipeName(x.r)) + '<span class="sub">Level ' + x.r.level +
         (x.r.out !== (doseOf(x.r.product) ? doseOf(x.r.product).n : 1) ? ' · makes ' + gp(x.r.out / (doseOf(x.r.product) ? doseOf(x.r.product).n : 1)) : '') + '</span>' +
-        reqsHtml(x.r) + '</td>' +
+        reqsHtml(x.r) +
+        (doseOf(x.r.product) ? '<button type="button" class="dose-btn" data-doses="' + x.r.id + '" title="What it sells for at 1, 2, 3, 4 doses and as a flask">💰 By dose</button>' : '') + '</td>' +
       '<td style="white-space:normal;min-width:150px;max-width:230px" title="' + esc(costTip(x.r)) + '">' + gp(x.cost) + '<span class="sub">' +
         x.r.mats.map(m => esc(m.name.replace(/ potion \(unfinished\)$/, " (unf)")) + trend(m.name)).join(" + ") + '</span></td>' +
       '<td>' + optionCell(x.options.made, x.profits.made) + '</td>' +
@@ -4313,6 +4404,7 @@
              rows.map(x => x.best.profit));   // (locked ones can still be hidden as unprofitable)
     renderPlanChoices();
     renderBest();
+    if (dosePop) dosePop.refresh();
   }
 
   // --- Step 5 (Smithing): Fill in the smithing table ---
@@ -6554,14 +6646,19 @@
   // wiki) against its GE price. Low Alchemy gives 2/3 of the High value.
   // The closest few are priced properly (with volume) and kept in alchItems.
   let alchItems = [];          // [{ name, alch }]
+  let alchsEarly = null;       // the High Alchemy list, asked for as prices start loading (so it's ready sooner)
   let alchLoad = "waiting";    // "waiting", "ok" or "failed"
   async function loadAlchItems() {
     try {
       const get = t => fetch("https://runescape.wiki/?title=" + encodeURIComponent(t) + "&action=raw")
         .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
-      const [alchs, ge] = await Promise.all([get("Module:GEHighAlchs/data.json"), get("Module:GEPrices/data.json")]);
+      const alchsLoad = alchsEarly || get("Module:GEHighAlchs/data.json");
+      alchsEarly = null;
+      const [alchs, ge] = await Promise.all([alchsLoad,
+        wikiGePrices().then(d => { if (!d) throw new Error("GE prices"); return d; })]);
+      const hasLimits = Object.keys(geLimits).length > 0;   // (worked out once, not once per item)
       const names = Object.keys(alchs).filter(n => !n.startsWith("%") && alchs[n] > 0 && ge[n] > 0 &&
-        (!Object.keys(geLimits).length || (geLimits[n] || 0) >= 50));
+        (!hasLimits || (geLimits[n] || 0) >= 50));
       const pick = new Set();
       [1, 2 / 3].forEach(mult => names.slice().sort((a, b) => (alchs[b] * mult - ge[b]) - (alchs[a] * mult - ge[a]))
         .slice(0, 40).forEach(n => pick.add(n)));
@@ -7791,8 +7888,8 @@
   async function loadGeNames() {
     if (geNames) return;
     try {
-      const response = await fetch("https://runescape.wiki/?title=Module:GEPrices/data.json&action=raw");
-      const data = await response.json();
+      const data = await wikiGePrices();
+      if (!data) throw new Error("GE names");
       geNames = new Set(Object.keys(data).filter(n => !n.startsWith("%")));
       const list = document.getElementById("geNames");
       list.innerHTML = [...geNames].sort().map(n => '<option value="' + esc(n) + '">').join("");
@@ -8204,6 +8301,10 @@
     // "I have it" / "undo" on a requirement (doesn't open the planner)
     const req = e.target.closest("[data-unlock], [data-relock]");
     if (req) { e.stopPropagation(); setUnlocked(req.dataset.unlock || req.dataset.relock, !!req.dataset.unlock); return; }
+    // "💰 By dose" (tap on a phone; on a computer hovering the name shows it too)
+    const db = e.target.closest(".dose-btn");
+    if (db) { e.stopPropagation(); dosePop.toggle(db); return; }
+    if (e.target.closest(".dose-pop")) return;
     const tr = e.target.closest("tr[data-recipe]");
     if (!tr) return;
     choosePlan(tr.dataset.recipe);
@@ -8211,6 +8312,64 @@
     box.open = true;
     box.scrollIntoView({ behavior: "smooth", block: "start" });
   });
+
+  // The "By dose" pop-up: one box, moved next to whichever potion it's for.
+  // Hovering a potion's name (with a mouse) shows it; tapping the button pins
+  // it open until you tap elsewhere, press Esc, or tap the button again.
+  dosePop = (() => {
+    const box = document.createElement("div");
+    box.className = "dose-pop";
+    box.hidden = true;
+    box.setAttribute("role", "dialog");
+    document.body.appendChild(box);
+    let pinned = null, hoverId = null;
+    function rowFor(id) { return potionRowsData.find(x => String(x.r.id) === String(id)); }
+    function show(anchor, id) {
+      const row = rowFor(id);
+      if (!row) return hide();
+      box.innerHTML = doseBreakdown(row.r.product) + (pinned ? '<button type="button" class="dose-pop-close" aria-label="Close">✕</button>' : '');
+      box.hidden = false;
+      // Under the anchor, kept inside the window
+      const a = anchor.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight;
+      let left = Math.min(Math.max(8, a.left), window.innerWidth - w - 8);
+      let top = a.bottom + 6;
+      if (top + h > window.innerHeight - 8 && a.top - h - 6 > 8) top = a.top - h - 6;
+      box.style.left = (left + window.scrollX) + "px";
+      box.style.top = (top + window.scrollY) + "px";
+    }
+    function hide() { box.hidden = true; pinned = null; hoverId = null; }
+    function toggle(btn) {
+      const id = btn.dataset.doses;
+      if (pinned === id) return hide();
+      pinned = id; show(btn, id);
+    }
+    box.addEventListener("click", e => { e.stopPropagation(); if (e.target.closest(".dose-pop-close")) hide(); });
+    document.addEventListener("click", e => { if (pinned && !box.contains(e.target) && !e.target.closest(".dose-btn")) hide(); });
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && !box.hidden) hide(); });
+    // Mouse hover on the Potion cell (not on touch screens, where it'd fight the tap)
+    const tbody = document.getElementById("potionRows");
+    const canHover = window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)").matches;
+    if (canHover) {
+      tbody.addEventListener("mouseover", e => {
+        if (pinned) return;
+        const td = e.target.closest("td:first-child"), btn = td && td.querySelector(".dose-btn");
+        if (!btn || hoverId === btn.dataset.doses) return;
+        hoverId = btn.dataset.doses; show(td, hoverId);
+      });
+      tbody.addEventListener("mouseleave", () => { if (!pinned) hide(); });
+      tbody.addEventListener("mouseout", e => {
+        if (pinned || !hoverId) return;
+        const to = e.relatedTarget, td = e.target.closest("td:first-child");
+        if (td && !(to && td.contains(to))) hide();
+      });
+    }
+    // Prices refresh and the table redraws: keep an open pop-up up to date
+    return { toggle, hide, refresh() {
+      if (box.hidden || !pinned) return hide();
+      const btn = tbody.querySelector('.dose-btn[data-doses="' + pinned + '"]');
+      btn ? show(btn, pinned) : hide();
+    } };
+  })();
 
   // Smithing: level, which metal, sorting
   document.getElementById("smithLevel").addEventListener("input", () => { saveSettings(); renderSmithing(); });
@@ -10979,7 +11138,8 @@
     try {
       const [d, p] = await Promise.all([
         fetch("gear-data.json").then(r => { if (!r.ok) throw new Error("status " + r.status); return r.json(); }),
-        fetch("https://runescape.wiki/?title=Module:GEPrices/data.json&action=raw").then(r => r.ok ? r.json() : null).catch(() => null)
+        typeof wikiGePrices === "function" ? wikiGePrices()
+          : fetch("https://runescape.wiki/?title=Module:GEPrices/data.json&action=raw").then(r => r.ok ? r.json() : null).catch(() => null)
       ]);
       gearData = d.rows.map(r => ({ name: r[0], cls: r[1], slot: r[2], tier: r[3], type: r[4], dmg: r[5], arm: r[6],
         bon: { m: r[7], r: r[8], g: r[9] }, pray: r[10], degrades: !!r[11], ge: !!r[12],
@@ -12377,6 +12537,7 @@
       const [d, p] = await Promise.all([
         fetch("https://runescape.wiki/api.php?action=bucket&format=json&origin=*&query=" + encodeURIComponent(q)).then(r => r.json()),
         (typeof gearPrices !== "undefined" && gearPrices) ? Promise.resolve(gearPrices)
+          : typeof wikiGePrices === "function" ? wikiGePrices()
           : fetch("https://runescape.wiki/?title=Module:GEPrices/data.json&action=raw").then(r => r.ok ? r.json() : null).catch(() => null)
       ]);
       goalGePrices = p || {};
@@ -13881,14 +14042,18 @@
   }
   window.rsStripEmoji = strip;
 
+  var TPL = {};   // one ready-made <img> per icon, copied each time it's needed
   function iconNode(e) {
     var b = base(e);
     if (KEEP[b]) return document.createTextNode(b);
     var m = MAP[b];
     if (m && ICONS[m]) {
-      var img = document.createElement("img");
-      img.className = "rs-ico"; img.src = ICONS[m]; img.alt = ""; img.setAttribute("aria-hidden", "true"); img.draggable = false;
-      return img;
+      var tpl = TPL[m];
+      if (!tpl) {
+        tpl = TPL[m] = document.createElement("img");
+        tpl.className = "rs-ico"; tpl.src = ICONS[m]; tpl.alt = ""; tpl.setAttribute("aria-hidden", "true"); tpl.draggable = false;
+      }
+      return tpl.cloneNode(false);
     }
     if (m === "!") { var w = document.createElement("span"); w.className = "rs-warn"; w.textContent = "!"; w.title = "Warning"; return w; }
     if (m) return document.createTextNode(m);
@@ -13919,6 +14084,7 @@
     p.replaceChild(frag, node);
   }
   var ATTRS = ["placeholder", "title", "aria-label", "alt", "value"];
+  var ATTR_SEL = "[placeholder],[title],[aria-label],[alt],input";
   function fixEl(el) {
     for (var i = 0; i < ATTRS.length; i++) {
       var a = ATTRS[i];
@@ -13933,8 +14099,13 @@
     if (root.nodeType === 3) { fixText(root); return; }
     if (root.nodeType !== 1 && root.nodeType !== 9 && root.nodeType !== 11) return;
     if (root.nodeType === 1) fixEl(root);
-    var tw = document.createTreeWalker(root, 5 /* elements + text */), n, texts = [];
-    while ((n = tw.nextNode())) { if (n.nodeType === 3) { if (TEST.test(n.nodeValue)) texts.push(n); } else fixEl(n); }
+    // Only elements that have one of the attributes (or are buttons) can need a fix
+    if (root.querySelectorAll) { var els = root.querySelectorAll(ATTR_SEL); for (var k = 0; k < els.length; k++) fixEl(els[k]); }
+    // Nothing to swap in the text at all? (the usual case for a redrawn table) Then we're done
+    var all = root.nodeType === 9 ? (root.documentElement && root.documentElement.textContent) : root.textContent;
+    if (!all || !TEST.test(all)) return;
+    var tw = document.createTreeWalker(root, 4 /* text */), n, texts = [];
+    while ((n = tw.nextNode())) { if (TEST.test(n.nodeValue)) texts.push(n); }
     for (var i = 0; i < texts.length; i++) fixText(texts[i]);
   }
   function fixTitle() { if (TEST.test(document.title)) document.title = strip(document.title); }
