@@ -506,6 +506,45 @@
     border: 2px solid var(--gold); border-radius: 12px; padding: 10px 12px; box-shadow: 0 6px 24px rgba(0,0,0,.45); }
   .pa-toast-btns { margin-top: 8px; display: flex; gap: 8px; }
   @media (max-width: 600px) { .pa-toast { left: 10px; right: 10px; bottom: 10px; max-width: none; } }
+  /* 📈 Profit tracker tab */
+  .pt-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin: 10px 0; }
+  .pt-tile { background: var(--input-bg); border: 1px solid var(--panel-edge); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
+  .pt-tile > span { color: var(--muted); font-size: .85rem; }
+  .pt-tile > b { font-size: 1.25rem; }
+  .pt-tile small { color: var(--muted); font-size: .8rem; }
+  .pt-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin: 8px 0; }
+  .pt-card { background: var(--input-bg); border: 1px solid var(--panel-edge); border-left: 4px solid var(--panel-edge); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .pt-card.pt-c-ok { border-left-color: var(--gold); }
+  .pt-card.pt-c-good { border-left-color: var(--green); }
+  .pt-card.pt-c-bad { border-left-color: var(--red); }
+  .pt-card-h { display: flex; align-items: flex-start; gap: 8px; }
+  .pt-card-h > div { flex: 1; min-width: 0; }
+  .pt-card-h .sub { display: block; color: var(--muted); font-size: .8rem; }
+  .pt-badge { font-size: .78rem; padding: 2px 8px; border-radius: 10px; border: 1px solid currentColor; white-space: nowrap; }
+  .pt-ok { color: var(--gold); } .pt-good { color: var(--green); } .pt-bad { color: var(--red); }
+  .pt-bars { display: flex; flex-direction: column; gap: 4px; }
+  .pt-bar-row { display: grid; grid-template-columns: 4.2em 1fr auto; align-items: center; gap: 8px; font-size: .85rem; }
+  .pt-bar-row > span { color: var(--muted); }
+  .pt-bar { height: 10px; background: rgba(127,127,127,.15); border-radius: 5px; overflow: hidden; }
+  .pt-bar i { display: block; height: 100%; border-radius: 5px; }
+  .pt-plan { background: var(--gold-dim); } .pt-real { background: var(--green); } .pt-loss { background: var(--red); }
+  .pt-lines { display: grid; grid-template-columns: auto 1fr 1fr; gap: 3px 10px; font-size: .88rem; align-items: baseline; }
+  .pt-lines > span:not(.pt-col) { color: var(--muted); }
+  .pt-lines .pt-col { color: var(--muted); font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; }
+  .pt-lines b { font-weight: normal; }
+  .pt-lines small { color: var(--muted); }
+  .pt-speed { font-size: .88rem; }
+  .pt-more { align-self: flex-start; }
+  .pt-batches { display: flex; flex-direction: column; gap: 8px; }
+  .pt-batch { border-top: 1px dashed var(--panel-edge); padding-top: 6px; display: flex; flex-direction: column; gap: 3px; font-size: .88rem; }
+  .pt-batch .plain-btn { align-self: flex-start; }
+  .pt-untimed { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; }
+  .pt-untimed > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+  .pt-untimed > div > span { flex: 1; min-width: 160px; }
+  .pt-untimed .sub { display: block; color: var(--muted); font-size: .8rem; }
+  #ptFromLog { margin: 8px 0 0; }
+  @media (max-width: 600px) { .pt-list { grid-template-columns: 1fr; } .pt-tiles { grid-template-columns: 1fr 1fr; }
+    .pt-card-h { flex-wrap: wrap; } .pt-card-h > div { flex-basis: calc(100% - 60px); } .pt-badge { order: 3; } }
   /* Calculator / Production log tabs */
   .tab-bar { display: flex; gap: 6px; margin: 14px 0; border-bottom: 2px solid var(--panel-edge); }
   .tab-btn {
@@ -877,6 +916,7 @@
   <div class="tab-bar" role="tablist">
     <button class="tab-btn" id="tabBtnCalc" role="tab" data-tab="calc">💰 Calculator</button>
     <button class="tab-btn" id="tabBtnLog" role="tab" data-tab="log">📒 Production log</button>
+    <button class="tab-btn" id="tabBtnPtrack" role="tab" data-tab="ptrack">📈 Profit tracker</button>
     <button class="tab-btn" id="tabBtnBank" role="tab" data-tab="bank">🏦 My bank</button>
     <button class="tab-btn" id="tabBtnGear" role="tab" data-tab="gear">⚔ Best equipment</button>
     <button class="tab-btn" id="tabBtnGoals" role="tab" data-tab="goals">🎯 Goals</button>
@@ -2195,6 +2235,42 @@
       prices are GE guide prices. Quest and other unlock requirements aren't checked, so look at the item's wiki page before
       buying. "Best" goes by tier and damage bonus, not by special effects or set bonuses. Bows and crossbows also need ammo of
       the same tier. Necromancy isn't covered.</p>
+  </div>
+  </div>
+
+  <!-- ===================== PROFIT TRACKER TAB ===================== -->
+  <div id="tabPtrack" hidden>
+  <div class="panel">
+    <h2>📈 Profit tracker</h2>
+    <p class="explain">Every 📒 Production log batch you started from a table remembers what the table planned. This tab lines
+      that up with what really happened: the profit from the sales you recorded, and the time you timed or typed in. Each method
+      gets a card, so you can see which estimates hold up and which don't. Bank items count as free, the same as in the log.
+      <b>Holds up</b> = within 15% of the plan.</p>
+    <div class="settings">
+      <select id="ptPeriod" aria-label="Which batches">
+        <option value="all">All time</option>
+        <option value="7">Last 7 days</option>
+        <option value="30">Last 30 days</option>
+        <option value="90">Last 90 days</option>
+      </select>
+      <select id="ptSkill" aria-label="Skill"></select>
+      <label for="ptSort">Sort by</label>
+      <select id="ptSort">
+        <option value="n">Most batches</option>
+        <option value="real">Most real profit</option>
+        <option value="hour">Best real gp an hour</option>
+        <option value="miss">Furthest from the plan</option>
+      </select>
+      <label title="Unfinished batches, with what's still unsold counted at today's GE price"><input type="checkbox" id="ptOpen"> Include open batches</label>
+    </div>
+    <div class="pt-tiles" id="ptTiles"></div>
+    <div id="ptUntimed"></div>
+  </div>
+  <div class="panel">
+    <h2>📜 By method</h2>
+    <div class="pt-list" id="ptMethods"></div>
+    <p class="footnote"><span id="ptNoPlan"></span> gp an hour only counts batches with a time; time a batch with its
+      ⏱ timer in the <button class="plain-btn" type="button" id="ptGoLog">📒 Production log</button>, or type the hours in here.</p>
   </div>
   </div>
 
@@ -8180,6 +8256,8 @@
     if (name === "goals" && typeof renderGoals === "function") renderGoals();
     document.getElementById("tabFlip").hidden = name !== "flip";
     document.getElementById("tabAlerts").hidden = name !== "alerts";
+    document.getElementById("tabPtrack").hidden = name !== "ptrack";
+    if (name === "ptrack" && typeof renderProfitTracker === "function") renderProfitTracker();
     if (name === "alerts" && typeof renderAlertsTab === "function") renderAlertsTab();
     if (name === "flip" && typeof renderFlipTab === "function") renderFlipTab();
     document.getElementById("tabGear").hidden = name !== "gear";
@@ -13142,6 +13220,231 @@
 
   if (window.flStartTab === "alerts" && typeof showTab === "function") showTab("alerts");
 
+</script>
+<script>
+  // --- 📈 Profit tracker ---
+  // Every Production log batch that was started from a table (so it saved what the table
+  // planned: b.planned) is lined up with what really happened: profit from the sales you
+  // recorded and the time you timed or typed in. Grouped by method (item, and how it was
+  // sold), so you can see which estimates hold up. Bank items count as free, as in the log
+  // (plannedForLog). Open batches can be added in at today's GE price for what's unsold.
+  const PT_SET = "rs3profit-ptrack";
+  let ptSet = { period: "all", skill: "", open: false, sort: "n" };
+  try { Object.assign(ptSet, JSON.parse(localStorage.getItem(PT_SET)) || {}); } catch (e) {}
+  const ptSave = () => { try { localStorage.setItem(PT_SET, JSON.stringify(ptSet)); } catch (e) {} };
+  const ptEl = id => document.getElementById(id);
+  const ptOpenKeys = new Set();   // method cards showing their batches
+  const PT_NEAR = 0.15;           // within 15% of the plan = "holds up"
+
+  function ptDay(b) { return b.completed || b.started || ""; }
+  function ptMethodKey(b) {
+    const as = b.planned && b.planned.soldAs && b.planned.soldAs !== "As made" ? b.planned.soldAs : "";
+    return (b.skill || "") + "|" + b.item + "|" + as;
+  }
+  function ptRows() {
+    const since = ptSet.period === "all" ? "" : (() => {
+      const d = new Date(); d.setDate(d.getDate() - Number(ptSet.period));
+      return d.toISOString().slice(0, 10);
+    })();
+    const out = [];
+    batches.forEach(b => {
+      if (!b.planned || isNaN(plannedForLog(b))) return;
+      if (ptSet.skill && (b.skill || "") !== ptSet.skill) return;
+      if (since && ptDay(b) < since) return;
+      const s = batchSums(b);
+      const finished = b.done || (s.sold > 0 && s.left === 0);
+      if (!finished && !ptSet.open) return;
+      const secs = batchSeconds(b);
+      out.push({ b, finished, planned: plannedForLog(b), actual: finished ? s.profit : s.ifSold,
+                 secs, plannedSecs: Number(b.planned.seconds) || 0 });
+    });
+    return out;
+  }
+  // Totals for a list of rows. gp/hr only counts batches that have the time it needs.
+  function ptSum(rows) {
+    const t = { n: rows.length, open: 0, planned: 0, actual: 0, pSecs: 0, pProfit: 0, aSecs: 0, aProfit: 0, bothSecs: 0, bothPlanned: 0, untimed: 0 };
+    rows.forEach(x => {
+      t.planned += x.planned; t.actual += x.actual;
+      if (!x.finished) t.open++;
+      if (x.plannedSecs > 0) { t.pSecs += x.plannedSecs; t.pProfit += x.planned; }
+      if (x.secs > 0) { t.aSecs += x.secs; t.aProfit += x.actual; } else t.untimed++;
+      if (x.secs > 0 && x.plannedSecs > 0) { t.bothSecs += x.secs; t.bothPlanned += x.plannedSecs; }
+    });
+    t.pHour = t.pSecs > 0 ? t.pProfit * 3600 / t.pSecs : NaN;
+    t.aHour = t.aSecs > 0 ? t.aProfit * 3600 / t.aSecs : NaN;
+    return t;
+  }
+  // How the real profit compares with the plan: ratio and a plain verdict
+  function ptVerdict(actual, planned) {
+    if (!(planned > 0)) return actual >= planned ? { cls: "good", text: "Better than planned", r: NaN } : { cls: "bad", text: "Worse than planned", r: NaN };
+    const r = actual / planned;
+    if (Math.abs(r - 1) <= PT_NEAR) return { cls: "ok", text: "Holds up", r };
+    return r > 1 ? { cls: "good", text: "Beats the estimate", r } : { cls: "bad", text: "Falls short", r };
+  }
+  // "12% slower than planned" / "about as fast as planned"
+  function ptSpeed(secs, planned) {
+    const r = secs / planned, d = Math.round(Math.abs(r - 1) * 100);
+    if (d <= PT_NEAR * 100) return { cls: "pt-ok", text: "⏳ About as quick as planned (" + (r > 1 ? d + "% slower" : d + "% faster") + ")" };
+    return r > 1 ? { cls: "pt-bad", text: "⏳ " + d + "% slower than planned" } : { cls: "pt-good", text: "⏳ " + d + "% faster than planned" };
+  }
+  const ptHours = secs => secs > 0 ? (secs >= 3600 ? (Math.round(secs / 360) / 10) + " h" : Math.round(secs / 60) + " min") : "–";
+  const ptGpHr = n => isNaN(n) ? '<span class="status">–</span>' : profit(n) + '<small> /hr</small>';
+  // Two bars on one scale: what was planned and what you made
+  function ptBars(planned, actual) {
+    const top = Math.max(Math.abs(planned), Math.abs(actual), 1);
+    const w = n => Math.max(2, Math.round(Math.abs(n) / top * 100));
+    return '<div class="pt-bars">' +
+      '<div class="pt-bar-row"><span>Planned</span><div class="pt-bar"><i class="pt-plan" style="width:' + w(planned) + '%"></i></div><b>' + profit(planned) + '</b></div>' +
+      '<div class="pt-bar-row"><span>Real</span><div class="pt-bar"><i class="' + (actual >= 0 ? 'pt-real' : 'pt-loss') + '" style="width:' + w(actual) + '%"></i></div><b>' + profit(actual) + '</b></div>' +
+    '</div>';
+  }
+
+  function renderProfitTracker() {
+    const box = ptEl("ptMethods");
+    if (!box) return;
+    // Skill choices from the batches that can be compared
+    const skills = [...new Set(batches.filter(b => b.planned).map(b => b.skill || ""))].filter(Boolean).sort();
+    const sel = ptEl("ptSkill");
+    sel.innerHTML = '<option value="">All skills</option>' + skills.map(k => '<option' + (k === ptSet.skill ? ' selected' : '') + '>' + esc(k) + '</option>').join("");
+    ptEl("ptPeriod").value = ptSet.period;
+    ptEl("ptOpen").checked = !!ptSet.open;
+    ptEl("ptSort").value = ptSet.sort;
+
+    const rows = ptRows();
+    const noPlan = batches.filter(b => !b.planned).length;
+    ptEl("ptNoPlan").textContent = noPlan ? noPlan + " batch" + (noPlan > 1 ? "es were" : " was") +
+      " added by hand, with no plan to compare, so " + (noPlan > 1 ? "they're" : "it's") + " not counted here." : "";
+    if (!rows.length) {
+      ptEl("ptTiles").innerHTML = "";
+      ptEl("ptUntimed").innerHTML = "";
+      box.innerHTML = '<p class="status">Nothing to compare yet' + (ptSet.skill || ptSet.period !== "all" ? " for this choice" : "") +
+        '. Start a batch with a table\'s 📒 Start batch button (or from a 🎯 Goals route), record your sales, and mark it finished. ' +
+        'Time it with the batch\'s timer, or type the hours in, to compare gp an hour too.</p>';
+      return;
+    }
+    const all = ptSum(rows);
+    const v = ptVerdict(all.actual, all.planned);
+    ptEl("ptTiles").innerHTML =
+      '<div class="pt-tile"><span>Batches compared</span><b>' + all.n + '</b><small>' +
+        (all.open ? all.open + ' still open (unsold at today\'s GE price)' : 'all finished') + '</small></div>' +
+      '<div class="pt-tile"><span>Planned profit</span><b>' + profit(all.planned) + '</b><small>what the tables said</small></div>' +
+      '<div class="pt-tile"><span>Real profit</span><b>' + profit(all.actual) + '</b><small class="pt-' + v.cls + '">' +
+        (isNaN(v.r) ? v.text : Math.round(v.r * 100) + '% of the plan · ' + v.text.toLowerCase()) + '</small></div>' +
+      '<div class="pt-tile"><span>Planned gp an hour</span><b>' + ptGpHr(all.pHour) + '</b><small>' + (all.pSecs ? 'over ' + ptHours(all.pSecs) + ' planned' : 'no planned times') + '</small></div>' +
+      '<div class="pt-tile"><span>Real gp an hour</span><b>' + ptGpHr(all.aHour) + '</b><small>' +
+        (all.aSecs ? 'over ' + ptHours(all.aSecs) + ' you timed' : 'time a batch to see this') + '</small></div>' +
+      '<div class="pt-tile"><span>Time taken</span><b>' + (all.bothPlanned ? ptHours(all.bothSecs) : '–') + '</b><small' +
+        (all.bothPlanned ? ' class="' + ptSpeed(all.bothSecs, all.bothPlanned).cls + '">' + ptSpeed(all.bothSecs, all.bothPlanned).text.replace("⏳ ", "") +
+          ' (plan ' + ptHours(all.bothPlanned) + ')' : '>vs the plan, once timed') + '</small></div>';
+
+    // Group by method
+    const groups = {};
+    rows.forEach(x => { const k = ptMethodKey(x.b); (groups[k] = groups[k] || []).push(x); });
+    let list = Object.entries(groups).map(([k, rs]) => ({ k, rs, t: ptSum(rs), b: rs[0].b }));
+    const miss = g => Math.abs(g.t.planned > 0 ? g.t.actual / g.t.planned - 1 : 1);
+    const sorts = {
+      n: (a, b) => b.t.n - a.t.n || b.t.actual - a.t.actual,
+      real: (a, b) => b.t.actual - a.t.actual,
+      hour: (a, b) => (isNaN(b.t.aHour) ? -Infinity : b.t.aHour) - (isNaN(a.t.aHour) ? -Infinity : a.t.aHour) || b.t.actual - a.t.actual,
+      miss: (a, b) => miss(b) - miss(a)
+    };
+    list.sort(sorts[ptSet.sort] || sorts.n);
+    box.innerHTML = list.map(g => {
+      const t = g.t, vv = ptVerdict(t.actual, t.planned), b = g.b;
+      const as = b.planned.soldAs && b.planned.soldAs !== "As made" ? ' · sold as ' + esc(b.planned.soldAs) : '';
+      const open = ptOpenKeys.has(g.k);
+      return '<div class="pt-card pt-c-' + vv.cls + '">' +
+        '<div class="pt-card-h">' + itemIcon(b.item) + '<div><b>' + esc(b.item) + '</b><span class="sub">' + esc(b.skill || 'No skill') + as + ' · ' +
+          t.n + ' batch' + (t.n > 1 ? 'es' : '') + (t.open ? ' (' + t.open + ' open)' : '') + '</span></div>' +
+          '<span class="pt-badge pt-' + vv.cls + '">' + (isNaN(vv.r) ? '' : Math.round(vv.r * 100) + '% · ') + vv.text + '</span></div>' +
+        ptBars(t.planned, t.actual) +
+        '<div class="pt-lines"><span></span><span class="pt-col">Planned</span><span class="pt-col">Real</span>' +
+          '<span>gp an hour</span><b>' + ptGpHr(t.pHour) + '</b><b>' + ptGpHr(t.aHour) + '</b>' +
+          '<span>Time</span><b>' + ptHours(t.pSecs) + '</b><b>' + (t.aSecs ? ptHours(t.aSecs) : '<span class="status">not timed</span>') + '</b>' +
+        '</div>' +
+        (t.bothPlanned ? '<div class="pt-speed ' + ptSpeed(t.bothSecs, t.bothPlanned).cls + '">' + ptSpeed(t.bothSecs, t.bothPlanned).text + '</div>' : '') +
+        '<button class="plain-btn pt-more" data-pt-more="' + esc(g.k) + '">' + (open ? '▾ Hide batches' : '▸ Show batches') + '</button>' +
+        (open ? '<div class="pt-batches">' + g.rs.map(x => {
+          const bv = ptVerdict(x.actual, x.planned);
+          return '<div class="pt-batch">' +
+            '<div><b>' + gp(x.b.qty) + ' made</b> <span class="status">' + esc(x.b.started) + (x.b.completed && x.b.completed !== x.b.started ? ' → ' + esc(x.b.completed) : '') +
+              (x.finished ? '' : ' · open') + '</span></div>' +
+            '<div>' + profit(x.planned) + ' planned · ' + profit(x.actual) + ' real <span class="pt-' + bv.cls + '">(' + (isNaN(bv.r) ? bv.text : Math.round(bv.r * 100) + '%') + ')</span></div>' +
+            '<div class="pt-time">' + (x.plannedSecs ? ptHours(x.plannedSecs) + ' planned · ' : '') +
+              (x.b.timerStart ? '<span class="status">timer running</span>' :
+                '<label>Took <input type="number" min="0" step="0.25" value="' + (x.secs ? Math.round(x.secs / 36) / 100 : '') + '" placeholder="?" data-pt-hours="' + x.b.id + '" style="width:70px"> hours</label>') +
+            '</div>' +
+            '<button class="plain-btn" data-pt-log="' + x.b.id + '">Open in the 📒 Production log</button>' +
+          '</div>';
+        }).join("") + '</div>' : '') +
+      '</div>';
+    }).join("");
+
+    // Finished batches that have no time yet: one place to fill them in
+    const untimed = rows.filter(x => x.finished && !(x.secs > 0) && !x.b.timerStart);
+    ptEl("ptUntimed").innerHTML = !untimed.length ? '' :
+      '<details class="fish-section"><summary>⏳ ' + untimed.length + ' finished batch' + (untimed.length > 1 ? 'es have' : ' has') + ' no time yet</summary>' +
+      '<p class="status">Type roughly how many hours each took to see your real gp an hour. Leave it blank if you don\'t remember.' +
+        ' "Use the plan" fills in the time the table expected.</p>' +
+      '<div class="pt-untimed">' + untimed.map(x => '<div>' + itemIcon(x.b.item) + '<span>' + esc(x.b.item) + ' × ' + gp(x.b.qty) +
+        '<span class="sub">' + esc(ptDay(x.b)) + (x.plannedSecs ? ' · planned ' + ptHours(x.plannedSecs) : '') + '</span></span>' +
+        '<input type="number" min="0" step="0.25" placeholder="hours" data-pt-hours="' + x.b.id + '" style="width:80px" aria-label="Hours">' +
+        (x.plannedSecs ? '<button class="plain-btn" data-pt-plan="' + x.b.id + '">Use the plan</button>' : '') + '</div>').join("") +
+      '</div></details>';
+  }
+
+  function ptSetHours(id, secs) {
+    const b = batches.find(x => String(x.id) === String(id));
+    if (!b || b.timerStart) return;
+    b.timeSecs = Math.max(0, secs);
+    saveBatches();
+    renderProfitTracker();
+  }
+  document.addEventListener("change", e => {
+    const el = e.target;
+    if (el.dataset && el.dataset.ptHours) { ptSetHours(el.dataset.ptHours, (Number(el.value) || 0) * 3600); return; }
+    if (el.id === "ptPeriod" || el.id === "ptSkill" || el.id === "ptSort" || el.id === "ptOpen") {
+      ptSet.period = ptEl("ptPeriod").value; ptSet.skill = ptEl("ptSkill").value;
+      ptSet.sort = ptEl("ptSort").value; ptSet.open = ptEl("ptOpen").checked;
+      ptSave(); renderProfitTracker();
+    }
+  });
+  document.addEventListener("click", e => {
+    const el = e.target.closest && e.target.closest("[data-pt-more],[data-pt-log],[data-pt-plan],#ptGoLog");
+    if (!el) return;
+    if (el.dataset.ptMore !== undefined) {
+      const k = el.dataset.ptMore;
+      ptOpenKeys.has(k) ? ptOpenKeys.delete(k) : ptOpenKeys.add(k);
+      renderProfitTracker();
+    } else if (el.dataset.ptPlan) {
+      const b = batches.find(x => String(x.id) === el.dataset.ptPlan);
+      if (b && b.planned && b.planned.seconds) ptSetHours(b.id, b.planned.seconds);
+    } else if (el.dataset.ptLog) {
+      const b = batches.find(x => String(x.id) === el.dataset.ptLog);
+      if (!b) return;
+      b.collapsed = false;   // unfold it (not saved until something else changes)
+      const show = ptEl("logShow"), sk = ptEl("logSkill");
+      if (show && show.value !== "all" && (show.value === "open") !== !b.done) show.value = "all";
+      if (sk && sk.value && sk.value !== b.skill) sk.value = "";
+      showTab("log");
+      setTimeout(() => {
+        const card = document.querySelector('[data-card="' + b.id + '"]');
+        if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 80);
+    } else if (el.id === "ptGoLog") showTab("log");
+  });
+  // A small way in from the log's own estimate check
+  (function () {
+    const est = document.getElementById("estimateBox");
+    if (!est || document.getElementById("ptFromLog")) return;
+    const p = document.createElement("p");
+    p.id = "ptFromLog";
+    p.innerHTML = '<button class="plain-btn" type="button">📈 See every method on the Profit tracker tab →</button>';
+    p.firstChild.addEventListener("click", () => showTab("ptrack"));
+    est.appendChild(p);
+  })();
+  // Open this tab again if it was the last one open
+  if (window.flStartTab === "ptrack") showTab("ptrack");
 </script>
 <script>
 // Phone/iPad layout: which tables turn into cards, and each cell's label (its column heading)
