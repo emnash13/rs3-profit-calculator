@@ -545,6 +545,23 @@
   #ptFromLog { margin: 8px 0 0; }
   @media (max-width: 600px) { .pt-list { grid-template-columns: 1fr; } .pt-tiles { grid-template-columns: 1fr 1fr; }
     .pt-card-h { flex-wrap: wrap; } .pt-card-h > div { flex-basis: calc(100% - 60px); } .pt-badge { order: 3; } }
+  /* 🛒 Shopping list tab */
+  #tabShop [hidden] { display: none !important; }
+  .shop-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; margin: 6px 0 12px; }
+  .shop-pick { display: flex; align-items: flex-start; gap: 6px; background: var(--input-bg); border: 1px solid var(--panel-edge); border-radius: 10px; padding: 7px 10px; cursor: pointer; }
+  .shop-pick > label { display: flex; align-items: flex-start; gap: 6px; flex: 1; cursor: pointer; }
+  .shop-pick.on { border-color: var(--gold-dim); }
+  .shop-pick input { margin-top: 3px; }
+  .shop-pick .sub { display: block; }
+  .shop-extra { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+  .shop-chip { background: var(--input-bg); border: 1px solid var(--panel-edge); border-radius: 14px; padding: 2px 4px 2px 10px; }
+  .shop-tiles { display: flex; flex-wrap: wrap; gap: 10px; margin: 6px 0 10px; }
+  .shop-tile { flex: 1 1 140px; background: var(--input-bg); border: 1px solid var(--panel-edge); border-radius: 10px; padding: 6px 12px; }
+  .shop-tile b { display: block; font-size: 1.2rem; color: var(--gold); }
+  .shop-table tr.ticked td { opacity: .55; }
+  .shop-table tr.ticked td b { text-decoration: line-through; }
+  .shop-table tr.shop-covered td { opacity: .7; }
+  .goal-shop { margin-left: 4px; }
   /* Calculator / Production log tabs */
   .tab-bar { display: flex; gap: 6px; margin: 14px 0; border-bottom: 2px solid var(--panel-edge); }
   .tab-btn {
@@ -920,6 +937,7 @@
     <button class="tab-btn" id="tabBtnBank" role="tab" data-tab="bank">🏦 My bank</button>
     <button class="tab-btn" id="tabBtnGear" role="tab" data-tab="gear">⚔ Best equipment</button>
     <button class="tab-btn" id="tabBtnGoals" role="tab" data-tab="goals">🎯 Goals</button>
+    <button class="tab-btn" id="tabBtnShop" role="tab" data-tab="shop">🛒 Shopping list</button>
     <button class="tab-btn" id="tabBtnFlip" role="tab" data-tab="flip">💹 Flipping</button>
     <button class="tab-btn" id="tabBtnAlerts" role="tab" data-tab="alerts">🔔 Alerts</button>
   </div>
@@ -2442,6 +2460,45 @@
     </table></div>
     <p class="footnote">Prices from the <a href="https://prices.runescape.wiki/" target="_blank" rel="noopener">RuneScape Wiki's real-time prices</a>;
       90-day prices from the wiki's GE guide prices. Offers can take a while to fill and prices move, so start small with anything new.</p>
+  </div>
+  </div>
+
+  <!-- ===================== SHOPPING LIST TAB ===================== -->
+  <div id="tabShop" hidden>
+  <p class="wiki-credit">Prices and icons: <a href="https://runescape.wiki/" target="_blank" rel="noopener">RuneScape Wiki</a> (<a href="https://creativecommons.org/licenses/by-nc-sa/3.0/" target="_blank" rel="noopener">CC BY-NC-SA 3.0</a>). Thank you, wiki editors!</p>
+  <div class="panel">
+    <h2>🛒 Shopping list</h2>
+    <p class="explain">Tick the 📒 Production log batches and 🎯 Goals routes you're about to do. Everything they need goes into one list,
+      what your bank already has is taken off (once for the whole list, so two batches can't both use the same bank items),
+      and the rest is priced at today's GE prices. Ingredients you make yourself, or ticked as bought in a batch, are left out.</p>
+    <h3 class="fl-h3">📒 Production log batches <button class="plain-btn" id="shopAllB">Tick all</button> <button class="plain-btn" id="shopNoB">Untick all</button></h3>
+    <div class="shop-picks" id="shopBatches"></div>
+    <h3 class="fl-h3">🎯 Goals routes</h3>
+    <div class="shop-picks" id="shopPlans"></div>
+    <h3 class="fl-h3">➕ Anything else</h3>
+    <div class="settings">
+      <input type="text" id="shopAddName" list="geNames" placeholder="Item name" style="width:220px" autocomplete="off" aria-label="Item">
+      <input type="text" id="shopAddQty" inputmode="numeric" placeholder="how many" style="width:100px" aria-label="How many">
+      <button class="small-btn" id="shopAdd">Add</button>
+    </div>
+    <div class="shop-extra" id="shopExtra"></div>
+  </div>
+  <div class="panel">
+    <h2>📋 What to buy</h2>
+    <div class="settings">
+      <label><input type="checkbox" id="shopUseBank"> Take off what's in my bank</label>
+      <label><input type="checkbox" id="shopShowDone"> Show items my bank covers</label>
+      <button class="small-btn" id="shopCopy">📋 Copy the list</button>
+      <button class="plain-btn" id="shopClearGot">Untick "bought"</button>
+      <span class="status" id="shopMsg"></span>
+    </div>
+    <div id="shopSum"></div>
+    <div class="table-wrap" id="shopTableWrap"><table class="shop-table"><thead><tr><th class="tick-cell" title="Tick when bought">✓</th><th>Item</th><th>Needed</th><th>In bank</th><th>To buy</th><th>GE each</th><th>Cost</th></tr></thead>
+      <tbody id="shopRows"></tbody></table></div>
+    <p class="status" id="shopEmpty"></p>
+    <p class="status muted" id="shopCovered"></p>
+    <p class="footnote">Saved in this browser (and in 💾 Save backup). Goals routes are saved as they were when you added them;
+      add the route again if your levels or prices have moved a lot. GE buy limits may mean big amounts take more than one 4-hour window.</p>
   </div>
   </div>
 
@@ -8253,6 +8310,8 @@
     document.getElementById("tabLog").hidden = name !== "log";
     document.getElementById("tabBank").hidden = name !== "bank";
     document.getElementById("tabGoals").hidden = name !== "goals";
+    document.getElementById("tabShop").hidden = name !== "shop";
+    if (name === "shop" && typeof renderShop === "function") renderShop();
     if (name === "goals" && typeof renderGoals === "function") renderGoals();
     document.getElementById("tabFlip").hidden = name !== "flip";
     document.getElementById("tabAlerts").hidden = name !== "alerts";
@@ -12467,7 +12526,8 @@
     return '<div class="goal-card' + (goalSet.route === kind ? ' goal-chosen' : '') + '" data-route="' + kind + '">' +
       '<h3>' + title + ' <span class="goal-why">' + (kind === "fast" ? 'the most XP an hour' : 'costs the least per XP, skipping methods that are much slower than the fastest') + '</span></h3>' +
       '<div class="goal-total"><b>' + hoursText(r.hours) + '</b> · ' + goalGpText(r.gp) + ' gp' +
-        (r.gp < 0 ? ' <span class="muted">cost</span>' : ' <span class="muted">profit</span>') + '</div>' +
+        (r.gp < 0 ? ' <span class="muted">cost</span>' : ' <span class="muted">profit</span>') +
+        ' <button class="plain-btn goal-shop" data-gshop="' + kind + '" title="Adds everything this route needs to the 🛒 Shopping list">🛒 Add to shopping list</button></div>' +
       (r.gaps.length ? '<p class="status warn">Nothing here trains ' + esc(skill) + ' at level ' + r.gaps.map(g => g[0] + (g[1] > g[0] + 1 ? '–' + (g[1] - 1) : '')).join(', ') +
         ': that XP isn\'t counted.</p>' : '') +
       '<ol class="goal-steps">' + r.steps.map((s, i) => {
@@ -13447,9 +13507,237 @@
   if (window.flStartTab === "ptrack") showTab("ptrack");
 </script>
 <script>
+  // --- 🛒 Shopping list ---
+  // Tick the 📒 Production log batches and 🎯 Goals routes you're about to do: this adds up every
+  // ingredient they need into one list, takes off what your scanned bank already has (once, for the
+  // whole list, so two batches can't both count the same bank items), and prices the rest at today's
+  // GE prices. Ingredients you made yourself or ticked "Bought" in a batch are left out.
+  // Goals routes are saved here with 🛒 Add to shopping list on a route card (a copy of what the route
+  // needs at the time). You can also add any item by hand. Settings: localStorage rs3profit-shop.
+  const SHOP_KEY = "rs3profit-shop";
+  let shopSet = { off: {}, on: {}, plans: [], extra: [], got: {}, useBank: true, showDone: false };
+  try { Object.assign(shopSet, JSON.parse(localStorage.getItem(SHOP_KEY)) || {}); } catch (e) {}
+  const shopSave = () => { try { localStorage.setItem(SHOP_KEY, JSON.stringify(shopSet)); } catch (e) {} };
+  const shopEl = id => document.getElementById(id);
+  const shopKey = n => String(n || "").trim().toLowerCase();
+  let shopRows = [];
+
+  // How many of something your bank has ("Prayer potion (doses)" counts doses in any size)
+  function shopHave(name) {
+    if (!bank || !bank.items) return 0;
+    const base = String(name).match(/^(.*) \((?:doses|any dose)\)$/);
+    let n = 0;
+    Object.entries(bank.items).forEach(([k, q]) => {
+      if (base) { const d = doseOf(k); if (d && d.base.toLowerCase() === base[1].toLowerCase()) n += q * d.n; }
+      else if (k.toLowerCase() === String(name).toLowerCase()) n += q;
+    });
+    return n;
+  }
+  function shopPrice(name) {
+    let p = price(name);
+    if (isNaN(p) && typeof goalBuy === "function") p = goalBuy({ name, wiki: NaN });
+    if (isNaN(p)) { const base = String(name).match(/^(.*) \((?:doses|any dose)\)$/); if (base) { const four = price(base[1] + " (4)"); if (!isNaN(four)) p = four / 4; } }
+    return p;
+  }
+
+  // A batch counts unless it's done; new batches are in the list unless you untick them
+  const shopBatchOn = b => !b.done && (shopSet.on[b.id] || !shopSet.off[b.id]);
+  // What a batch still needs from outside: every ingredient line, less what you make yourself, less lines ticked "Bought"
+  function shopBatchNeeds(b) {
+    const out = {};
+    (b.buys || []).forEach(x => {
+      if (!x.name || x.check) return;
+      const made = Number(x.made) || 0;
+      const need = Number(x.need) || ((Number(x.qty) || 0) + (Number(x.owned) || 0) + made);
+      const n = need - made;
+      if (n > 0) out[x.name] = (out[x.name] || 0) + n;
+    });
+    return out;
+  }
+
+  // Everything a 🎯 Goals route needs (the same amounts 📒 Start batch would use for each step)
+  function shopRouteNeeds(r) {
+    const out = {};
+    const add = (name, n) => { if (name && n > 0) out[name] = (out[name] || 0) + Math.ceil(n); };
+    r.steps.forEach(s => {
+      const L = s.m.log;
+      if (!L) return;
+      if (L.mmg) { L.ins.forEach(x => add(x.name, x.qty * s.hours)); return; }
+      const units = Math.max(1, Math.ceil(s.count || 0));
+      if (L.mats) L.mats.forEach(x => add(x.name, x.count * units));
+      else if (typeof batchIngredients === "function") {
+        try { Object.entries(batchIngredients(L.item, Math.max(1, Math.round(units * (L.per || 1))), false)).forEach(([n, q]) => add(n, q)); } catch (e) {}
+      }
+    });
+    return out;
+  }
+  // 🛒 Add to shopping list on a Goals route card
+  function shopAddRoute(kind) {
+    const r = goalShown && goalShown[kind];
+    if (!r || !r.steps.length) return false;
+    const skill = goalShown.skill, from = goalLevelOf(goalShown.startXp), to = goalShown.toXp >= goalXpFor(120) ? 120 : goalLevelOf(goalShown.toXp);
+    shopSet.plans.unshift({ id: Date.now(), on: true, skill, kind, from, to, hours: r.hours, gp: r.gp, added: today(),
+      methods: r.steps.map(s => s.m.name), items: shopRouteNeeds(r) });
+    shopSave();
+    return true;
+  }
+
+  // The combined list: { name, need, have, buy, each, cost, from: [labels] }
+  function shopBuild() {
+    const rows = {};
+    const add = (name, n, from) => {
+      if (!(n > 0)) return;
+      const k = shopKey(name);
+      const r = rows[k] = rows[k] || { name: String(name).trim(), need: 0, from: [] };
+      r.need += n;
+      if (!r.from.includes(from)) r.from.push(from);
+    };
+    batches.filter(shopBatchOn).forEach(b => Object.entries(shopBatchNeeds(b)).forEach(([n, q]) => add(n, q, "📒 " + gp(b.qty) + " × " + b.item)));
+    shopSet.plans.filter(p => p.on).forEach(p => Object.entries(p.items).forEach(([n, q]) => add(n, q, "🎯 " + p.skill + " " + p.from + "→" + p.to)));
+    shopSet.extra.forEach(x => add(x.name, Number(x.qty) || 0, "added by you"));
+    return Object.values(rows).map(r => {
+      r.have = shopSet.useBank ? shopHave(r.name) : 0;
+      r.buy = Math.max(0, Math.ceil(r.need - r.have));
+      r.each = shopPrice(r.name);
+      r.cost = r.buy * r.each;
+      r.got = !!shopSet.got[shopKey(r.name)];
+      return r;
+    }).sort((a, b) => (a.got - b.got) || ((b.buy > 0) - (a.buy > 0)) || ((isNaN(b.cost) ? -1 : b.cost) - (isNaN(a.cost) ? -1 : a.cost)) || a.name.localeCompare(b.name));
+  }
+
+  function renderShop() {
+    const tab = shopEl("tabShop");
+    if (!tab || tab.hidden) return;
+    if (typeof loadGeNames === "function") loadGeNames();
+    // What goes in: batches and Goals routes
+    const open = batches.filter(b => !b.done);
+    shopEl("shopBatches").innerHTML = open.length ? open.map(b => {
+      const n = Object.keys(shopBatchNeeds(b)).length;
+      return '<label class="shop-pick' + (shopBatchOn(b) ? ' on' : '') + '"><input type="checkbox" data-shop-b="' + b.id + '"' + (shopBatchOn(b) ? ' checked' : '') + '> ' +
+        itemIcon(b.item) + '<span><b>' + gp(b.qty) + ' × ' + esc(b.item) + '</b><span class="sub">' + (b.started ? 'started ' + esc(b.started) + ' · ' : '') +
+        (n ? n + ' ingredient' + (n === 1 ? '' : 's') + ' still to get' : 'nothing left to buy') + '</span></span></label>';
+    }).join('') : '<p class="status">No open batches. Start one from a table, or with 📒 Start batch on the 🎯 Goals tab.</p>';
+    shopEl("shopPlans").innerHTML = shopSet.plans.length ? shopSet.plans.map((p, i) => {
+      const n = Object.keys(p.items).length;
+      return '<div class="shop-pick' + (p.on ? ' on' : '') + '"><label><input type="checkbox" data-shop-p="' + i + '"' + (p.on ? ' checked' : '') + '> ' +
+        '<img class="item-icon" alt="" src="https://runescape.wiki/images/' + esc(p.skill) + '-icon.png"><span><b>' + esc(p.skill) + ' ' + p.from + ' → ' + p.to + '</b> ' +
+        '<span class="muted">(' + (p.kind === "fast" ? "⚡ fastest" : "💰 cheapest") + ')</span><span class="sub">' + esc(p.methods.slice(0, 3).join(", ") + (p.methods.length > 3 ? "…" : "")) +
+        ' · ' + hoursText(p.hours) + ' · ' + (n ? n + ' ingredient' + (n === 1 ? '' : 's') : 'nothing to buy') + ' · added ' + esc(p.added) + '</span></span></label>' +
+        '<button class="plain-btn" data-shop-pdel="' + i + '" title="Take this route off the list">✕</button></div>';
+    }).join('') : '<p class="status">No Goals routes yet. On the 🎯 Goals tab, press 🛒 Add to shopping list on the ⚡ Fastest or 💰 Cheapest route.</p>';
+    shopEl("shopExtra").innerHTML = shopSet.extra.map((x, i) => '<span class="shop-chip">' + itemIcon(x.name) + gp(x.qty) + ' × ' + esc(x.name) +
+      ' <button class="plain-btn" data-shop-xdel="' + i + '" title="Remove">✕</button></span>').join('');
+    shopEl("shopUseBank").checked = shopSet.useBank;
+    shopEl("shopShowDone").checked = shopSet.showDone;
+
+    // The list
+    const all = shopBuild();
+    shopRows = all;
+    const need = all.filter(r => r.buy > 0 && !r.got), covered = all.filter(r => r.buy === 0), gotRows = all.filter(r => r.got && r.buy > 0);
+    const cost = need.reduce((t, r) => t + (isNaN(r.cost) ? 0 : r.cost), 0);
+    const saved = all.reduce((t, r) => t + (isNaN(r.each) ? 0 : Math.min(r.need, r.have) * r.each), 0);
+    const noPrice = need.filter(r => isNaN(r.each)).length;
+    shopEl("shopSum").innerHTML = !all.length ? '' :
+      '<div class="shop-tiles">' +
+        '<div class="shop-tile"><span class="sub">To buy</span><b>' + need.length + ' item' + (need.length === 1 ? '' : 's') + '</b></div>' +
+        '<div class="shop-tile"><span class="sub">Cost at GE prices</span><b>' + shortGp(cost) + ' gp</b></div>' +
+        (shopSet.useBank && bank ? '<div class="shop-tile"><span class="sub">Your bank covers</span><b>' + shortGp(saved) + ' gp</b></div>' : '') +
+        (gotRows.length ? '<div class="shop-tile"><span class="sub">Ticked as bought</span><b>' + gotRows.length + '</b></div>' : '') +
+      '</div>' +
+      (noPrice ? '<p class="status warn">' + noPrice + ' item' + (noPrice === 1 ? ' has' : 's have') + ' no GE price, so ' + (noPrice === 1 ? 'it isn\'t' : 'they aren\'t') + ' in the cost.</p>' : '') +
+      (shopSet.useBank && !bank ? '<p class="status">No bank count here yet, so nothing is taken off. Bring one in on the 🏦 My bank tab.</p>' : '') +
+      (shopSet.useBank && bank && bank.saved ? '<p class="status">Bank count from ' + esc(new Date(bank.saved).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })) + '.</p>' : '');
+    const shown = all.filter(r => shopSet.showDone || (r.buy > 0));
+    shopEl("shopRows").innerHTML = shown.map(r => {
+      const i = all.indexOf(r);
+      return '<tr class="' + (r.got ? 'ticked' : '') + (r.buy === 0 ? ' shop-covered' : '') + '">' +
+        '<td class="tick-cell">' + (r.buy > 0 ? '<input type="checkbox" data-shop-got="' + i + '" title="Bought it"' + (r.got ? ' checked' : '') + '>' : '✓') + '</td>' +
+        '<td style="white-space:normal;min-width:160px">' + itemIcon(r.name) + '<b>' + esc(r.name) + '</b><span class="sub">for ' + esc(r.from.join(" · ")) + '</span></td>' +
+        '<td>' + gp(Math.ceil(r.need)) + '</td>' +
+        '<td>' + (shopSet.useBank ? (r.have ? gp(Math.min(r.have, Math.ceil(r.need))) + (r.have > r.need ? '<span class="sub">of ' + gp(r.have) + '</span>' : '') : '–') : '<span class="muted">off</span>') + '</td>' +
+        '<td><b>' + (r.buy ? gp(r.buy) : '<span class="profit-pos">0</span>') + '</b></td>' +
+        '<td>' + (isNaN(r.each) ? '–' : gp(r.each)) + '</td>' +
+        '<td>' + (r.buy ? (isNaN(r.cost) ? '–' : gp(Math.round(r.cost))) : '') + '</td></tr>';
+    }).join('');
+    shopEl("shopTableWrap").hidden = !shown.length;
+    shopEl("shopEmpty").innerHTML = !all.length ? 'Tick some batches or Goals routes above (or add an item) to make a list.'
+      : !shown.length ? '✓ Your bank covers everything on this list.' : '';
+    shopEl("shopCovered").textContent = covered.length ? covered.length + ' item' + (covered.length === 1 ? '' : 's') + ' fully covered by your bank' + (shopSet.showDone ? '' : ' (hidden)') : '';
+    const tabBtn = shopEl("tabBtnShop");
+    if (tabBtn) tabBtn.title = need.length ? need.length + " things to buy" : "";
+  }
+
+  function shopCopyText() {
+    const rows = shopRows.filter(r => r.buy > 0 && !r.got);
+    return rows.map(r => gp(r.buy) + " × " + r.name + (isNaN(r.each) ? "" : " (≈ " + gp(r.each) + " gp each)")).join("\n") +
+      (rows.length ? "\nTotal ≈ " + gp(Math.round(rows.reduce((t, r) => t + (isNaN(r.cost) ? 0 : r.cost), 0))) + " gp" : "");
+  }
+
+  function setupShop() {
+    const tab = shopEl("tabShop");
+    if (!tab) return;
+    tab.addEventListener("change", e => {
+      const t = e.target;
+      if (t.dataset.shopB) { const id = t.dataset.shopB; if (t.checked) { delete shopSet.off[id]; shopSet.on[id] = true; } else { shopSet.off[id] = true; delete shopSet.on[id]; } }
+      else if (t.dataset.shopP) shopSet.plans[Number(t.dataset.shopP)].on = t.checked;
+      else if (t.dataset.shopGot) { const r = shopRows[Number(t.dataset.shopGot)]; if (r) { if (t.checked) shopSet.got[shopKey(r.name)] = true; else delete shopSet.got[shopKey(r.name)]; } }
+      else if (t.id === "shopUseBank") shopSet.useBank = t.checked;
+      else if (t.id === "shopShowDone") shopSet.showDone = t.checked;
+      else return;
+      shopSave(); renderShop();
+    });
+    tab.addEventListener("click", e => {
+      const t = e.target.closest("button");
+      if (!t) return;
+      if (t.dataset.shopPdel) { shopSet.plans.splice(Number(t.dataset.shopPdel), 1); }
+      else if (t.dataset.shopXdel) { shopSet.extra.splice(Number(t.dataset.shopXdel), 1); }
+      else if (t.id === "shopAllB" || t.id === "shopNoB") {
+        const on = t.id === "shopAllB";
+        batches.filter(b => !b.done).forEach(b => { if (on) { delete shopSet.off[b.id]; shopSet.on[b.id] = true; } else { shopSet.off[b.id] = true; delete shopSet.on[b.id]; } });
+      }
+      else if (t.id === "shopAdd") {
+        const name = shopEl("shopAddName").value.trim(), qty = parseGpAmount(shopEl("shopAddQty").value);
+        if (!name || !(qty > 0)) { shopEl("shopMsg").textContent = "Type an item name and how many."; return; }
+        const same = shopSet.extra.find(x => shopKey(x.name) === shopKey(name));
+        if (same) same.qty += qty; else shopSet.extra.push({ name: (priceEntry(name) && Object.keys(prices).find(k => shopKey(k) === shopKey(name))) || name, qty });
+        shopEl("shopAddName").value = ""; shopEl("shopAddQty").value = ""; shopEl("shopMsg").textContent = "";
+      }
+      else if (t.id === "shopClearGot") { shopSet.got = {}; }
+      else if (t.id === "shopCopy") {
+        const text = shopCopyText();
+        (async () => {
+          let ok = false;
+          try { await navigator.clipboard.writeText(text); ok = true; } catch (err) {}
+          shopEl("shopMsg").textContent = ok ? "✓ Copied the list." : "Couldn't copy here, sorry.";
+        })();
+        return;
+      }
+      else return;
+      shopSave(); renderShop();
+    });
+    // 🛒 Add to shopping list buttons on the Goals route cards (caught before the card's own click picks the route)
+    const goalsTab = shopEl("tabGoals");
+    if (goalsTab) goalsTab.addEventListener("click", e => {
+      const b = e.target.closest("[data-gshop]");
+      if (!b) return;
+      e.stopPropagation(); e.preventDefault();
+      if (shopAddRoute(b.dataset.gshop)) {
+        b.textContent = "✓ Added"; b.disabled = true;
+        const note = document.createElement("span");
+        note.className = "status ok";
+        note.innerHTML = ' <a href="#">Open the shopping list</a>';
+        note.querySelector("a").addEventListener("click", ev => { ev.preventDefault(); ev.stopPropagation(); showTab("shop"); window.scrollTo(0, 0); });
+        b.after(note);
+      }
+    }, true);
+  }
+  setupShop();
+  if (window.flStartTab === "shop" && typeof showTab === "function") showTab("shop");
+</script>
+<script>
 // Phone/iPad layout: which tables turn into cards, and each cell's label (its column heading)
 (function () {
-  var phone = ["wcRows", "farmRows", "huntRows", "arcRows", "biRows", "watchRows", "makeRows", "gearRows"];
+  var phone = ["wcRows", "farmRows", "huntRows", "arcRows", "biRows", "watchRows", "makeRows", "gearRows", "shopRows"];
   var tablet = ["wcRows", "farmRows", "huntRows", "arcRows", "makeRows"];
   function label(table) {
     var heads = table.tHead ? [].map.call(table.tHead.rows[0].cells, function (c) { return c.textContent.trim(); }) : [];
