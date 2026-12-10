@@ -305,6 +305,13 @@
 <div class="panel" id="itemsPanel" style="display:none">
   <div class="row" style="justify-content:space-between; margin-bottom:6px">
     <h2 style="margin:0">Items <span class="muted" style="font-size:.8rem">— check the names, ✏ to fix one</span></h2>
+    <label class="muted" style="font-size:.85rem">Show
+      <select id="itemShow">
+        <option value="all">All items</option>
+        <option value="computer">🤖 Named by the computer</option>
+        <option value="mine">✋ Named by me</option>
+      </select>
+    </label>
     <label class="muted" style="font-size:.85rem">Sort by
       <select id="itemSort">
         <option value="total">Total value</option>
@@ -1919,7 +1926,7 @@
       const m = identifyHow(s);
       if (!m.name) return true;
       if (!isSkipped(m.name) && s.where === "bank" && !counted.bank[m.name])
-        counted.bank[m.name] = { name: m.name, qty: s.qty === null ? 1 : s.qty, icon: s.icon, d: m.d, slot: s };
+        counted.bank[m.name] = { name: m.name, qty: s.qty === null ? 1 : s.qty, icon: s.icon, d: m.d, slot: s, ...howFlags(s) };
       return false;
     });
     tallyPack();
@@ -1972,10 +1979,10 @@
     const close = scored.filter(x => x.d < MATCH);
     if (close.length) {
       const names = new Set(close.map(x => x.c.name));
-      if (names.size === 1) return { name: close[0].c.name, d: Math.min(...close.map(x => x.d)), auto: close.every(x => x.c.auto) };
+      if (names.size === 1) return { name: close[0].c.name, d: Math.min(...close.map(x => x.d)), auto: close.every(x => x.c.auto), byPic: close.every(x => x.c.auto || x.c.byPic) };
       // Several items share this picture: pick the one whose neighbour matches
       close.sort((a, b) => printDistance(a.c.left, slot.left) - printDistance(b.c.left, slot.left));
-      return { name: close[0].c.name, d: close[0].d, auto: !!close[0].c.auto };
+      return { name: close[0].c.name, d: close[0].d, auto: !!close[0].c.auto, byPic: !!close[0].c.byPic };
     }
     const sharedName = Shared.match(slot);
     if (sharedName) return sharedName;
@@ -1992,7 +1999,7 @@
         best = x;
       } else if (x.c.name !== best.c.name && (!second || x.d < second.d)) second = x;
     }
-    if (best && best.d < CLOSE && (!second || second.d > best.d * 2)) return { name: best.c.name, d: best.d, auto: !!best.c.auto };
+    if (best && best.d < CLOSE && (!second || second.d > best.d * 2)) return { name: best.c.name, d: best.d, auto: !!best.c.auto, byPic: !!best.c.byPic };
     return { name: null, d: Infinity };
   }
 
@@ -2326,7 +2333,7 @@
     autoNamedLast += n;
     return n;
   }
-  function howFlags(s) { const h = identifyHow(s); return { shared: !!h.shared, auto: !!h.auto }; }
+  function howFlags(s) { const h = identifyHow(s); return { shared: !!h.shared, auto: !!h.auto, byPic: !!h.byPic }; }
 
   let starterPics = null, picNamedLast = 0;
   const scaledCats = {}, drawMode = {};
@@ -2381,8 +2388,8 @@
       if (!m.name || m.ratio < 1.3 || taken.has(m.name)) continue;
       if (s.where === "bank" && counted.bank[m.name]) continue;
       taken.add(m.name);
-      catalogue.unshift({ name: m.name, print: s.print, left: s.left, pic: slotPicture(s), fp: FP_VERSION, ...(m.ratio < 2 ? { auto: true } : {}) });
-      if (s.where === "bank" && !isSkipped(m.name)) counted.bank[m.name] = { name: m.name, qty: s.qty === null ? 1 : s.qty, icon: s.icon, slot: s, auto: m.ratio < 2 };
+      catalogue.unshift({ name: m.name, print: s.print, left: s.left, pic: slotPicture(s), fp: FP_VERSION, byPic: true, ...(m.ratio < 2 ? { auto: true } : {}) });
+      if (s.where === "bank" && !isSkipped(m.name)) counted.bank[m.name] = { name: m.name, qty: s.qty === null ? 1 : s.qty, icon: s.icon, slot: s, auto: m.ratio < 2, byPic: true };
       n++;
     }
     if (!n) return 0;
@@ -2403,7 +2410,7 @@
       m.qty += qty;
       m[where] += qty;
       if (icon && !m.icon) m.icon = icon;
-      if (src && src.slot && !m.slot) { m.slot = src.slot; m.shared = src.shared; m.auto = src.auto; }
+      if (src && src.slot && !m.slot) { m.slot = src.slot; m.shared = src.shared; m.auto = src.auto; m.byPic = src.byPic; }
     };
     for (const where of ["bank", "pack", "worn"]) Object.values(counted[where]).forEach(it => add(it.name, it.qty, where, it.icon, it));
     Object.entries(metal).forEach(([name, qty]) => { if (qty > 0) add(name, qty, "metal", null); });
@@ -2590,6 +2597,9 @@
   // --- The item table, in the order you picked ---
   // (Your choice is remembered for next time.)
   const sortBox = document.getElementById("itemSort");
+  { const sb = document.getElementById("itemShow");
+    try { const v = localStorage.getItem("bankvaluer-show"); if (v) sb.value = v; } catch (e) {}
+    sb.addEventListener("change", () => { try { localStorage.setItem("bankvaluer-show", sb.value); } catch (e) {} renderItemRows(); }); }
   try { const saved = localStorage.getItem("bankvaluer-sort"); if (saved) sortBox.value = saved; } catch (e) {}
   const SORTS = {
     total: (a, b) => b.total - a.total,
@@ -2601,7 +2611,15 @@
     const rows = document.getElementById("itemRows");
     rows.innerHTML = "";
     if (!current) return;
-    const sorted = current.items.slice().sort(SORTS[sortBox.value] || SORTS.total);
+    const byComputer = it => !!(it.slot && (it.auto || it.shared || it.byPic));
+    const nComp = current.items.filter(byComputer).length;
+    const showBox = document.getElementById("itemShow");
+    showBox.options[1].textContent = "🤖 Named by the computer (" + nComp + ")";
+    showBox.options[2].textContent = "✋ Named by me (" + (current.items.length - nComp) + ")";
+    const show = showBox.value;
+    const sorted = current.items.filter(it => show === "computer" ? byComputer(it) : show === "mine" ? !byComputer(it) : true)
+      .sort(SORTS[sortBox.value] || SORTS.total);
+    if (!sorted.length && show !== "all") rows.innerHTML = '<tr><td colspan="5" class="muted">' + (show === "computer" ? "Nothing named by the computer in this count — every name is one you gave." : "No items you named yourself in this count.") + '</td></tr>';
     // Underline the column it's sorted by
     document.querySelectorAll("#itemsPanel th.sortable").forEach(th =>
       th.style.textDecoration = th.dataset.sort === sortBox.value ? "underline" : "");
@@ -2619,10 +2637,10 @@
         '<td class="name"></td><td>' + gp(it.qty) + '</td>' +
         '<td>' + (it.each === null ? '<span class="muted">not on GE</span>' : gp(it.each)) + '</td>' +
         '<td>' + (it.each === null ? '–' : shortGp(it.total)) + '</td>');
-      tr.querySelector(".name").textContent = (it.auto ? "🤖 " : it.shared ? "🌐 " : "") + it.name;
+      tr.querySelector(".name").textContent = (it.auto ? "🤖 " : it.shared ? "🌐 " : it.byPic ? "📐 " : "") + it.name;
       if (it.slot) {
         const fix = document.createElement("button");
-        fix.className = "plain-btn"; fix.textContent = "✏"; fix.title = "Wrong item? Fix its name" + (it.auto ? " (🤖 = named by picture, not checked yet)" : it.shared ? " (🌐 = named by other players)" : "");
+        fix.className = "plain-btn"; fix.textContent = "✏"; fix.title = "Wrong item? Fix its name" + (it.auto ? " (🤖 = named by picture, not checked yet)" : it.shared ? " (🌐 = named by other players)" : it.byPic ? " (📐 = matched by picture at your screen size)" : "");
         fix.style.cssText = "padding:0 6px;margin-left:6px;font-size:.75rem";
         const td = tr.querySelector(".name");
         fix.addEventListener("click", () => startFix(td, it));
