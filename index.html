@@ -909,6 +909,38 @@
     position: absolute; top: 6px; right: 6px; width: 28px; height: 28px;
     background: none; border: none; color: var(--muted); font-size: 16px; cursor: pointer;
   }
+
+/* Profit tracker: why a batch differs from its plan */
+.pt-why{font-size:12px;color:var(--muted,#a9a9a9);margin:4px 0 2px;line-height:1.35}
+
+/* ---- Phone layout pass (Dec 10 2026) ---- */
+.price-fold-btn { display: none; }
+@media (max-width: 600px) {
+  body { padding: 10px 8px 28px; }
+  .page { width: 100%; }
+  .panel { padding-left: 12px !important; padding-right: 12px !important; }
+  h1 { font-size: 1.6rem; }
+  h1 .rs-ico:last-child, h1 img:last-child:not(:first-child) { display: none; }
+  /* Tabs: one row, scrolls sideways, pinned to the top */
+  .tab-bar {
+    display: flex !important; flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain;
+    position: sticky; top: 0; z-index: 50; margin: 10px -8px 12px; padding: 8px 8px 0;
+    background: var(--bg); box-shadow: 0 6px 10px -6px rgba(0,0,0,.8);
+    scrollbar-width: none; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; scroll-padding-inline: 8px;
+  }
+  .tab-bar::-webkit-scrollbar { display: none; }
+  .tab-bar > .tab-btn { flex: 0 0 auto; padding: 9px 12px; font-size: .88rem; white-space: nowrap; scroll-snap-align: start; min-height: 40px; }
+  .tab-bar > .tab-btn:last-child:nth-child(odd) { grid-column: auto; }
+  /* Price settings: one line until opened */
+  .price-fold-btn { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px;
+    background: var(--input-bg); border: 1px solid var(--panel-edge); border-radius: 8px; color: var(--gold);
+    font: inherit; font-size: .88rem; padding: 8px 10px; text-align: left; cursor: pointer; }
+  .price-fold-btn small { color: var(--muted); font-size: .78rem; }
+  .price-panel.folded > :not(.price-bar):not(.price-fold-btn):not(.hidden-note) { display: none !important; }
+  /* Nothing may push the page sideways */
+  select, input[type="text"], input[type="search"] { max-width: 100%; }
+  [id^="tab"] select { max-width: 100%; }
+}
 </style>
 </head>
 
@@ -8539,6 +8571,7 @@
     b.sales.forEach(x => { if (!x.item) x.item = b.item; });
   });
   function saveBatches() {
+    batches.forEach(b => { if (b.planned && !(Number(b.planned.qty) > 0)) b.planned.qty = planQty(b); });
     stampEdits();
     try { localStorage.setItem("rs3profit-batches", JSON.stringify(batches)); } catch (e) {}
     scheduleFolderSave();
@@ -9033,10 +9066,13 @@
         '<div><span>Planner: profit</span><b>' + profit(b.planned.profit) + ' gp</b></div>' +
         (b.planned.seconds ? '<div><span>Planner: profit per hour (~' + duration(b.planned.seconds) + ')</span><b>' +
           profit(b.planned.profit * 3600 / b.planned.seconds) + ' gp</b></div>' : '') +
-        ((b.done || s.left === 0) && s.sold ? '<div class="plan-profit"><span>🎯 You made ' + profit(actualProfit) + ' gp vs the planner\'s ' +
-          profit(plannedForLog(b)) + ' (bank items free)</span><b>' + pctOf(actualProfit, plannedForLog(b)) + '</b></div>' : '') +
-        (batchSeconds(b) > 0 && b.planned.seconds ? '<div><span>⏱ Took ' + duration(batchSeconds(b)) + ' vs ~' + duration(b.planned.seconds) + ' planned</span><b>' +
-          pctOf(batchSeconds(b), b.planned.seconds) + ' of the time</b></div>' : '') +
+        ((b.done || s.left === 0) && s.sold ? (planChanged(b)
+          ? '<div><span>🔀 Mostly sold as something else, so it isn\'t compared with the plan</span><b>–</b></div>'
+          : '<div class="plan-profit"><span>🎯 You made ' + profit(actualProfit) + ' gp vs the planner\'s ' +
+          profit(plannedForLog(b)) + ' (bank items free' + (planTaxFix(b) ? ', after GE tax' : '') + ')</span><b>' + pctOf(actualProfit, plannedForLog(b)) + '</b></div>' +
+          (planWhyText(b) ? '<div><span class="status">' + esc(planWhyText(b)) + '</span><b></b></div>' : '')) : '') +
+        (batchSeconds(b) > 0 && b.planned.seconds ? '<div><span>⏱ Took ' + duration(batchSeconds(b)) + ' vs ~' + duration(plannedSecs(b)) + ' planned</span><b>' +
+          pctOf(batchSeconds(b), plannedSecs(b)) + ' of the time</b></div>' : '') +
       '</div>' : '') +
       (missing.length ? '<p class="status">No GE price yet for: ' + esc([...new Set(missing)].join(", ")) + ' — left out above. ' +
         '<button class="plain-btn" data-act="lookUp" data-b="' + b.id + '">📈 Look them up</button>' + '</p>' : '') +
@@ -9181,14 +9217,65 @@
 
   // --- 🎯 How good are the estimates? ---
   // What a table said a batch would make, with bank items free (the log counts them as free too)
-  function plannedForLog(b) { return b.planned ? b.planned.profit + (b.planned.bankValue || 0) : NaN; }
+  // How many the plan was made for. Changing a batch's amount after starting it used to
+  // leave the plan at the old amount (Starbloom robe tops: planned 2, made 5 → "303%").
+  // New plans remember it (planned.qty); older ones read it from the note ("make 2 × …").
+  function planQty(b) {
+    if (!b.planned) return NaN;
+    if (Number(b.planned.qty) > 0) return Number(b.planned.qty);
+    const m = String(b.notes || "").match(/make ([\d,]+) ×/);
+    return m ? Number(m[1].replace(/,/g, "")) || b.qty : b.qty;
+  }
+  function planScale(b) { const q = planQty(b); return q > 0 && b.qty > 0 ? b.qty / q : 1; }
+  // Plans saved before 25 Nov 2026 counted sales before the 2% GE tax; what you
+  // record as "got" is after it, so the tax is taken off those old plans
+  function planTaxFix(b) { return b.planned && String(b.planned.at) < "2026-11-25" && taxOn() ? 0.02 * (Number(b.planned.money) || 0) : 0; }
+  function plannedSecs(b) { return b.planned && b.planned.seconds ? b.planned.seconds * planScale(b) : 0; }
+  function plannedForLog(b) { return b.planned ? (b.planned.profit + (b.planned.bankValue || 0) - planTaxFix(b)) * planScale(b) : NaN; }
+  // "Plan changed": most of the money came from selling something other than what the
+  // batch made (e.g. Super warmaster's planned, but the super potions and flasks were
+  // sold instead). Doses and flasks of the same potion count as the same thing.
+  function baseItem(n) {
+    return String(n || "").toLowerCase().replace(/\s*\(\d\)$/, "").replace(/ flask$/, "").replace(/ \(unf\)$/, "").trim();
+  }
+  function planChanged(b) {
+    const base = baseItem(b.item);
+    let all = 0, other = 0;
+    (b.sales || []).forEach(x => { const g = Number(x.got) || 0; all += g; if (baseItem(x.item || b.item) !== base) other += g; });
+    return all > 0 && other / all > 0.25;
+  }
+  // Why real profit differs from the plan: what the sales and the ingredients came to,
+  // next to what the plan expected (scaled, sales after tax)
+  function planWhy(b) {
+    if (!b.planned) return null;
+    const s = batchSums(b), k = planScale(b);
+    const base = baseItem(b.item);
+    const gotSame = (b.sales || []).reduce((t, x) => t + (baseItem(x.item || b.item) === base ? Number(x.got) || 0 : 0), 0);
+    const planMoney = (Number(b.planned.money) || 0) * k * (taxOn() ? 0.98 : 1);
+    const planSpend = (Number(b.planned.spend) || 0) * k;
+    return { sale: planMoney > 0 && gotSame > 0 ? gotSame / planMoney : NaN,
+             cost: planSpend > 0 ? s.spent / planSpend : NaN, scaled: Math.abs(k - 1) > 0.001, qty: planQty(b) };
+  }
+  function planWhyText(b) {
+    const w = planWhy(b);
+    if (!w) return "";
+    const pct = r => { const d = Math.round((r - 1) * 100); return Math.abs(d) <= 3 ? "about as planned" : (d > 0 ? d + "% more than planned" : -d + "% less than planned"); };
+    const bits = [];
+    if (!isNaN(w.sale)) bits.push("sales brought in " + pct(w.sale));
+    if (!isNaN(w.cost)) bits.push("ingredients cost " + pct(w.cost));
+    if (w.scaled) bits.push("plan was for " + gp(w.qty) + ", scaled to " + gp(b.qty));
+    let t = bits.length ? "Why: " + bits.join(" · ") : "";
+    if (!isNaN(w.sale) && (w.sale > 1.6 || w.sale < 0.5))
+      t += (t ? " · " : "") + "that's far from the plan, so check the sales typed in for this batch";
+    return t;
+  }
   function estimateRows() {
-    return batches.filter(b => b.planned && !isNaN(plannedForLog(b))).map(b => {
+    return batches.filter(b => b.planned && !isNaN(plannedForLog(b)) && !planChanged(b)).map(b => {
       const s = batchSums(b);
       const finished = b.done || (s.sold > 0 && s.left === 0);
       const secs = batchSeconds(b);
       return { b, finished, planned: plannedForLog(b), actual: s.profit,
-               secs, plannedSecs: b.planned.seconds || 0 };
+               secs, plannedSecs: plannedSecs(b) };
     }).filter(x => x.finished);
   }
   const pctOf = (a, b) => b > 0 ? Math.round(a / b * 100) + '%' : '–';
@@ -10087,7 +10174,7 @@
     b.notes = (b.notes || "").replace(/\s*Starts by: [^.]*\.$/, "");
     b.notes = (b.notes ? b.notes + " " : "") + note;
     if (b.planned) {
-      b.planned.spend = o.cost * b.qty; b.planned.profit = o.profit * b.qty;
+      b.planned.spend = o.cost * b.qty; b.planned.profit = o.profit * b.qty; b.planned.qty = b.qty;
       if (!isNaN(o.seconds)) b.planned.seconds = o.seconds * b.qty;
     }
   }
@@ -13686,6 +13773,7 @@
   const ptOpenKeys = new Set();   // method cards showing their batches
   const PT_NEAR = 0.15;           // within 15% of the plan = "holds up"
 
+  let ptChanged = [];             // batches mostly sold as something else (left out)
   function ptDay(b) { return b.completed || b.started || ""; }
   function ptMethodKey(b) {
     const as = b.planned && b.planned.soldAs && b.planned.soldAs !== "As made" ? b.planned.soldAs : "";
@@ -13697,6 +13785,7 @@
       return d.toISOString().slice(0, 10);
     })();
     const out = [];
+    ptChanged = [];
     batches.forEach(b => {
       if (!b.planned || isNaN(plannedForLog(b))) return;
       if (ptSet.skill && (b.skill || "") !== ptSet.skill) return;
@@ -13704,9 +13793,10 @@
       const s = batchSums(b);
       const finished = b.done || (s.sold > 0 && s.left === 0);
       if (!finished && !ptSet.open) return;
+      if (planChanged(b)) { ptChanged.push(b); return; }
       const secs = batchSeconds(b);
       out.push({ b, finished, planned: plannedForLog(b), actual: finished ? s.profit : s.ifSold,
-                 secs, plannedSecs: Number(b.planned.seconds) || 0 });
+                 secs, plannedSecs: plannedSecs(b) });
     });
     return out;
   }
@@ -13762,8 +13852,11 @@
 
     const rows = ptRows();
     const noPlan = batches.filter(b => !b.planned).length;
-    ptEl("ptNoPlan").textContent = noPlan ? noPlan + " batch" + (noPlan > 1 ? "es were" : " was") +
-      " added by hand, with no plan to compare, so " + (noPlan > 1 ? "they're" : "it's") + " not counted here." : "";
+    ptEl("ptNoPlan").innerHTML = (noPlan ? esc(noPlan + " batch" + (noPlan > 1 ? "es were" : " was") +
+      " added by hand, with no plan to compare, so " + (noPlan > 1 ? "they're" : "it's") + " not counted here.") : "") +
+      (ptChanged.length ? (noPlan ? "<br>" : "") + "🔀 " + ptChanged.length + " batch" + (ptChanged.length > 1 ? "es were" : " was") +
+        " mostly sold as something else (" + ptChanged.map(b => esc(b.item)).join(", ") + "), so " +
+        (ptChanged.length > 1 ? "they're" : "it's") + " left out: the plan was for a different sale." : "");
     if (!rows.length) {
       ptEl("ptTiles").innerHTML = "";
       ptEl("ptUntimed").innerHTML = "";
@@ -13812,6 +13905,7 @@
           '<span>gp an hour</span><b>' + ptGpHr(t.pHour) + '</b><b>' + ptGpHr(t.aHour) + '</b>' +
           '<span>Time</span><b>' + ptHours(t.pSecs) + '</b><b>' + (t.aSecs ? ptHours(t.aSecs) : '<span class="status">not timed</span>') + '</b>' +
         '</div>' +
+        (g.rs.length === 1 && g.rs[0].finished && planWhyText(b) ? '<div class="pt-why">' + esc(planWhyText(b)) + '</div>' : '') +
         (t.bothPlanned ? '<div class="pt-speed ' + ptSpeed(t.bothSecs, t.bothPlanned).cls + '">' + ptSpeed(t.bothSecs, t.bothPlanned).text + '</div>' : '') +
         '<button class="plain-btn pt-more" data-pt-more="' + esc(g.k) + '">' + (open ? '▾ Hide batches' : '▸ Show batches') + '</button>' +
         (open ? '<div class="pt-batches">' + g.rs.map(x => {
@@ -13820,6 +13914,7 @@
             '<div><b>' + gp(x.b.qty) + ' made</b> <span class="status">' + esc(x.b.started) + (x.b.completed && x.b.completed !== x.b.started ? ' → ' + esc(x.b.completed) : '') +
               (x.finished ? '' : ' · open') + '</span></div>' +
             '<div>' + profit(x.planned) + ' planned · ' + profit(x.actual) + ' real <span class="pt-' + bv.cls + '">(' + (isNaN(bv.r) ? bv.text : Math.round(bv.r * 100) + '%') + ')</span></div>' +
+            (x.finished && planWhyText(x.b) ? '<div class="pt-why">' + esc(planWhyText(x.b)) + '</div>' : '') +
             '<div class="pt-time">' + (x.plannedSecs ? ptHours(x.plannedSecs) + ' planned · ' : '') +
               (x.b.timerStart ? '<span class="status">timer running</span>' :
                 '<label>Took <input type="number" min="0" step="0.25" value="' + (x.secs ? Math.round(x.secs / 36) / 100 : '') + '" placeholder="?" data-pt-hours="' + x.b.id + '" style="width:70px"> hours</label>') +
@@ -13868,7 +13963,7 @@
       renderProfitTracker();
     } else if (el.dataset.ptPlan) {
       const b = batches.find(x => String(x.id) === el.dataset.ptPlan);
-      if (b && b.planned && b.planned.seconds) ptSetHours(b.id, b.planned.seconds);
+      if (b && b.planned && b.planned.seconds) ptSetHours(b.id, plannedSecs(b));
     } else if (el.dataset.ptLog) {
       const b = batches.find(x => String(x.id) === el.dataset.ptLog);
       if (!b) return;
@@ -14160,6 +14255,61 @@
     label(table);
     new MutationObserver(function () { label(table); }).observe(tb, { childList: true });
   });
+})();
+
+// Phone layout pass (Dec 10 2026): pinned sideways tab row, folding price settings
+(function () {
+  var phone = window.matchMedia("(max-width: 600px)");
+  var bar = document.querySelector(".tab-bar");
+  if (!bar) return;
+  // A fade on the right while more tabs are hidden that way
+  function edge() { bar.classList.toggle("more-right", bar.scrollLeft + bar.clientWidth < bar.scrollWidth - 4); }
+  bar.addEventListener("scroll", edge, { passive: true });
+  window.addEventListener("resize", edge);
+  // Picking a tab: keep it in view in the row, and start the tab at its top
+  function settle() {
+    var cur = bar.querySelector(".tab-btn.current");
+    if (!phone.matches || !cur) { edge(); return; }
+    bar.scrollTo({ left: Math.max(0, cur.offsetLeft - (bar.clientWidth - cur.offsetWidth) / 2), behavior: "smooth" });
+    setTimeout(edge, 350);
+  }
+  bar.addEventListener("click", function (e) {
+    if (!e.target.closest(".tab-btn") || !phone.matches) return;
+    settle();
+    var y = bar.getBoundingClientRect().top + window.scrollY - 0;
+    // Only jump if you'd scrolled past the tabs (the bar is pinned); otherwise stay put
+    var natural = (bar._top || (bar._top = y));
+    if (window.scrollY > natural) window.scrollTo({ top: natural, behavior: "auto" });
+  });
+  // Remember where the bar sits in the page (before it pins)
+  function measure() { var was = window.scrollY; bar._top = 0; if (was === 0) bar._top = bar.getBoundingClientRect().top; }
+  measure();
+  window.addEventListener("load", function () { if (window.scrollY === 0) bar._top = bar.getBoundingClientRect().top; settle(); });
+  setTimeout(settle, 0);
+
+  // Price settings card: folded to one line on phones
+  var panel = bar.nextElementSibling;
+  if (!panel || !panel.querySelector(".price-bar")) return;
+  panel.classList.add("price-panel");
+  var KEY = "rs3profit-pricefold";
+  var btn = document.createElement("button");
+  btn.type = "button"; btn.className = "price-fold-btn";
+  panel.insertBefore(btn, panel.querySelector(".price-bar").nextSibling);
+  var open = false;
+  try { open = localStorage.getItem(KEY) === "open"; } catch (e) {}
+  function txt(id) { var s = document.getElementById(id); return s && s.selectedIndex >= 0 ? s.options[s.selectedIndex].text : ""; }
+  function short(t) { return /lower/i.test(t) ? "safest" : /higher/i.test(t) ? "safest" : /instant/i.test(t) ? "instant" : "GE guide"; }
+  function draw() {
+    panel.classList.toggle("folded", !open);
+    var tax = document.getElementById("countTax"), un = document.getElementById("showUnprofitable");
+    btn.innerHTML = "<span>⚙ Price settings " + (open ? "▾" : "▸") + "</span><small>" +
+      (tax && tax.checked ? "tax on" : "tax off") + " · sell: " + short(txt("sellBasis")) + " · buy: " + short(txt("buyBasis")) +
+      (un && !un.checked ? " · losses hidden" : "") + "</small>";
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+  btn.addEventListener("click", function () { open = !open; try { localStorage.setItem(KEY, open ? "open" : "shut"); } catch (e) {} draw(); });
+  panel.addEventListener("change", draw);
+  draw();
 })();
 </script>
 <script id="rs-icons">
