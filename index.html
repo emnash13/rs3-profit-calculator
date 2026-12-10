@@ -4,6 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RS3 Profit Calculator (unofficial fan tool)</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="RS3 Profit">
+<meta name="theme-color" content="#14110d">
 <meta name="description" content="Free RS3 money-making calculator: live Grand Exchange prices, the 2% GE tax and real action times for every skill.">
 
 <!-- ============================================================
@@ -501,6 +507,9 @@
   .pa-card-now { font-size: .9rem; }
   .pa-card-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
   .pa-hit { color: var(--gold); font-weight: bold; }
+  .pa-phone { background: var(--input-bg); border: 1px solid var(--panel-edge); border-radius: 10px; padding: 8px 10px; margin: 8px 0; }
+  .pa-phone-how { margin: 4px 0; }
+  .pa-phone [hidden] { display: none !important; }
   .pa-log { margin: 4px 0; padding-left: 18px; }
   .pa-log li { margin: 3px 0; }
   .pa-toast { position: fixed; right: 16px; bottom: 16px; z-index: 1000; max-width: 340px; background: var(--panel, #222); color: var(--text);
@@ -2384,13 +2393,22 @@
       <button class="small-btn" id="paPop">🔔 Turn on pop-up notifications</button>
       <label><input type="checkbox" id="paSound"> Play a sound</label>
     </div>
+    <div class="pa-phone" id="pushBox">
+      <b>📱 Alerts on your phone</b>
+      <p class="pa-phone-how" id="pushHow"></p>
+      <div class="settings">
+        <button class="small-btn" id="pushOn">📱 Send alerts to this phone</button>
+        <button class="small-btn" id="pushTest" hidden>📨 Send a test</button>
+        <button class="plain-btn" id="pushOff" hidden>Turn off for this phone</button>
+      </div>
+      <p class="status" id="pushMsg"></p>
+    </div>
     <p class="status" id="paStatus"></p>
     <div class="pa-list" id="paList"></div>
     <h3 class="fl-h3">🕒 Recent alerts</h3>
     <ul class="pa-log" id="paLog"></ul>
     <p><button class="plain-btn" id="paLogClear" hidden>Clear the list</button></p>
-    <p class="footnote">Saved in this browser (and in 💾 Save backup). Pop-ups work on computers; most phones only show them
-      for sites added to the home screen, so on a phone you'll see the note on the page instead.</p>
+    <p class="footnote">Saved in this browser (and in 💾 Save backup). 📱 Phone alerts are kept online by the calculator only for sending them: the item, the level and your phone's push address, nothing else.</p>
   </div>
   </div>
 
@@ -12920,7 +12938,8 @@
 
   try { Object.assign(paSet, JSON.parse(localStorage.getItem(PA_SET)) || {}); } catch (e) {}
 
-  const paSave = () => { try { localStorage.setItem(PA_KEY, JSON.stringify(paAlerts)); localStorage.setItem(PA_LOG, JSON.stringify(paLog.slice(0, 40))); } catch (e) {} };
+  const paSave = () => { try { localStorage.setItem(PA_KEY, JSON.stringify(paAlerts)); localStorage.setItem(PA_LOG, JSON.stringify(paLog.slice(0, 40))); } catch (e) {}
+    if (typeof pushQueue === "function") { pushQueue(); pushRender(); } };
 
   const paSaveSet = () => { try { localStorage.setItem(PA_SET, JSON.stringify(paSet)); } catch (e) {} };
 
@@ -13517,6 +13536,135 @@
   setupAlertsTab();
 
   if (window.flStartTab === "alerts" && typeof showTab === "function") showTab("alerts");
+  // --- 📱 Phone alerts: item alerts sent to this phone even with the page closed ---
+  // The phone subscribes to Web Push (sw.js beside the page shows the notifications) and hands its
+  // push address and its 💹 item alerts to the push-alerts Supabase function, which checks the GE
+  // trades every 5 minutes. A secret push key (rs3p_…, kept in this browser) proves which phone is which.
+  // ⭐ Best Today alerts stay page-only: they need the whole calculator worked out.
+  const PUSH_FN = "https://zikxuuzemwxjcpdinblp.supabase.co/functions/v1/push-alerts/";
+  const PUSH_KEY = "rs3profit-pushkey", PUSH_SENT = "rs3profit-pushsent";
+  const pushIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const pushHome = () => (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
+  const pushCan = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  const pushGetKey = () => { try { const k = localStorage.getItem(PUSH_KEY); return /^rs3p_[A-Za-z0-9_-]{32,64}$/.test(k || "") ? k : ""; } catch (e) { return ""; } };
+  function pushMakeKey() {
+    const b = crypto.getRandomValues(new Uint8Array(24)); let s = "";
+    b.forEach(x => s += String.fromCharCode(x));
+    const k = "rs3p_" + btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    try { localStorage.setItem(PUSH_KEY, k); } catch (e) {}
+    return k;
+  }
+  async function pushCall(what, body) {
+    const r = await fetch(PUSH_FN + what, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+    let j = {}; try { j = await r.json(); } catch (e) {}
+    if (!r.ok) throw new Error(j.error || "status " + r.status);
+    return j;
+  }
+  async function pushReg() {
+    return (await navigator.serviceWorker.getRegistration("./")) || navigator.serviceWorker.register("sw.js", { scope: "./" });
+  }
+  async function pushSub() {
+    if (!pushCan() || !pushGetKey()) return null;
+    const reg = await navigator.serviceWorker.getRegistration("./");
+    return reg ? reg.pushManager.getSubscription() : null;
+  }
+  const pushAlerts = () => paAlerts.filter(a => a.on && a.kind === "item").map(a => ({ id: a.id, itemId: a.itemId, name: a.name,
+    field: a.field, dir: a.dir, level: a.level, src: (typeof flSet === "object" && flSet.src) || "latest", met: !!a.met }));
+  // Send this phone's alerts again when they change (not when only their "reached" state changes)
+  let pushTimer = null;
+  function pushQueue() {
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(async () => {
+      if (!pushGetKey()) return;
+      const sig = JSON.stringify(pushAlerts().map(a => [a.id, a.itemId, a.field, a.dir, a.level, a.src]));
+      let last = ""; try { last = localStorage.getItem(PUSH_SENT) || ""; } catch (e) {}
+      if (sig === last) return;
+      try { await pushSave(); } catch (e) {}
+    }, 2000);
+  }
+  async function pushSave() {
+    const sub = await pushSub();
+    if (!sub) return false;
+    const alerts = pushAlerts();
+    await pushCall("save", { key: pushGetKey(), sub: sub.toJSON(), alerts });
+    try { localStorage.setItem(PUSH_SENT, JSON.stringify(alerts.map(a => [a.id, a.itemId, a.field, a.dir, a.level, a.src]))); } catch (e) {}
+    return true;
+  }
+  function pushKeyBytes(b64) {
+    const s = atob((b64 + "=".repeat((4 - b64.length % 4) % 4)).replace(/-/g, "+").replace(/_/g, "/"));
+    return Uint8Array.from(s, c => c.charCodeAt(0));
+  }
+  async function pushOn() {
+    const msg = paEl("pushMsg");
+    msg.textContent = "Turning on…"; msg.className = "status";
+    try {
+      const p = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
+      if (p !== "granted") throw new Error("notifications weren't allowed. You can allow them in your browser's site settings");
+      const reg = await pushReg();
+      await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        const { key } = await pushCall("vapid");
+        sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushKeyBytes(key) });
+      }
+      if (!pushGetKey()) pushMakeKey();
+      await pushSave();
+      paSet.pop = true; paSaveSet();
+      msg.textContent = "✓ On. Your 💹 item alerts will reach this " + (pushIOS || /Android/.test(navigator.userAgent) ? "phone" : "device") +
+        " even with the page closed. Press 📨 Send a test to check."; msg.className = "status ok";
+    } catch (e) {
+      msg.textContent = "Couldn't turn on phone alerts: " + e.message + "."; msg.className = "status warn";
+    }
+    pushRender();
+  }
+  async function pushOff() {
+    const msg = paEl("pushMsg");
+    try {
+      const k = pushGetKey();
+      if (k) await pushCall("delete", { key: k }).catch(() => {});
+      const sub = await pushSub().catch(() => null);
+      if (sub) await sub.unsubscribe();
+      try { localStorage.removeItem(PUSH_KEY); localStorage.removeItem(PUSH_SENT); } catch (e) {}
+      msg.textContent = "Phone alerts are off for this device."; msg.className = "status";
+    } catch (e) { msg.textContent = "Couldn't turn them off: " + e.message; msg.className = "status warn"; }
+    pushRender();
+  }
+  async function pushTest() {
+    const msg = paEl("pushMsg");
+    msg.textContent = "Sending a test…"; msg.className = "status";
+    try {
+      await pushSave();
+      const r = await pushCall("test", { key: pushGetKey() });
+      msg.textContent = r.ok ? "✓ Test sent. It should pop up in a few seconds (lock your phone to see it as a real alert)." :
+        "The test didn't go through (" + r.result + "). Try turning phone alerts off and on again.";
+      msg.className = "status " + (r.ok ? "ok" : "warn");
+    } catch (e) { msg.textContent = "Couldn't send a test: " + e.message + "."; msg.className = "status warn"; }
+  }
+  async function pushRender() {
+    const box = paEl("pushBox");
+    if (!box) return;
+    const on = !!(await pushSub().catch(() => null));
+    const items = paAlerts.filter(a => a.on && a.kind === "item").length, methods = paAlerts.filter(a => a.on && a.kind === "method").length;
+    paEl("pushOn").hidden = on; paEl("pushOff").hidden = !on; paEl("pushTest").hidden = !on;
+    const how = paEl("pushHow");
+    how.innerHTML = !pushCan() ? (pushIOS && !pushHome()
+        ? "On iPhone and iPad: tap <b>Share</b> → <b>Add to Home Screen</b>, open the calculator from the new icon, then come back here."
+        : "This browser can't get alerts with the page closed. Try Chrome on Android, or Safari from the home screen on iPhone.")
+      : on ? "📱 On for this device: " + items + " item alert" + (items === 1 ? "" : "s") + " checked every 5 minutes, even with the page closed." +
+             (methods ? " (⭐ Best Today alerts still need the page open.)" : "")
+      : "Get your 💹 item alerts on this device even when the page is closed. ⭐ Best Today alerts need the page open." +
+        (pushIOS && !pushHome() ? " On iPhone, add the calculator to your Home Screen first (Share → Add to Home Screen) and open it from there." : "");
+    paEl("pushOn").disabled = !pushCan();
+  }
+  function setupPush() {
+    paEl("pushOn").addEventListener("click", pushOn);
+    paEl("pushOff").addEventListener("click", pushOff);
+    paEl("pushTest").addEventListener("click", pushTest);
+    pushRender();
+    if (pushGetKey()) pushQueue();   // (alerts may have changed while the page was closed)
+    if (location.hash === "#alerts" && typeof showTab === "function") showTab("alerts");
+  }
+  setupPush();
 
 </script>
 <script>
