@@ -387,6 +387,7 @@
   .gear-style-btn { background: var(--input-bg); border: 1px solid var(--panel-edge); border-radius: 8px; color: var(--muted); font: inherit; font-weight: bold; padding: 6px 14px; cursor: pointer; }
   .gear-style-btn:hover { color: var(--gold); border-color: var(--gold); }
   .gear-style-btn.current { color: #1b1712; background: var(--gold); border-color: var(--gold); }
+  .gear-tools-mode .gear-combat-only, #gearPanel:not(.gear-tools-mode) .gear-tool-only { display: none !important; }
   .gear-pills { display: inline-flex; gap: 4px; flex-wrap: wrap; vertical-align: middle; }
   .gear-pills .gear-style-btn { padding: 4px 10px; font-size: .85rem; }
   .gear-pill-label { color: var(--gold); }
@@ -2200,18 +2201,21 @@
       <button class="gear-style-btn" data-style="m"><img src="https://runescape.wiki/images/Attack-icon.png" alt="" referrerpolicy="no-referrer"> Melee</button>
       <button class="gear-style-btn" data-style="r"><img src="https://runescape.wiki/images/Ranged-icon.png" alt="" referrerpolicy="no-referrer"> Ranged</button>
       <button class="gear-style-btn" data-style="g"><img src="https://runescape.wiki/images/Magic-icon.png" alt="" referrerpolicy="no-referrer"> Magic</button>
+      <button class="gear-style-btn" data-style="t"><img src="https://runescape.wiki/images/Mining-icon.png" alt="" referrerpolicy="no-referrer"> Skilling tools</button>
     </div>
     <div class="settings">
-      <label for="gearArmour">Armour:</label>
+      <span class="gear-combat-only"><label for="gearArmour">Armour:</label>
       <select id="gearArmour">
         <option value="power">Power armour (more damage, for bossing and slayer)</option>
         <option value="tank">Tank armour (more defence)</option>
-      </select>
+      </select></span>
+      <span class="gear-combat-only">
       <span class="gear-pill-label" title="Degrading gear needs repairs or recharging as you use it, which costs gp over time">Degrading gear:</span>
       <span class="gear-pills" id="gearDegrade">
         <button class="gear-style-btn" data-deg="any">Both</button>
         <button class="gear-style-btn" data-deg="no" title="Only gear that never needs repairs or charges">No degrade</button>
         <button class="gear-style-btn" data-deg="yes" title="Only gear that needs repairs or charges">Degrading only</button>
+      </span>
       </span>
       <label for="gearBudget" title="Only suggest Grand Exchange items that cost up to this much each">Max price per item:</label>
       <select id="gearBudget">
@@ -2226,9 +2230,10 @@
         <option value="500000000">500M</option>
       </select>
     </div>
-    <div class="settings gear-levels"><label>Attack <input type="number" id="gearLvlAttack" min="1" max="120" style="width:4.2em"></label> <label>Strength <input type="number" id="gearLvlStrength" min="1" max="120" style="width:4.2em"></label> <label>Defence <input type="number" id="gearLvlDefence" min="1" max="120" style="width:4.2em"></label> <label>Ranged <input type="number" id="gearLvlRanged" min="1" max="120" style="width:4.2em"></label> <label>Magic <input type="number" id="gearLvlMagic" min="1" max="120" style="width:4.2em"></label> <label>Prayer <input type="number" id="gearLvlPrayer" min="1" max="120" style="width:4.2em"></label> <button class="plain-btn" id="gearLvlReset" title="Forget the levels you typed and use your hiscore levels">↺ My hiscore levels</button></div>
+    <div class="settings gear-levels"><label class="gear-combat-only">Attack <input type="number" id="gearLvlAttack" min="1" max="120" style="width:4.2em"></label> <label class="gear-combat-only">Strength <input type="number" id="gearLvlStrength" min="1" max="120" style="width:4.2em"></label> <label class="gear-combat-only">Defence <input type="number" id="gearLvlDefence" min="1" max="120" style="width:4.2em"></label> <label class="gear-combat-only">Ranged <input type="number" id="gearLvlRanged" min="1" max="120" style="width:4.2em"></label> <label class="gear-combat-only">Magic <input type="number" id="gearLvlMagic" min="1" max="120" style="width:4.2em"></label> <label class="gear-combat-only">Prayer <input type="number" id="gearLvlPrayer" min="1" max="120" style="width:4.2em"></label> <label class="gear-tool-only">Mining <input type="number" id="gearLvlMining" min="1" max="120" style="width:4.2em"></label> <label class="gear-tool-only">Woodcutting <input type="number" id="gearLvlWoodcutting" min="1" max="120" style="width:4.2em"></label> <label class="gear-tool-only">Archaeology <input type="number" id="gearLvlArchaeology" min="1" max="120" style="width:4.2em"></label> <button class="plain-btn" id="gearLvlReset" title="Forget the levels you typed and use your hiscore levels">↺ My hiscore levels</button></div>
+    <div class="settings gear-tool-only" id="gearBelt"></div>
     <p class="status" id="gearStatus"></p>
-    <div class="gear-styles" id="gearView">
+    <div class="gear-styles gear-combat-only" id="gearView">
       <button class="gear-style-btn" data-view="doll">🧍 Equipment view</button>
       <button class="gear-style-btn" data-view="table">📋 Table view</button>
     </div>
@@ -10919,8 +10924,8 @@
     L: "Slayer", G: "Agility", U: "Summoning", N: "Dungeoneering", I: "Invention", Q: "Archaeology", m: "Mining",
     s: "Smithing", c: "Crafting", f: "Fletching", w: "Woodcutting", F: "Firemaking", i: "Fishing", k: "Cooking",
     h: "Herblore", t: "Thieving", u: "Hunter", a: "Farming", r: "Runecrafting", o: "Construction", d: "Divination", x: "Necromancy" };
-  const GEAR_LEVEL_BOXES = ["Attack", "Strength", "Defence", "Ranged", "Magic", "Prayer"];
-  const GEAR_STYLES = { m: { name: "Melee", icon: "Attack", bonus: 7 }, r: { name: "Ranged", icon: "Ranged", bonus: 8 }, g: { name: "Magic", icon: "Magic", bonus: 9 } };
+  const GEAR_LEVEL_BOXES = ["Attack", "Strength", "Defence", "Ranged", "Magic", "Prayer", "Mining", "Woodcutting", "Archaeology"];
+  const GEAR_STYLES = { m: { name: "Melee", icon: "Attack", bonus: 7 }, r: { name: "Ranged", icon: "Ranged", bonus: 8 }, g: { name: "Magic", icon: "Magic", bonus: 9 }, t: { name: "Skilling tools", icon: "Mining" } };
   const GEAR_SLOTS = [
     { id: "2h", name: "Two-handed weapon", group: "w2" },
     { id: "mh", name: "Main-hand weapon", group: "w1" },
@@ -10931,8 +10936,40 @@
   ];
   const GEAR_ARMOUR = new Set(["hd", "bd", "lg", "gl", "bt"]);
   const GEAR_WEAPON = new Set(["2h", "mh", "ow"]);
+
+  // Skilling tools (from the RuneScape Wiki's Pickaxes, Hatchets and Mattocks pages, Dec 2026).
+  // [name, level, main stat, second stat, on the GE]: pickaxe = average damage, penetration;
+  // hatchet = cutting power; mattock = precision, focus. The level is Mining / Woodcutting / Archaeology.
+  const GEAR_TOOL_SLOTS = [
+    { id: "pk", name: "Pickaxe", skill: "Mining", stats: ["Average damage", "Penetration"] },
+    { id: "hx", name: "Hatchet", skill: "Woodcutting", stats: ["Cutting power"] },
+    { id: "mt", name: "Mattock", skill: "Archaeology", stats: ["Precision", "Focus"] }
+  ];
+  const GEAR_TOOLS = {
+    pk: [["Bronze pickaxe",1,5,0,1],["Iron pickaxe",10,10,5,1],["Iron pickaxe + 1",10,11,5,1],["Steel pickaxe",20,20,15,1],["Steel pickaxe + 1",20,21,15,1],
+      ["Mithril pickaxe",30,30,30,1],["Mithril pickaxe + 1",30,31,30,1],["Mithril pickaxe + 2",30,32,30,1],["Adamant pickaxe",40,40,50,1],["Adamant pickaxe + 1",40,41,50,1],["Adamant pickaxe + 2",40,42,50,1],
+      ["Rune pickaxe",50,50,75,1],["Rune pickaxe + 1",50,51,75,1],["Rune pickaxe + 2",50,52,75,1],["Rune pickaxe + 3",50,53,75,1],
+      ["Orikalkum pickaxe",60,60,105,1],["Orikalkum pickaxe + 1",60,61,105,1],["Orikalkum pickaxe + 2",60,62,105,1],["Orikalkum pickaxe + 3",60,63,105,1],["Dragon pickaxe",60,63,105,1],
+      ["Necronium pickaxe",70,70,140,1],["Necronium pickaxe + 1",70,71,140,1],["Necronium pickaxe + 2",70,72,140,1],["Necronium pickaxe + 3",70,73,140,1],["Necronium pickaxe + 4",70,74,140,1],["Crystal pickaxe",70,74,140,0],
+      ["Bane pickaxe",80,80,180,1],["Bane pickaxe + 1",80,81,180,1],["Bane pickaxe + 2",80,82,180,1],["Bane pickaxe + 3",80,83,180,1],["Bane pickaxe + 4",80,84,180,1],["Imcando pickaxe",80,84,180,0],
+      ["Elder rune pickaxe",90,90,225,1],["Elder rune pickaxe + 1",90,91,225,1],["Elder rune pickaxe + 2",90,92,225,1],["Elder rune pickaxe + 3",90,93,225,1],["Elder rune pickaxe + 4",90,94,225,1],["Elder rune pickaxe + 5",90,95,225,1],["Pickaxe of earth and song",90,95,225,0],
+      ["Primal pickaxe",100,100,275,1],["Primal pickaxe + 1",100,101,275,1],["Primal pickaxe + 2",100,102,275,1],["Primal pickaxe + 3",100,103,275,1],["Primal pickaxe + 4",100,104,275,1],["Primal pickaxe + 5",100,105,275,1],["Pickaxe of life and death",100,107.5,275,0]],
+    hx: [["Bronze hatchet",1,5,0,1],["Iron hatchet",10,10,0,1],["Steel hatchet",20,20,0,1],["Black hatchet",25,25,0,1],["Mithril hatchet",30,30,0,1],["Adamant hatchet",40,40,0,1],["Rune hatchet",50,50,0,1],
+      ["Orikalkum hatchet",60,60,0,1],["Dragon hatchet",60,63,0,1],["Necronium hatchet",70,70,0,1],["Crystal hatchet",70,73,0,0],["Bane hatchet",80,80,0,1],["Imcando hatchet",80,83,0,0],
+      ["Elder rune hatchet",90,90,0,1],["Hatchet of ember and glade",90,93,0,0],["Primal hatchet",100,100,0,1],["Hatchet of bloom and blight",100,103,0,0]],
+    mt: [["Bronze mattock",1,5,0,1],["Iron mattock",10,10,1,1],["Steel mattock",20,15,1,1],["Mithril mattock",30,20,2,1],["Adamant mattock",40,25,2,1],["Rune mattock",50,30,3,1],
+      ["Orikalkum mattock",60,40,3,1],["Dragon mattock",60,50,4,1],["Necronium mattock",70,50,4,1],["Crystal mattock",70,60,5,0],["Bane mattock",80,60,5,1],["Imcando mattock",80,70,6,0],
+      ["Elder rune mattock",90,70,6,1],["Mattock of Time and Space",99,80,7,0],["Guildmaster Tony's mattock",99,85,9,0]]
+  };
+  function gearAddTools(list) {
+    GEAR_TOOL_SLOTS.forEach(slot => GEAR_TOOLS[slot.id].forEach(([name, level, main, second, ge]) => {
+      // (the combat list has some of these as weapons: tools are their own thing here)
+      list.push({ name, cls: "t", slot: slot.id, tier: level, type: "", dmg: main, arm: second, bon: { m: 0, r: 0, g: 0 }, pray: 0,
+        degrades: false, ge: !!ge, reqs: [{ skill: slot.skill, level }] });
+    }));
+  }
   let gearData = null, gearLoading = false, gearPrices = null;
-  let gearSet = { style: "m", armour: "power", levels: {}, view: "doll", weapons: "dual", pick: "bd", budget: 0, degrade: "any" };
+  let gearSet = { style: "m", armour: "power", levels: {}, view: "doll", weapons: "dual", pick: "bd", budget: 0, degrade: "any", belt: {} };
   try { Object.assign(gearSet, JSON.parse(localStorage.getItem("rs3profit-gear")) || {}); } catch (e) {}
   const saveGearSet = () => { try { localStorage.setItem("rs3profit-gear", JSON.stringify(gearSet)); } catch (e) {} };
 
@@ -10947,6 +10984,7 @@
       gearData = d.rows.map(r => ({ name: r[0], cls: r[1], slot: r[2], tier: r[3], type: r[4], dmg: r[5], arm: r[6],
         bon: { m: r[7], r: r[8], g: r[9] }, pray: r[10], degrades: !!r[11], ge: !!r[12],
         reqs: [...String(r[13] || "").matchAll(/([A-Za-z])(\d+)/g)].map(m => ({ skill: GEAR_SKILL[m[1]] || m[1], level: Number(m[2]) })) }));
+      gearAddTools(gearData);
       gearData.made = d.made;
       gearPrices = p;
     } catch (e) {
@@ -10973,6 +11011,8 @@
 
   // How good an item is in a slot for a style (bigger = better). null = not for this style.
   function gearScore(it, style) {
+    if (it.cls === "t") return style === "t" ? it.dmg * 1000 + it.arm : null;
+    if (style === "t") return null;
     if (it.slot === "2h" || it.slot === "mh" || it.slot === "ow") {
       if (it.cls !== style || it.type === "X" || /hatchet|pickaxe|harpoon|mattock|skillchompa/i.test(it.name)) return null;   // (skilling tools also count as weapons in the game)
       // Tier first: thrown weapons list damage with their ammo built in, bows and crossbows don't
@@ -10994,10 +11034,10 @@
   // the scanner adds a "worn" list when it can tell)
   function gearOwned() {
     const own = {};
-    if (!bank || !bank.items || !gearData) return own;
+    if (!gearData) return own;
     const byLower = {};
     gearData.forEach(it => byLower[it.name.toLowerCase()] = it.name);
-    const worn = bank.worn || {};
+    const worn = (bank && bank.worn) || {};
     const add = (raw, qty) => {
       let key = byLower[raw.toLowerCase()];
       // "Amulet of glory (4)", "Noxious scythe (shadow)", "Abyssal whip (yellow)" → the plain item
@@ -11006,11 +11046,17 @@
         if (m) key = byLower[m[1].toLowerCase()];
       }
       if (!key) return;
-      const o = own[key] || (own[key] = { qty: 0, worn: false });
+      const o = own[key] || (own[key] = { qty: 0, worn: false, belt: false });
       o.qty += qty;
       if (worn[raw]) o.worn = true;
+      return o;
     };
-    Object.entries(bank.items).forEach(([n, q]) => add(n, Number(q) || 1));
+    if (bank && bank.items) Object.entries(bank.items).forEach(([n, q]) => add(n, Number(q) || 1));
+    // Tool belt: from the scanner (bank.toolbelt, a list of names) and the "On my tool belt" picker
+    const beltNames = [];
+    if (bank && bank.toolbelt) beltNames.push(...(Array.isArray(bank.toolbelt) ? bank.toolbelt : Object.keys(bank.toolbelt)));
+    Object.values(gearSet.belt || {}).forEach(n => { if (n) beltNames.push(n); });
+    beltNames.forEach(n => { const o = add(String(n), 0); if (o) { o.belt = true; o.qty = Math.max(o.qty, 1); } });
     return own;
   }
 
@@ -11040,6 +11086,14 @@
       lines.push(label + " " + fmt(a) + " → " + fmt(b) + ' <span class="' + cls + '">(' + (d > 0 ? "+" : "") + fmt(Math.round(d * 10) / 10) +
         (pct && a > 0 ? ", " + (d > 0 ? "+" : "") + Math.round(d / a * 100) + "%" : "") + ')</span>');
     };
+    const tool = GEAR_TOOL_SLOTS.find(t => t.id === to.slot);
+    if (tool) {
+      add(tool.skill + " level", f.tier, to.tier);
+      add(tool.stats[0], f.dmg, to.dmg, true);
+      if (tool.stats[1]) add(tool.stats[1], f.arm, to.arm, true);
+      const value = price > 0 && to.dmg > f.dmg ? gp(price / (to.dmg - f.dmg)) + " gp per +1 " + tool.stats[0].toLowerCase().replace("average ", "") : "";
+      return '<div class="gear-gain">' + lines.join("<br>") + (value ? '<div class="gear-value">💰 ' + value + '</div>' : '') + '</div>';
+    }
     add("Tier", f.tier, to.tier);
     const weapon = GEAR_WEAPON.has(to.slot);
     if (weapon) add("Damage", f.dmg, to.dmg, true);
@@ -11084,12 +11138,13 @@
       return;
     }
     const style = gearSet.style;
-    const noLevels = GEAR_LEVEL_BOXES.every(s => gearLevel(s) === null);
+    const noLevels = (style === "t" ? ["Mining", "Woodcutting", "Archaeology"] : GEAR_LEVEL_BOXES.slice(0, 6)).every(s => gearLevel(s) === null);
     const own = gearOwned();
     const haveBank = !!(bank && bank.items);
     const rows = [];
     const cost = {};   // per slot: GE cost to get the best (0 = you have it)
-    GEAR_SLOTS.forEach(slot => {
+    const tools = style === "t";
+    (tools ? GEAR_TOOL_SLOTS : GEAR_SLOTS).forEach(slot => {
       // Degrading filter: "no" = only gear that never needs repairs or charges, "yes" = only gear that does
       const degOk = it => gearSet.degrade === "no" ? !it.degrades : gearSet.degrade === "yes" ? it.degrades : true;
       const all = gearData.filter(it => it.slot === slot.id && degOk(it)).map(it => ({ it, score: gearScore(it, style) })).filter(x => x.score !== null && x.score > 0);
@@ -11112,9 +11167,10 @@
       const price = best && !hasBest && best.it.ge ? gearPrice(best.it.name) : NaN;
       cost[slot.id] = !best || hasBest ? 0 : price > 0 ? price : 0;
       let have;
-      if (!haveBank) have = '<span class="status">no bank count yet</span>';
-      else if (hasBest) have = '<span class="profit-pos">✓ ' + (own[best.it.name].worn ? "🛡 wearing it" : "🏦 you have it") + '</span>';
-      else if (bestOwn) have = '<span class="status">Best you have:</span> ' + gearItemHtml(bestOwn.it, own[bestOwn.it.name].worn ? ' <span class="gear-tag">🛡 worn</span>' : '');
+      const where = o => o.worn ? "🛡 wearing it" : o.belt ? "on your tool belt" : "🏦 you have it";
+      if (!haveBank && !(best && own[best.it.name]) && !bestOwn) have = '<span class="status">no bank count yet</span>';
+      else if (hasBest) have = '<span class="profit-pos">✓ ' + where(own[best.it.name]) + '</span>';
+      else if (bestOwn) have = '<span class="status">Best you have:</span> ' + gearItemHtml(bestOwn.it, own[bestOwn.it.name].worn ? ' <span class="gear-tag">🛡 worn</span>' : own[bestOwn.it.name].belt ? ' <span class="gear-tag">tool belt</span>' : '');
       else have = '<span class="profit-neg">✗ nothing for this slot</span>';
       const hints = [];
       if (next) hints.push('At ' + next.x.it.reqs.map(q => q.level + " " + q.skill).join(", ") + ': ' + gearItemHtml(next.x.it) +
@@ -11130,25 +11186,30 @@
     });
     // The weapon choice: a two-handed weapon, or a main-hand + off-hand pair
     const body = rows.map(r => r.html);
-    body.splice(1, 0, '<tr class="gear-or"><td colspan="6">— or —</td></tr>');
-    body.splice(4, 0, '<tr class="gear-gap"><td colspan="6"></td></tr>');
+    if (!tools) {
+      body.splice(1, 0, '<tr class="gear-or"><td colspan="6">— or —</td></tr>');
+      body.splice(4, 0, '<tr class="gear-gap"><td colspan="6"></td></tr>');
+    }
     document.getElementById("gearRows").innerHTML = body.join("");
-    renderGearDoll(rows, style, own);
-    document.getElementById("gearDollWrap").hidden = gearSet.view !== "doll";
-    document.getElementById("gearTableWrap").hidden = gearSet.view === "doll";
+    // Tools have no equipment screen: they're always a table (and the combat-only settings hide)
+    if (!tools) renderGearDoll(rows, style, own);
+    document.getElementById("gearDollWrap").hidden = tools || gearSet.view !== "doll";
+    document.getElementById("gearTableWrap").hidden = !tools && gearSet.view === "doll";
+    document.getElementById("gearPanel").classList.toggle("gear-tools-mode", tools);
+    if (tools) renderGearBelt();
     document.querySelectorAll("#gearView .gear-style-btn").forEach(b => b.classList.toggle("current", b.dataset.view === gearSet.view));
     // Total: every armour/jewellery slot, plus the cheaper of the two weapon setups
     let total = 0, missing = 0;
     Object.entries(cost).forEach(([id, c]) => { if (!GEAR_WEAPON.has(id) && c > 0) { total += c; missing++; } });
-    const w2 = cost["2h"], w1 = cost.mh + cost.ow;
-    const weaponCost = Math.min(w2, w1);
+    const weaponCost = tools ? 0 : Math.min(cost["2h"], cost.mh + cost.ow);
     if (weaponCost > 0) { total += weaponCost; missing++; }
     status.className = "status" + (noLevels ? " warn" : "");
     status.innerHTML = noLevels
       ? "⚠ No levels yet: type your RuneScape name at the top and press ↻ Update my levels, or fill in the boxes. Until then every item counts as wearable."
       : (missing ? "Upgrading the " + missing + " slot" + (missing === 1 ? "" : "s") + " you don't own the best for costs about <b>" + gp(total) + "</b> on the GE" + (weaponCost > 0 ? " (weapons: the cheaper of the two setups)" : "") + "." +
          (gearSet.budget > 0 ? " Only items up to " + gp(gearSet.budget) + " gp each are suggested." : "") :
-         "✓ You own the best " + GEAR_STYLES[style].name.toLowerCase() + " gear your levels allow.") +
+         "✓ You own the best " + GEAR_STYLES[style].name.toLowerCase() + (tools ? "" : " gear") + " your levels allow.") +
+        (tools ? " A bank scan doesn't see your tool belt: pick what's on it below the level boxes." : "") +
         (haveBank ? "" : " Scan your bank (🏦 Scan my bank at the top) to see what you already own.");
   }
 
@@ -11197,6 +11258,22 @@
   }
   document.querySelectorAll("#gearWeapons .gear-style-btn").forEach(b => b.addEventListener("click", () => { gearSet.weapons = b.dataset.w; saveGearSet(); renderGear(); }));
   document.querySelectorAll("#gearView .gear-style-btn").forEach(b => b.addEventListener("click", () => { gearSet.view = b.dataset.view; saveGearSet(); renderGear(); }));
+
+  // "On my tool belt": pick the pickaxe, hatchet and mattock on your tool belt (a bank scan doesn't see it)
+  function renderGearBelt() {
+    const box = document.getElementById("gearBelt");
+    if (!box || box.dataset.built) { GEAR_TOOL_SLOTS.forEach(t => { const sel = document.getElementById("gearBelt" + t.id); if (sel) sel.value = (gearSet.belt || {})[t.id] || ""; }); return; }
+    box.dataset.built = "1";
+    box.innerHTML = '<span class="gear-pill-label" title="A bank scan can\'t see your tool belt, so tell it here what\'s on it">On my tool belt:</span> ' +
+      GEAR_TOOL_SLOTS.map(t => '<label>' + t.name + ' <select id="gearBelt' + t.id + '"><option value="">none / not sure</option>' +
+        GEAR_TOOLS[t.id].map(x => '<option>' + esc(x[0]) + '</option>').join("") + '</select></label>').join(" ");
+    GEAR_TOOL_SLOTS.forEach(t => document.getElementById("gearBelt" + t.id).addEventListener("change", e => {
+      gearSet.belt = gearSet.belt || {};
+      if (e.target.value) gearSet.belt[t.id] = e.target.value; else delete gearSet.belt[t.id];
+      saveGearSet(); renderGear();
+    }));
+    renderGearBelt();
+  }
 
   // Controls
   document.querySelectorAll("#gearStyle .gear-style-btn").forEach(b => b.addEventListener("click", () => { gearSet.style = b.dataset.style; saveGearSet(); renderGear(); }));
