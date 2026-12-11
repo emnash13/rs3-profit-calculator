@@ -3862,6 +3862,8 @@
   let buyMode = "ge";
   function price(name) {
     const g = guidePrice(name);
+    // A stale guide price far below what it really trades at (Calcite moth jar: guide 309, trades ~15K)
+    if (staleGuideLow(name)) return realPrice(name);
     if (buyMode === "ge") return g;
     const t = tradeOf(name), hi = t && t.high;
     if (!(hi > 0)) return g;
@@ -3946,6 +3948,11 @@
   function staleGuide(name) {
     const g = guidePrice(name), r = realPrice(name);
     return g > 0 && r > 0 && g > r * 1.5;
+  }
+  // The mirror case for buying: guide price under two-thirds of what it really traded at (5+ trades)
+  function staleGuideLow(name) {
+    const g = guidePrice(name), r = realPrice(name), t = tradeOf(name);
+    return g > 0 && r > 0 && g * 1.5 < r && (t.allN || t.n || 0) >= 5;
   }
   // A warning about the price an item is counted at (or "" if it's fine):
   // the guide is out of date, or nobody traded it lately so nothing backs it up
@@ -7335,6 +7342,10 @@
     MMG_SKILLS.forEach(s => { if (lv[s.key]) document.getElementById(s.key + "Level").value = lv[s.key]; });
   } catch (e) {}
   function mmgText(t) { return String(t || "").replace(/\[\[(?:[^|\]]*\|)?([^\]]*)\]\]/g, "$1").replace(/'{2,}/g, "").replace(/<[^>]*>/g, "").trim(); }
+  // Known slips in the wiki's guides, fixed here until the wiki is: page|version|item → the right amount per action.
+  // (Dazzling whirligigs says 1.25 Powder of penance a catch; every other whirligig has 1.25 / 15,
+  // since it takes 15 shells to make one powder. As written it showed about 41M an hour instead of a loss.)
+  const MMG_FIXES = { "Money making guide/Catching whirligigs|Dazzling|Powder of penance": [1.25, 1.25 / 15] };
   function mmgParse(b, skill) {
     let j;
     try { j = JSON.parse(b.json); } catch (e) { return null; }
@@ -7344,7 +7355,11 @@
     const run = !!j.recurrence;
     const kph = (j.prices && Number(j.prices.default_kph)) || 0;   // (some guides count per catch, with catches an hour)
     const qty = x => run || x.isph ? Number(x.qty) || 0 : (Number(x.qty) || 0) * kph;
-    const items = list => (list || []).map(x => ({ name: x.name, qty: qty(x), wiki: Number(x.value) || 0 }))
+    const fixed = x => {
+      const f = MMG_FIXES[b.page_name + "|" + j.version + "|" + x.name];
+      return f && Number(x.qty) === f[0] ? { ...x, qty: f[1] } : x;   // (only while the wiki still has the slip)
+    };
+    const items = list => (list || []).map(fixed).map(x => ({ name: x.name, qty: qty(x), wiki: Number(x.value) || 0 }))
       .filter(x => x.name && x.qty > 0);
     return { page: b.page_name, name: mmgText(j.activity), version: mmgText(j.version), run,
              level: levels.length ? Math.max(...levels) : 1, every: mmgText(j.recurrence), mins: Number(j.time) || 0,
