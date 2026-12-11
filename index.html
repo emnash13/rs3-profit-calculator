@@ -322,6 +322,7 @@
   .risk-note { color: #f0b35a; }
   .risk-flag { cursor: help; }
   .best-card-skill { color: var(--muted); font-size: .78rem; }
+  .best-card-warn { grid-column: 1 / -1; color: #f0b35a; font-size: .78rem; margin-top: 4px; }
   .best-card-gp { grid-column: 1 / -1; margin-top: 8px; color: var(--green); font-weight: bold; font-size: 1.25rem; }
   .best-card-gp small { font-size: .75rem; font-weight: normal; color: var(--muted); }
   .best-card-foot { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
@@ -3903,8 +3904,9 @@
         const sold = (d, period) => d && d.avgLowPrice != null && d.lowPriceVolume ? { price: d.avgLowPrice, sellN: d.lowPriceVolume, period } : null;
         const ins = (sold(hd, "the last hour") && hd.lowPriceVolume >= 10 ? sold(hd, "the last hour") : null) || sold(dd, "the last day") || sold(hd, "the last hour");
         const h = tradeAverage(hd), d = tradeAverage(dd), all = d || h;
-        if (ins) out[name] = { ...(all || {}), ...ins };
-        else if (all) out[name] = { ...all, price: all.price, sellN: 0, period: d ? "the last day" : "the last hour", noSells: true };
+        // (avg: what it really traded at, buys and sells together, over the last day if there is one)
+        if (ins) out[name] = { ...(all || {}), ...ins, avg: all ? all.price : ins.price, allN: all ? all.n : ins.sellN };
+        else if (all) out[name] = { ...all, price: all.price, sellN: 0, period: d ? "the last day" : "the last hour", noSells: true, avg: all.price, allN: all.n };
       });
       trades = out;
       try { localStorage.setItem("rs3profit-trades", JSON.stringify(trades)); } catch (e) {}
@@ -3920,9 +3922,43 @@
   function sellPrice(name) {
     const g = guidePrice(name), t = tradeOf(name);
     const mode = document.getElementById("sellBasis").value;
-    if (!t || mode === "ge") return g;
-    if (mode === "trade" || isNaN(g)) return t.price;
-    return Math.min(g, t.price);
+    if (!t) return g;
+    // Rarely traded items: the GE guide price can sit weeks out of date (Primal
+    // pickaxe + 2 showed 2.27M while it really sold for under 500K). When it's
+    // well above what the item actually traded at, the real price wins.
+    if (staleGuide(name)) return realPrice(name);
+    if (mode === "ge") return g;
+    const tp = instantSell(t);
+    if (mode === "trade" || isNaN(g)) return tp;
+    return Math.min(g, tp);
+  }
+  // The instant-sell price, unless it's just a few lowball sales while most
+  // traded far higher (then what it really traded at is fairer)
+  function instantSell(t) {
+    return t.avg > 0 && !t.noSells && t.sellN < 10 && t.price < t.avg * 0.6 ? t.avg : t.price;
+  }
+  // What it really traded at lately (buys and sells together), NaN if it hasn't
+  function realPrice(name) {
+    const t = tradeOf(name);
+    return !t ? NaN : t.avg > 0 ? t.avg : t.price;
+  }
+  // Is the GE guide price more than 50% above what the item really traded at?
+  function staleGuide(name) {
+    const g = guidePrice(name), r = realPrice(name);
+    return g > 0 && r > 0 && g > r * 1.5;
+  }
+  // A warning about the price an item is counted at (or "" if it's fine):
+  // the guide is out of date, or nobody traded it lately so nothing backs it up
+  function priceWarning(name) {
+    if (!name || !priceEntry(name) || !Object.keys(trades).length) return "";
+    const t = tradeOf(name), g = guidePrice(name);
+    if (!t) return '⚠️ No GE trades of ' + esc(name) + ' in the last day, so its ' + gp(g) +
+      ' gp guide price isn\'t backed by real sales and may be out of date. Check what it really sells for before you make a lot.';
+    if (staleGuide(name)) return '⚠️ The GE guide says ' + gp(g) + ' gp, but ' + esc(name) + ' really traded at about ' +
+      gp(Math.round(realPrice(name))) + ' gp (' + gp(t.allN || t.n || 0) + ' trades in ' + t.period + '), so that\'s what is counted here.';
+    if ((t.allN || t.n || 0) < 5) return '⚠️ Only ' + gp(t.allN || t.n || 0) + ' GE trade' + ((t.allN || t.n) === 1 ? '' : 's') +
+      ' of ' + esc(name) + ' in ' + t.period + ', so the price could be off. Check it before you make a lot.';
+    return "";
   }
   // --- The Grand Exchange sales tax ---
   // Since January 2023 the GE keeps 2% of everything you sell there, rounded
@@ -3951,9 +3987,14 @@
         ? "Nobody sold one instantly lately — using the average trade price, " + gp(t.price) + " each (" + gp(t.n) + " traded in " + t.period + ")"
         : "Instant-sell price: " + gp(t.price) + " each (average of " + gp(t.sellN) + " sold instantly in " + t.period + ")") +
       (t.high != null ? "\nBought instantly at about " + gp(t.high) + " (last day)" : "");
-    const diff = isNaN(g) ? 1 : Math.abs(t.price - g) / g, word = t.noSells ? "trades " : "instant-sell ";
-    return '<span class="sub" title="' + esc(tip) + '">' + (diff < 0.02 ? 'GE ≈ ' + word.trim() :
-      'GE ' + gp(g * m) + ' · <span class="' + (t.price < g ? 'profit-neg' : 'profit-pos') + '">' + word + gp(t.price * m) + '</span>') + '</span>';
+    // The GE guide is way above real trades: say so, and show what's counted
+    if (staleGuide(name)) return '<span class="sub" title="' + esc(tip + "\nThe guide price is more than 50% above what it really traded at, so it looks out of date: the real trade price (" +
+        gp(Math.round(realPrice(name))) + ", " + gp(t.allN || t.n || 0) + " trades) is used instead") + '">⚠️ GE ' + gp(g * m) + ' out of date · <span class="profit-neg">traded ' +
+        gp(Math.round(realPrice(name)) * m) + '</span></span>';
+    const tp = instantSell(t), lowball = tp !== t.price;
+    const diff = isNaN(g) ? 1 : Math.abs(tp - g) / g, word = t.noSells || lowball ? "trades " : "instant-sell ";
+    return '<span class="sub" title="' + esc(tip + (lowball ? "\nOnly a few lowball instant sales, so the average of all " + gp(t.allN || 0) + " trades (" + gp(Math.round(tp)) + ") is used" : "")) + '">' + (diff < 0.02 ? 'GE ≈ ' + word.trim() :
+      'GE ' + gp(g * m) + ' · <span class="' + (tp < g ? 'profit-neg' : 'profit-pos') + '">' + word + gp(Math.round(tp) * m) + '</span>') + '</span>';
   }
 
   // In a table: a note when an hour of making needs more of an ingredient than its GE buy limit allows
@@ -7556,6 +7597,7 @@
         c.dayCost = c.spendHour > 0 ? c.spendHour * c.dayHours : 0;
       }
       c.falling = trendPct(c.sold) <= -10;
+      c.priceWarn = priceWarning(c.sold);
       // Slow movers: too few trade for the top 5, or a day's trades take under an hour to make
       if (c.dayUnits >= 1 && c.dayProfit > 0 && (thin || c.dayHours < 1) &&
           (isNaN(budget) || c.dayCost <= budget)) slowAll.push(c);
@@ -7715,6 +7757,7 @@
           c.dayShort ? 'Only ~' + gp(c.dayShort.vol) + ' ' + esc(c.dayShort.name) + ' trade a day' : '',
           '~' + gp(Math.floor(c.dayUnits)) + ' a day takes about ' + dur(c.dayHours) + ' to make',
           start > 0 ? '💰 Needs about <b>' + gp(start) + ' gp</b> for a day\'s batch' : '',
+          c.priceWarn ? '<span class="risk-note">' + c.priceWarn + '</span>' : '',
           riskNote
         ] : [
           isNaN(c.each) ? '' : profit(c.each) + ' each',
@@ -7724,6 +7767,7 @@
           c.limit === "buy" ? '<span class="low-volume">🐢 Only ~' + gp(c.short.vol) + ' ' + esc(c.short.name) + ' trade a day, so only that many are counted</span>' : '',
           start > 0 ? '💰 Needs about <b>' + gp(start) + ' gp</b> to start (the ingredients for that hour)' : '',
           c.canMake ? '<b>Your bank can make ' + gp(c.canMake) + ' now</b> (' + profit(c.bankProfit) + ')' : '',
+          c.priceWarn ? '<span class="risk-note">' + c.priceWarn + '</span>' : '',
           riskNote
         ];
       return '<li class="best-card' + (open ? ' open' : '') + '">' +
@@ -7731,6 +7775,7 @@
           '<span class="best-card-icon" aria-hidden="true">' + c.icon + '<span class="best-rank">' + (i + 1) + '</span></span>' +
           '<span class="best-card-name">' + esc(c.name) + (c.sold ? trend(c.sold) : '') + '</span>' +
           '<span class="best-card-skill">' + c.skill + (c.how ? ' · ' + esc(c.how) : '') + '</span>' +
+          (c.priceWarn ? '<span class="best-card-warn">⚠️ Sell price not confirmed: see Details</span>' : '') +
           '<span class="best-card-gp">≈ ' + profit(slowCard ? c.dayProfit * 7 : c.hour) + ' <small>' + (slowCard ? 'gp a week' : 'gp an hour') + '</small></span>' +
           '<span class="best-card-foot">' +
             (start > 0 ? '<span class="start">💰 ' + shortGp(start) + ' to start' +
