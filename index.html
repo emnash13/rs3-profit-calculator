@@ -7114,9 +7114,13 @@
   const levelBox = id => Number(document.getElementById(id).value) || 999;
   // Seconds for one item
   // (logs are cut one at a time, so something needing 63 logs takes 63 goes)
+  // "From scratch" recipes: the wiki times only one step, but each ingredient is
+  // roughly one more step (smith the heads, feather the shafts, tip them; or add
+  // each filling, then cook), so the time is that many steps
+  function scratchSteps(r) { return /scratch/i.test(r.section + " " + (r.title || "")) ? Math.max(1, r.mats.length) : 1; }
   function fletchSeconds(r) {
     const logs = r.mats.reduce((t, m) => / logs$/i.test(m.name) ? t + m.count : t, 0);
-    const each = (r.ticks || 2) * 0.6 * Math.max(1, logs) / r.out;
+    const each = (r.ticks || 2) * 0.6 * Math.max(1, logs) * (logs ? 1 : scratchSteps(r)) / r.out;   // (bows from logs: one go per log already)
     return each + (FLETCH_PER_TRIP[r.section] ? bankSeconds() / FLETCH_PER_TRIP[r.section] : 0);
   }
   function cookSeconds(r) {
@@ -7124,7 +7128,7 @@
     const slots = r.mats.reduce((t, m) => t + m.count, 0);
     // The wiki's ticks if it has them, otherwise a guess
     const ticks = r.ticks || (wikiTicksOf(r.product, r.mats, "Cooking") || {}).ticks;
-    const each = ticks ? ticks * 0.6 : onRange ? 1.8 : 1.2;
+    const each = (ticks ? ticks * 0.6 : onRange ? 1.8 : 1.2) * scratchSteps(r);
     return each / r.out + bankSeconds() / Math.max(1, Math.floor(28 / slots)) / r.out;
   }
   function craftSeconds(r) {
@@ -7430,8 +7434,12 @@
   }
   MMG_SKILLS.forEach(s => document.getElementById(s.key + "Level").addEventListener("input", () => { renderMmgSkill(s); renderBest(); }));
   function mmgBestChoices(add) {
+    const done = new Set();   // (a guide that trains two skills, e.g. Elder Troves, is listed once)
     MMG_SKILLS.filter(s => s.key !== "farm").forEach(s => (mmgRowsData[s.skill] || []).forEach((r, i) => {
       if (r.locked || r.run || !r.main || !(r.main.qty > 0)) return;
+      const key = r.page + "|" + r.version;
+      if (done.has(key)) return;
+      done.add(key);
       add({ icon: s.icon, skill: s.skill, name: r.name, how: r.version, sold: priceEntry(r.main.name) ? r.main.name : null,
             rawHour: r.profit, vol: r.vol, perHour: r.main.qty, each: r.profit / r.main.qty,
             canMake: 0, bankProfit: NaN, spendHour: r.cost,
@@ -7594,6 +7602,9 @@
       buys.forEach(b => {
         const f = (volume(b.name) || 0) / b.n;
         if (f < frac) { frac = f; c.limit = "buy"; c.short = { name: b.name, vol: volume(b.name) || 0 }; }
+        // The GE buy limit: one hour can use at most one limit's worth (it refreshes every 4 hours)
+        const lim = buyLimit(b.name), g = lim ? lim / b.n : Infinity;
+        if (g < frac) { frac = g; c.limit = "geLimit"; c.short = { name: b.name, lim }; }
       });
       c.hour = c.rawHour * frac;
       // Money needed to start: the ingredients for the hour that's counted
@@ -7605,6 +7616,8 @@
         buys.forEach(b => {
           const u = (volume(b.name) || 0) / (b.n / c.perHour);
           if (u < units) { units = u; c.dayShort = { name: b.name, vol: volume(b.name) || 0 }; }
+          const lim = buyLimit(b.name), g = lim ? lim * 6 / (b.n / c.perHour) : Infinity;   // (6 buy limits in 24 hours)
+          if (g < units) { units = g; c.dayShort = { name: b.name, lim }; }
         });
         c.dayUnits = units;
         c.dayProfit = units * c.rawHour / c.perHour;
@@ -7769,7 +7782,8 @@
           '≈ ' + profit(c.dayProfit) + ' gp a day · ≈ ' + profit(c.dayProfit * 7) + ' gp a week',
           isNaN(c.each) ? '' : profit(c.each) + ' each',
           '~' + gp(c.vol || 0) + ' sell a day',
-          c.dayShort ? 'Only ~' + gp(c.dayShort.vol) + ' ' + esc(c.dayShort.name) + ' trade a day' : '',
+          c.dayShort ? (c.dayShort.lim ? '🛒 The GE only sells you ' + gp(c.dayShort.lim) + ' ' + esc(c.dayShort.name) + ' every 4 hours'
+                                       : 'Only ~' + gp(c.dayShort.vol) + ' ' + esc(c.dayShort.name) + ' trade a day') : '',
           '~' + gp(Math.floor(c.dayUnits)) + ' a day takes about ' + dur(c.dayHours) + ' to make',
           start > 0 ? '💰 Needs about <b>' + gp(start) + ' gp</b> for a day\'s batch' : '',
           c.priceWarn ? '<span class="risk-note">' + c.priceWarn + '</span>' : '',
@@ -7780,6 +7794,8 @@
           '~' + gp(c.vol) + ' sell a day',
           c.limit === "sell" ? '<span class="low-volume">🐢 Only a day\'s sales are counted</span>' : '',
           c.limit === "buy" ? '<span class="low-volume">🐢 Only ~' + gp(c.short.vol) + ' ' + esc(c.short.name) + ' trade a day, so only that many are counted</span>' : '',
+          c.limit === "geLimit" ? '<span class="low-volume">🛒 The GE only sells you ' + gp(c.short.lim) + ' ' + esc(c.short.name) +
+            ' every 4 hours (an hour needs ' + gp(Math.round(c.buys.find(b => b.name === c.short.name).n)) + '), so only that much of the hour is counted</span>' : '',
           start > 0 ? '💰 Needs about <b>' + gp(start) + ' gp</b> to start (the ingredients for that hour)' : '',
           c.canMake ? '<b>Your bank can make ' + gp(c.canMake) + ' now</b> (' + profit(c.bankProfit) + ')' : '',
           c.priceWarn ? '<span class="risk-note">' + c.priceWarn + '</span>' : '',
