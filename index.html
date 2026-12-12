@@ -9172,8 +9172,9 @@
     const got = b.sales.reduce((s, x) => s + (Number(x.got) || 0), 0);
     const sold = b.sales.reduce((s, x) => s + (Number(x.qty) || 0), 0);
     const left = Math.max(0, b.qty - sold);
-    const leftValue = left * (guidePrice(b.item) || 0);
-    const bankValue = b.buys.reduce((s, x) => s + (Number(x.owned) || 0) * (guidePrice(x.name) || 0), 0);
+    // Unsold: what it would really fetch (the sell price setting, real trades when the guide is out of date, after the tax)
+    const leftEach = sellNet(b.item), leftValue = left * (isNaN(leftEach) ? 0 : leftEach);
+    const bankValue = b.buys.reduce((s, x) => s + (Number(x.owned) || 0) * (price(x.name) || 0), 0);
     return { spent, got, sold, left, leftValue, bankValue, profit: got - spent, ifSold: got + leftValue - spent };
   }
 
@@ -10919,7 +10920,8 @@
       await priceMakeItems(names);
       const snap = { t, total: 0, items: {} };
       Object.entries(bank.items).forEach(([name, qty]) => {
-        const each = /^coins$/i.test(name) ? 1 : guidePrice(name);
+        // GE guide price, except where it's far from what the item really trades at (rare items): then real trades
+        const each = /^coins$/i.test(name) ? 1 : staleGuide(name) || staleGuideLow(name) ? Math.round(realPrice(name)) : guidePrice(name);
         const price = isNaN(each) ? null : each;
         snap.items[name] = [qty, price];
         if (price !== null) snap.total += qty * price;
@@ -11047,6 +11049,8 @@
         const w = [];
         if (r.q1 !== r.q0) w.push((r.q1 > r.q0 ? "+" : "−") + gp(Math.abs(r.q1 - r.q0)) + (r.q1 === 0 ? " (all gone)" : r.q0 === 0 ? " (new)" : ""));
         if (r.pThen && r.pNow !== r.pThen) w.push("price " + (r.pNow > r.pThen ? "+" : "−") + Math.abs((r.pNow - r.pThen) / r.pThen * 100).toFixed(1) + "%");
+        // A count that jumped 10× or more (worth 1M+) is more often a misread scan than real
+        if (r.q0 > 0 && r.q1 > 0 && Math.max(r.q1 / r.q0, r.q0 / r.q1) >= 10 && Math.abs(r.byQty) >= 1e6) w.push("⚠ check the scan");
         return w.join(", ");
       };
       const table = (title, list, empty) => '<div class="bv-movers-col"><h3>' + title + '</h3>' + (list.length ?
@@ -12087,7 +12091,9 @@
 
       if (!l || !(l.low > 0) || !(l.high > 0)) return null;
 
-      return { lo: l.low, hi: l.high, age: Math.max(now - l.lowTime, now - l.highTime) };
+      // (stale: one side's last trade is over 2 hours old, so the gap may be gone)
+      const age = Math.max(now - l.lowTime, now - l.highTime);
+      return { lo: l.low, hi: l.high, age, stale: age > 7200 };
 
     }
 
@@ -12095,7 +12101,7 @@
 
     if (!d || !(d.avgLowPrice > 0) || !(d.avgHighPrice > 0)) return null;
 
-    return { lo: Math.round(d.avgLowPrice), hi: Math.round(d.avgHighPrice), age: NaN };
+    return { lo: Math.round(d.avgLowPrice), hi: Math.round(d.avgHighPrice), age: NaN, stale: false };
 
   }
 
@@ -12127,7 +12133,7 @@
 
     const hourEach = h && h.avgLowPrice > 0 && h.avgHighPrice > 0 ? h.avgHighPrice - geTax(it.name, h.avgHighPrice) - h.avgLowPrice : NaN;
 
-    return { id, name: it.name, members: it.members, limit: it.limit, lo: p.lo, hi: p.hi, age: p.age, tax, each,
+    return { id, name: it.name, members: it.members, limit: it.limit, lo: p.lo, hi: p.hi, age: p.age, stale: p.stale, tax, each,
 
              pct: each / p.lo * 100, lv, hv, vol: Math.min(lv, hv), perLimit: it.limit ? it.limit * each : NaN,
 
@@ -12251,7 +12257,7 @@
 
       (!minP || x.lo >= minP) && (!maxP || x.lo <= maxP) && (!minPct || x.pct >= minPct) &&
 
-      (!q || x.name.toLowerCase().includes(q)) && (flSet.risky || x.pct <= 30) &&
+      (!q || x.name.toLowerCase().includes(q)) && (flSet.risky || (x.pct <= 30 && !x.stale)) &&
 
       (flSet.members === "all" || (flSet.members === "f2p") === !x.members));
 
@@ -12748,7 +12754,10 @@
         const reqs = {};
         [...String(j.skill || "").matchAll(/data-mmg-skill="(\w+)" data-mmg-level="(\d+)" data-mmg-imp="([^"]*)"/g)]
           .filter(m => !m[3]).forEach(m => { const s = m[1].charAt(0).toUpperCase() + m[1].slice(1); reqs[s] = Math.max(reqs[s] || 0, Number(m[2])); });
-        const items = list => (list || []).map(x => ({ name: x.name, qty: perHour(x), wiki: Number(x.value) || 0 })).filter(x => x.name && x.qty > 0);
+        // (the wiki slips the Hunter/Woodcutting tables fix, e.g. Dazzling whirligigs, fixed here too)
+        const fixed = x => { const f = typeof MMG_FIXES !== "undefined" && MMG_FIXES[b.page_name + "|" + j.version + "|" + x.name];
+                             return f && Number(x.qty) === f[0] ? { ...x, qty: f[1] } : x; };
+        const items = list => (list || []).map(fixed).map(x => ({ name: x.name, qty: perHour(x), wiki: Number(x.value) || 0 })).filter(x => x.name && x.qty > 0);
         goalMmg.push({ page: b.page_name, name: mmgText(j.activity), version: mmgText(j.version), xpHr, reqs,
                        members: !!j.members, combat: j.xp.some(x => /^(combat|melee)$/i.test(x.skill)),
                        outs: items(j.outputs), ins: items(j.inputs) });
@@ -12785,6 +12794,7 @@
         const perHour = 3600 / makeSeconds(r);
         add({ name: recipeName(r), level: r.level, xpEach: r.xp, xpHr: r.xp * perHour, gpHr: (best.money - cost) * perHour,
               icon: r.product, vol: best.vol, perHour, src: "Potions table",
+              buys: (() => { try { return matsOf(r).reduce((list, m) => potionBuys(m.key, m.units, list), []); } catch (e) { return []; } })(),
               log: { item: r.product, per: 1, mats: null, sell: sellPrice(r.product) } });
       });
     });
@@ -12858,6 +12868,17 @@
     return Object.entries(m.reqs || {}).filter(([s, l]) => s !== skill && GOAL_SKILLS.includes(s) && (accountLevels[s] || 0) < l && Object.keys(accountLevels).length)
       .map(([s, l]) => l + " " + s);
   }
+  // The bought ingredient whose GE buy limit an hour of this goes past most (or null)
+  function goalLimitShort(m) {
+    const L = m.log;
+    if ((!L && !m.buys) || typeof buyLimit !== "function") return null;
+    const perHr = m.buys ? m.buys.map(x => ({ name: x.name, n: x.n * m.perHour }))
+      : L.mmg ? L.ins.map(x => ({ name: x.name, n: x.qty }))
+      : (L.mats || []).map(x => ({ name: x.name, n: x.count * (m.xpEach ? m.xpHr / m.xpEach : m.perHour / (L.per || 1)) }));
+    let worst = null;
+    perHr.forEach(x => { const lim = buyLimit(x.name); if (lim && x.n > lim && (!worst || x.n / lim > worst.n / worst.lim)) worst = { name: x.name, n: x.n, lim }; });
+    return worst;
+  }
   // "Profit per XP": higher is cheaper (negative = it costs you)
   const goalPerXp = m => m.gpHr / m.xpHr;
 
@@ -12908,7 +12929,9 @@
       qty = Math.max(1, Math.round(main ? main.qty * s.hours : s.hours));
       L.ins.forEach(x => { ing[x.name] = Math.ceil(x.qty * s.hours); });
       if (!L.ins.length) type = "Gathering";
-      sellEach = main ? L.outs.reduce((t, x) => t + x.qty * (goalBuy(x) || 0), 0) / main.qty : NaN;   // (all the drops, per main item)
+      // (all the drops, per main item; gross sell price, before the tax, as planned money always is)
+      const gross = x => { const s = priceEntry(x.name) ? sellPrice(x.name) : NaN; return !isNaN(s) ? s : goalGePrices && goalGePrices[x.name] > 0 ? goalGePrices[x.name] : x.wiki; };
+      sellEach = main ? L.outs.reduce((t, x) => t + x.qty * (gross(x) || 0), 0) / main.qty : NaN;
     } else {
       const units = Math.max(1, Math.ceil(s.count));
       qty = Math.max(1, Math.round(units * (L.per || 1)));
@@ -12956,12 +12979,15 @@
       '<ol class="goal-steps">' + r.steps.map((s, i) => {
         const other = goalOtherNeeds(s.m, skill);
         const thin = s.m.perHour > 0 && s.m.vol >= 0 && s.m.perHour > s.m.vol;
+        const lim = goalLimitShort(s.m);
         return '<li><span class="goal-lv">' + goalLevelOf(s.fromXp) + ' → ' + (s.toXp >= goalXpFor(120) ? 120 : goalLevelOf(s.toXp)) + '</span> ' +
           goalMethodName(s.m) +
           '<span class="sub">' + (s.count >= 1 ? '≈ ' + gp(s.count) + ' made · ' : '') +
           gp(s.xp) + ' XP · ' + hoursText(s.hours) + ' · ' + goalGpText(s.gp) + ' gp' +
           (s.m.guess ? ' · <span class="muted" title="The wiki doesn\'t say how long this takes, so the time is a guess">≈ time guessed</span>' : '') +
           (thin ? '<br><span class="low-volume">🐢 only ~' + gp(s.m.vol) + ' sell a day: selling ' + gp(s.m.perHour) + ' an hour will take longer</span>' : '') +
+          (lim && Math.ceil(lim.n * s.hours / lim.lim) > 1 ? '<br><span class="low-volume">🛒 the GE only sells you ' + gp(lim.lim) + ' ' + esc(lim.name) + ' every 4 hours, and an hour needs ' + gp(Math.ceil(lim.n)) +
+            ': buying it all takes ~' + hoursText(Math.max(0, Math.ceil(lim.n * s.hours / lim.lim) - 1) * 4) + ' of waiting for limits unless you have some</span>' : '') +
           (other.length ? '<br><span class="low-volume">needs ' + esc(other.join(", ")) + '</span>' : '') + '</span>' +
           (s.m.log ? '<button class="plain-btn goal-log" data-glog="' + kind + ':' + i + '" title="Adds this step to the 📒 Production log: what to make, how many, ingredients and the planned gp and time">📒 Start batch</button>' : '') +
           '</li>';
@@ -13153,6 +13179,10 @@
     if (!fl || !fl.items[a.itemId]) return NaN;
 
     const x = flRow(a.itemId);
+
+    // A margin from two last trades hours apart may already be gone: don't alert on it
+
+    if (x && x.stale && (a.field === "each" || a.field === "pct")) return NaN;
 
     return x ? x[a.field] : NaN;
 
@@ -14216,7 +14246,7 @@
         '<td style="white-space:normal;min-width:160px">' + itemIcon(r.name) + '<b>' + esc(r.name) + '</b><span class="sub">for ' + esc(r.from.join(" · ")) + '</span></td>' +
         '<td>' + gp(Math.ceil(r.need)) + '</td>' +
         '<td>' + (shopSet.useBank ? (r.have ? gp(Math.min(r.have, Math.ceil(r.need))) + (r.have > r.need ? '<span class="sub">of ' + gp(r.have) + '</span>' : '') : '–') : '<span class="muted">off</span>') + '</td>' +
-        '<td><b>' + (r.buy ? gp(r.buy) : '<span class="profit-pos">0</span>') + '</b></td>' +
+        '<td><b>' + (r.buy ? gp(r.buy) : '<span class="profit-pos">0</span>') + '</b>' + (r.buy && typeof limitNote === "function" ? limitNote(r.name, r.buy) : '') + '</td>' +
         '<td>' + (isNaN(r.each) ? '–' : gp(r.each)) + '</td>' +
         '<td>' + (r.buy ? (isNaN(r.cost) ? '–' : gp(Math.round(r.cost))) : '') + '</td></tr>';
     }).join('');
