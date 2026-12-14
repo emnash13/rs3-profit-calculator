@@ -942,6 +942,27 @@
   select, input[type="text"], input[type="search"] { max-width: 100%; }
   [id^="tab"] select { max-width: 100%; }
 }
+
+  /* Batch timer: button + clock on each open batch's top line (also when folded) */
+  .batch-card .batch-head .timer-quick { display: inline-flex; align-items: baseline; gap: 8px; }
+  .batch-card.folded .batch-head .timer-quick .plain-btn { display: inline-block; }
+  .timer-quick .plain-btn { padding: 3px 10px; }
+  .timer-quick.running .plain-btn { color: var(--green); border-color: var(--green); }
+  .tq-clock { font-variant-numeric: tabular-nums; color: var(--muted); font-size: .9rem; }
+  .timer-quick.running .tq-clock { color: var(--green); }
+  .timer-long { margin: 6px 0; padding: 8px 10px; border: 1px solid var(--gold); border-radius: 6px; font-size: .9rem; }
+  .timer-long[hidden] { display: none; }
+  /* Timer bar on every tab while a batch is timed */
+  #timerChip { position: fixed; left: 12px; bottom: 12px; z-index: 50; display: flex; align-items: center; gap: 8px;
+    background: var(--panel); border: 2px solid var(--green); border-radius: 999px; padding: 4px 6px 4px 12px;
+    box-shadow: 0 4px 14px rgba(0,0,0,.5); font-size: .9rem; max-width: calc(100vw - 24px); }
+  #timerChip[hidden] { display: none; }
+  #timerChip.long { border-color: var(--gold); }
+  #timerChip .tc-name { background: none; border: none; color: var(--text, #eee); font: inherit; cursor: pointer; padding: 0;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 45vw; }
+  #timerChip .tc-name:hover { color: var(--gold); }
+  #timerChip .tc-clock { color: var(--green); font-variant-numeric: tabular-nums; font-weight: bold; }
+  #timerChip .tc-pause { background: var(--green); color: #111; border: none; border-radius: 999px; width: 30px; height: 30px; cursor: pointer; display: grid; place-items: center; }
 </style>
 </head>
 
@@ -9185,6 +9206,36 @@
   function batchSeconds(b) {
     return (Number(b.timeSecs) || 0) + (b.timerStart ? (Date.now() - b.timerStart) / 1000 : 0);
   }
+  // Pause: add this run to the batch's time, and keep it as a "sitting".
+  // runSecs (optional) = how long the run really was, when you forgot to pause.
+  function stopTimer(b, runSecs) {
+    if (!b.timerStart) return;
+    const secs = runSecs == null ? (Date.now() - b.timerStart) / 1000 : Math.max(0, runSecs);
+    (b.runs = Array.isArray(b.runs) ? b.runs : []).push([b.timerStart, b.timerStart + Math.round(secs * 1000)]);
+    b.timeSecs = Math.round((Number(b.timeSecs) || 0) + secs);
+    b.timerStart = null; b.timerOk = null;
+  }
+  // Start (or resume) — you can only make one batch at a time, so any other
+  // running timer is paused first
+  function startTimer(b) {
+    batches.forEach(x => { if (x !== b && x.timerStart) stopTimer(x); });
+    b.timerStart = Date.now(); b.timerOk = null;
+  }
+  const TIMER_LONG = 3 * 3600;   // a run this long asks "did you forget to pause?"
+  function runSeconds(b) { return b.timerStart ? (Date.now() - b.timerStart) / 1000 : 0; }
+  function timerLongAsk(b) { return b.timerStart && runSeconds(b) >= TIMER_LONG && b.timerOk !== b.timerStart; }
+  function timerLabel(b) { return b.timerStart ? "⏸ Pause" : batchSeconds(b) ? "▶ Resume timer" : "▶ Start timer"; }
+  function clockText(b) {
+    const t = batchSeconds(b);
+    return b.timerStart ? "● " + clock(t) : t ? "⏸ " + clock(t) + " so far" : "";
+  }
+  // The pause/start button and clock on a batch's top line (shown folded too)
+  function timerQuickHtml(b) {
+    if (b.done) return "";
+    return '<span class="timer-quick' + (b.timerStart ? ' running' : '') + '">' +
+      '<button class="plain-btn" data-act="timer" data-b="' + b.id + '" data-tbtn="' + b.id + '">' + timerLabel(b) + '</button>' +
+      '<span class="tq-clock" data-clock="' + b.id + '">' + clockText(b) + '</span></span>';
+  }
   function clock(seconds) {   // 5025 → "1:23:45"
     const s = Math.floor(seconds);
     return Math.floor(s / 3600) + ":" + String(Math.floor(s / 60) % 60).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
@@ -9238,6 +9289,11 @@
     return null;
   }
 
+  // "1:23:45 in all · 3 sittings"
+  function totalText(b) {
+    const t = batchSeconds(b), n = (Array.isArray(b.runs) ? b.runs.length : 0) + (b.timerStart ? 1 : 0);
+    return t ? clock(t) + ' in all' + (n > 1 ? ' · ' + n + ' sittings' : '') : '';
+  }
   function timerHtml(b) {
     const running = !!b.timerStart;
     const wiki = wikiTime(b.item);
@@ -9248,23 +9304,79 @@
       '<input type="number" min="0" step="0.25" value="' + (Math.round((Number(b.timeSecs) || 0) / 36) / 100 || "") +
         '" placeholder="0" data-b="' + b.id + '" data-k="batch" data-f="hours" style="width:80px"' +
         (running ? ' title="Time before this run of the timer — the running time is added when you stop it"' : '') + '> hours' +
-      '<button class="plain-btn" data-act="timer" data-b="' + b.id + '">' + (running ? '⏸ Stop timer' : '▶ Start timer') + '</button>' +
-      '<span class="status' + (running ? ' ok' : '') + '" data-clock="' + b.id + '">' +
-        (running ? '● running — ' + clock(batchSeconds(b)) + ' in all' : batchSeconds(b) ? clock(batchSeconds(b)) + ' in all' : '') + '</span>' +
+      (b.done ? '<button class="plain-btn" data-act="timer" data-b="' + b.id + '" data-tbtn="' + b.id + '">' + timerLabel(b) + '</button>' : '') +
+      '<span class="status" data-total="' + b.id + '">' + totalText(b) + '</span>' +
       wikiLine +
-    '</div>';
+    '</div>' +
+    // Forgot to pause? Shown once a single run passes 3 hours
+    '<div class="timer-long" data-long="' + b.id + '"' + (timerLongAsk(b) ? '' : ' hidden') + '>⚠️ The timer has been running for <b data-longclock="' + b.id + '">' +
+      clock(runSeconds(b)) + '</b> without a pause. Forgot to pause it? ' +
+      '<button class="plain-btn" data-act="timerKeep" data-b="' + b.id + '">I\'m still going</button> ' +
+      '<span>or this run really took <input type="number" min="0" step="0.25" data-fix="' + b.id + '" style="width:70px" placeholder="hours"> hours ' +
+      '<button class="plain-btn" data-act="timerFix" data-b="' + b.id + '">Pause with that time</button></span></div>';
   }
   // Running timers: tick the clock every second, and the profit per hour every 15
   let timerTicks = 0;
+  setTimeout(() => drawTimerChip(), 0);
   setInterval(() => {
     timerTicks++;
     batches.filter(b => b.timerStart).forEach(b => {
-      const c = document.querySelector('[data-clock="' + b.id + '"]');
-      if (c) c.textContent = "● running — " + clock(batchSeconds(b)) + " in all";
+      document.querySelectorAll('[data-clock="' + b.id + '"]').forEach(c => { c.textContent = clockText(b); });
+      const tot = document.querySelector('[data-total="' + b.id + '"]');
+      if (tot) tot.textContent = totalText(b);
+      const long = document.querySelector('[data-long="' + b.id + '"]');
+      if (long) {
+        long.hidden = !timerLongAsk(b);
+        const lc = long.querySelector('[data-longclock]');
+        if (lc && !long.hidden) lc.textContent = clock(runSeconds(b));
+      }
       const sum = document.querySelector('[data-sum="' + b.id + '"]');
       if (sum && timerTicks % 15 === 0) sum.innerHTML = batchSummaryHtml(b);
     });
+    drawTimerChip();
   }, 1000);
+
+  // --- Timer bar on every tab while a batch is being timed ---
+  // Shows the batch, its clock and a pause button; the name jumps to the batch.
+  // The browser tab's title shows the clock too, so you see it from the game.
+  const baseTitle = document.title;
+  let timerChip = null;
+  function drawTimerChip() {
+    const b = batches.find(x => x.timerStart);
+    if (!b) {
+      if (timerChip) timerChip.hidden = true;
+      if (document.title !== baseTitle) document.title = baseTitle;
+      return;
+    }
+    if (!timerChip) {
+      timerChip = document.createElement("div");
+      timerChip.id = "timerChip";
+      timerChip.innerHTML = '<button class="tc-name" title="Show this batch in the Production log"></button>' +
+        '<span class="tc-clock"></span><button class="tc-pause" title="Pause the timer" aria-label="Pause the timer"><svg viewBox="0 0 10 10" width="12" height="12"><rect x="1.5" y="1" width="2.5" height="8" fill="currentColor"/><rect x="6" y="1" width="2.5" height="8" fill="currentColor"/></svg></button>';
+      document.body.appendChild(timerChip);
+      timerChip.addEventListener("click", e => {
+        const cur = batches.find(x => String(x.id) === timerChip.dataset.b);
+        if (!cur) return;
+        if (e.target.closest(".tc-pause")) {
+          stopTimer(cur); saveBatches();
+          if (!document.getElementById("tabLog").hidden) renderLog();
+          drawTimerChip(); return;
+        }
+        if (e.target.closest(".tc-name")) {
+          document.getElementById("tabBtnLog").click();
+          if (cur.collapsed) { cur.collapsed = false; saveBatches(); renderLog(); }
+          const card = document.querySelector('[data-card="' + cur.id + '"]');
+          if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      });
+    }
+    timerChip.hidden = false;
+    timerChip.dataset.b = b.id;
+    timerChip.classList.toggle("long", !!timerLongAsk(b));
+    timerChip.querySelector(".tc-name").textContent = "⏱ " + b.item;
+    timerChip.querySelector(".tc-clock").textContent = clock(batchSeconds(b));
+    document.title = "⏱ " + clock(batchSeconds(b)) + " · " + baseTitle;
+  }
 
   function batchSummaryHtml(b) {
     const s = batchSums(b);
@@ -10337,10 +10449,10 @@
       // Folded: just the top line plus a one-line summary
       const folded = isFolded(b), sums = batchSums(b);
       const foldLine = '<div class="fold-line">' + gp(b.qty) + ' made · sold ' + gp(sums.sold) + ' · profit so far ' + profit(sums.profit) + ' gp ' +
-        (b.done ? '' : toBuyText(b)) + (b.timerStart ? ' · <span class="profit-pos">⏱ timer running</span>' : '') + '</div>';
+        (b.done ? '' : toBuyText(b)) + '</div>';
       return '<div class="panel batch-card' + (b.done ? ' done' : '') + (folded ? ' folded' : '') + '" data-card="' + b.id + '">' +
         '<div class="batch-head"><h2><button class="fold-btn" data-act="fold" data-b="' + b.id + '" title="' + (folded ? 'Show this batch' : 'Fold this batch away') + '">' +
-          (folded ? '▸' : '▾') + '</button>' + '<span class="dose-hover">' + (b.done ? '✅ ' : '🧪 ') + esc(b.item) + (doseOf(b.item) ? ' ' + doseButton(b.item) : '') + '</span></h2>' +
+          (folded ? '▸' : '▾') + '</button>' + '<span class="dose-hover">' + (b.done ? '✅ ' : '🧪 ') + esc(b.item) + (doseOf(b.item) ? ' ' + doseButton(b.item) : '') + '</span></h2>' + timerQuickHtml(b) +
           '<span class="status">' + esc([b.skill, b.type].filter(Boolean).join(" · ")) + ' · started ' + esc(b.started) +
             (b.completed ? ' · finished ' + esc(b.completed) : '') + (isNaN(ge) ? '' : ' · GE now ' + gp(ge)) + inBank +
             (b.notionUrl ? ' · <a href="' + esc(b.notionUrl) + '" target="_blank" rel="noopener" style="color:var(--gold)">from Notion</a>' : '') + '</span>' +
@@ -10491,12 +10603,19 @@
     if (act === "useStart") useBatchStart(b, Number(btn.dataset.o));
     // Start the timer, or stop it and add the time it ran to the batch
     if (act === "timer") {
-      if (b.timerStart) { b.timeSecs = batchSeconds(b); b.timerStart = null; }
-      else b.timerStart = Date.now();
+      if (b.timerStart) stopTimer(b); else startTimer(b);
+    }
+    // The "forgot to pause?" question: keep this run going, or pause with the real time
+    if (act === "timerKeep") b.timerOk = b.timerStart;
+    if (act === "timerFix") {
+      const box = document.querySelector('[data-fix="' + b.id + '"]');
+      const h = box ? Number(box.value) : NaN;
+      if (!(h >= 0) || box.value === "") { if (box) box.focus(); return; }
+      stopTimer(b, h * 3600);
     }
     // Forgot to time it: fill in the wiki's time for the whole batch
     if (act === "useWikiTime") { const w = wikiTime(b.item); if (w) b.timeSecs = Math.round(w.each * b.qty); }
-    if (act === "toggleDone") { b.done = !b.done; if (b.done && !b.completed) b.completed = today(); }
+    if (act === "toggleDone") { b.done = !b.done; if (b.done && !b.completed) b.completed = today(); if (b.done) stopTimer(b); }
     if (act === "copyNotion") { showNotionCopy(b); return; }
     if (act === "again") {
       const nb = makeAgain(b);
