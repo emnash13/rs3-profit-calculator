@@ -963,6 +963,48 @@
   #timerChip .tc-name:hover { color: var(--gold); }
   #timerChip .tc-clock { color: var(--green); font-variant-numeric: tabular-nums; font-weight: bold; }
   #timerChip .tc-pause { background: var(--green); color: #111; border: none; border-radius: 999px; width: 30px; height: 30px; cursor: pointer; display: grid; place-items: center; }
+
+  /* 📅 Dailies tab */
+  #tabDailies [hidden] { display: none !important; }
+  .daily-resets { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; margin: 0 0 12px; }
+  .daily-reset { background: var(--input-bg); border: 1px solid var(--panel-edge); border-radius: 10px; padding: 8px 12px; display: flex; flex-direction: column; }
+  .daily-reset-k { color: var(--muted); font-size: .85rem; }
+  .daily-reset b { color: var(--gold); font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+  .daily-list { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 14px; }
+  .daily-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.2fr) auto; gap: 6px 14px; align-items: center;
+    background: var(--input-bg); border: 1px solid var(--panel-edge); border-radius: 10px; padding: 8px 12px; }
+  .daily-row.done { opacity: .55; }
+  .daily-row.done .daily-name a, .daily-row.done .daily-name { text-decoration: line-through; text-decoration-color: var(--muted); }
+  .daily-tick { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; min-width: 0; }
+  .daily-tick input { width: 20px; height: 20px; margin-top: 1px; flex: 0 0 auto; accent-color: var(--gold); }
+  .daily-tick .item-icon { flex: 0 0 auto; }
+  .daily-name { display: flex; flex-direction: column; min-width: 0; }
+  .daily-val { display: flex; flex-direction: column; min-width: 0; }
+  .daily-gp { font-weight: bold; }
+  .daily-warn { color: #e0a54a; cursor: help; }
+  .daily-side { display: flex; align-items: center; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+  .daily-when { font-size: .85rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .daily-when.ready { color: var(--green); font-weight: bold; }
+  .daily-btns { display: flex; gap: 4px; }
+  .daily-btns .plain-btn { padding: 3px 8px; min-width: 32px; }
+  .daily-flash { grid-column: 1 / -1; font-size: .85rem; }
+  .daily-kinds .plain-btn.current { color: #1b1712; background: var(--gold); border-color: var(--gold); }
+  .daily-add-table { width: 100%; min-width: 0 !important; }
+  .daily-add-table td:first-child { white-space: normal; min-width: 280px; }
+  .daily-add-table td:last-child, .daily-add-table td:nth-child(2), .daily-add-table td:nth-child(3) { white-space: nowrap; }
+  .daily-badge { display: inline-block; margin-left: 6px; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--gold); color: #1b1712;
+    font-size: .75rem; font-weight: bold; line-height: 18px; text-align: center; vertical-align: 1px; }
+  .sub-inline { color: var(--muted); font-size: .8rem; font-weight: normal; }
+  @media (max-width: 700px) {
+    .daily-row { grid-template-columns: minmax(0, 1fr) auto; }
+    .daily-val { grid-column: 1 / 2; padding-left: 28px; }
+    .daily-side { grid-column: 2; grid-row: 1 / span 2; flex-direction: column; align-items: flex-end; }
+    .daily-resets { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .daily-reset { padding: 6px 8px; }
+    .daily-reset b { font-size: 1.05rem; }
+    .daily-reset-k, .daily-reset .sub { font-size: .72rem; }
+    .daily-val:empty { display: none; }
+  }
 </style>
 </head>
 
@@ -1031,6 +1073,7 @@
     <button class="tab-btn" id="tabBtnGear" role="tab" data-tab="gear">⚔ Best equipment</button>
     <button class="tab-btn" id="tabBtnGoals" role="tab" data-tab="goals">🎯 Goals</button>
     <button class="tab-btn" id="tabBtnShop" role="tab" data-tab="shop">🛒 Shopping list</button>
+    <button class="tab-btn" id="tabBtnDailies" role="tab" data-tab="dailies">📅 Dailies</button>
     <button class="tab-btn" id="tabBtnFlip" role="tab" data-tab="flip">💹 Flipping</button>
     <button class="tab-btn" id="tabBtnAlerts" role="tab" data-tab="alerts">🔔 Alerts</button>
   </div>
@@ -2608,6 +2651,52 @@
   </div>
   </div>
 
+  <!-- ===================== DAILIES TAB ===================== -->
+  <div id="tabDailies" hidden>
+  <p class="wiki-credit">Money making guides, prices and icons: <a href="https://runescape.wiki/" target="_blank" rel="noopener">RuneScape Wiki</a> (<a href="https://creativecommons.org/licenses/by-nc-sa/3.0/" target="_blank" rel="noopener">CC BY-NC-SA 3.0</a>). Thank you, wiki editors!</p>
+  <div class="panel">
+    <h2>📅 Dailies</h2>
+    <p class="explain">Your daily, weekly and monthly jobs. Ticks clear themselves at the game's resets, and runs on their own timer (like herb runs)
+      come back when they're ready again. The gp for each job comes from the RuneScape Wiki's money making guides at today's GE prices
+      (after the 2% tax), with the best ones at the top.</p>
+    <div class="daily-resets" id="dailyResets"></div>
+    <div class="settings">
+      <span id="dailySum"></span>
+      <span class="status" id="dailyStatus"></span>
+    </div>
+    <div id="dailyMine"></div>
+    <p class="footnote">🛒 puts what one run uses on the Shopping list. 📒 starts a Production log batch for one run, so you can see later how it really went.
+      ✕ takes a job off your list (you can add it back below). <button class="plain-btn" id="dailyUntickAll">Untick everything</button>
+      <button class="plain-btn" id="dailyStarters" title="Puts back the jobs the list started with (your own jobs stay)">Start the list again</button></p>
+  </div>
+  <div class="panel">
+    <h2>➕ Add jobs</h2>
+    <p class="explain">Every money making guide on the wiki that repeats, best gp first. "Needs" means your hiscore levels are too low for it yet;
+      ⚠️ means check before you rely on the number (few sales a day, a thin margin, or a price that isn't backed by recent trades).</p>
+    <div class="settings daily-kinds" id="dailyAddKinds">
+      <button class="plain-btn" data-dkind="daily">☀️ Daily</button><button class="plain-btn" data-dkind="weekly">🗓 Weekly</button>
+      <button class="plain-btn" data-dkind="monthly">🌙 Monthly</button><button class="plain-btn" data-dkind="timer">⏳ Runs & timers</button>
+      <button class="plain-btn" data-dkind="herb">🌱 Herb runs</button><button class="plain-btn" data-dkind="all">All</button>
+      <input type="text" id="dailyFind" placeholder="Search" style="width:160px" autocomplete="off" aria-label="Search the jobs">
+    </div>
+    <div class="table-wrap" id="dailyAddRows"><table class="daily-add-table"><thead><tr><th>Job</th><th>How often</th><th>gp a run</th><th>Time</th><th></th></tr></thead>
+      <tbody id="dailyAddBody"></tbody></table></div>
+    <p class="status" id="dailyAddMsg"></p>
+    <h3 class="fl-h3">✏️ Your own job</h3>
+    <div class="settings">
+      <input type="text" id="dailyOwnName" placeholder="What to do" style="width:200px" autocomplete="off" aria-label="Job name">
+      <select id="dailyOwnEvery" aria-label="How often"><option value="daily">Every day</option><option value="weekly">Every week</option><option value="monthly">Every month</option><option value="timer">Every few hours</option></select>
+      <span id="dailyOwnHoursWrap" hidden><input type="text" id="dailyOwnHours" inputmode="decimal" placeholder="hours" style="width:70px" aria-label="Hours until it's ready again"> hours</span>
+      <input type="text" id="dailyOwnGp" inputmode="numeric" placeholder="gp it makes (optional)" style="width:170px" aria-label="gp it makes">
+      <input type="text" id="dailyOwnMins" inputmode="decimal" placeholder="minutes (optional)" style="width:140px" aria-label="Minutes it takes">
+      <button class="small-btn" id="dailyOwnAdd">Add</button>
+      <span class="status" id="dailyOwnMsg"></span>
+    </div>
+    <p class="footnote">Saved in this browser (and in 💾 Save backup). Wiki guides that say "24 hours" are counted as daily jobs and clear at the daily reset;
+      ones that say a week clear at the weekly reset. Anything else runs on its own timer from when you tick it.</p>
+  </div>
+  </div>
+
   <!-- ===================== GOALS TAB ===================== -->
   <div id="tabGoals" hidden>
   <p class="wiki-credit">Data and icons: <a href="https://runescape.wiki/" target="_blank" rel="noopener">RuneScape Wiki</a> (<a href="https://creativecommons.org/licenses/by-nc-sa/3.0/" target="_blank" rel="noopener">CC BY-NC-SA 3.0</a>). Thank you, wiki editors!</p>
@@ -3896,8 +3985,8 @@
   // Besides the GE guide price, the Grand Exchange shows a "Recent Trading
   // Price": what items have actually been selling for. The game sends every
   // completed trade to the RuneScape Wiki (prices.runescape.wiki), so we take
-  // the average price of the last hour's trades — or the last day's, for items
-  // with fewer than 10 trades in the hour. Buying costs stay at the guide price;
+  // the average price of the last day's trades (the last hour's only for items
+  // nobody sold all day). Buying costs stay at the guide price;
   // "Price you sell at" (top of the page) picks what selling uses.
   const TRADE_API = "https://prices.runescape.wiki/api/v2/rs/";
   let trades = {};   // name → { price, high, low, n, period }
@@ -3922,10 +4011,12 @@
       Object.entries(prices).forEach(([name, p]) => {
         if (!p || !p.id) return;
         const hd = hour.data && hour.data[p.id], dd = day.data && day.data[p.id];
-        // Instant-sell price: what people selling straight away actually got.
-        // Last hour's if 10+ sold instantly then, else the last day's.
+        // Instant-sell price: what people selling straight away actually got, over the last day
+        // (the last hour's only if nothing sold instantly all day). Dec 15 2026: the last hour swung
+        // too much, e.g. right after the daily reset shop-run items get dumped (Soul runes 615 in the
+        // hour vs 974 over the day, Pot of flour 50 vs 980).
         const sold = (d, period) => d && d.avgLowPrice != null && d.lowPriceVolume ? { price: d.avgLowPrice, sellN: d.lowPriceVolume, period } : null;
-        const ins = (sold(hd, "the last hour") && hd.lowPriceVolume >= 10 ? sold(hd, "the last hour") : null) || sold(dd, "the last day") || sold(hd, "the last hour");
+        const ins = sold(dd, "the last day") || sold(hd, "the last hour");
         const h = tradeAverage(hd), d = tradeAverage(dd), all = d || h;
         // (avg: what it really traded at, buys and sells together, over the last day if there is one)
         if (ins) out[name] = { ...(all || {}), ...ins, avg: all ? all.price : ins.price, allN: all ? all.n : ins.sellN };
@@ -8626,6 +8717,9 @@
     document.getElementById("tabBank").hidden = name !== "bank";
     document.getElementById("tabGoals").hidden = name !== "goals";
     document.getElementById("tabShop").hidden = name !== "shop";
+    const dailyTab = document.getElementById("tabDailies");
+    if (dailyTab) dailyTab.hidden = name !== "dailies";
+    if (name === "dailies" && typeof renderDailies === "function") renderDailies();
     if (name === "shop" && typeof renderShop === "function") renderShop();
     if (name === "goals" && typeof renderGoals === "function") renderGoals();
     document.getElementById("tabFlip").hidden = name !== "flip";
@@ -14444,10 +14538,503 @@
   setupShop();
   if (window.flStartTab === "shop" && typeof showTab === "function") showTab("shop");
 </script>
+<script>  // --- 📅 Dailies ---
+  // A checklist of daily, weekly and monthly jobs (and runs on their own timer, like herb runs) that
+  // clears itself at the game's resets: daily at 00:00 UTC, weekly on Wednesday at 00:00 UTC, monthly
+  // on the 1st at 00:00 UTC. A timer job is ready again its own time after you tick it.
+  // The gp for each job comes from the RuneScape Wiki's money making guides that repeat (shop runs,
+  // Vis wax, herb runs and other buy-limited runs), priced at today's GE prices after the 2% tax.
+  // You pick which jobs are on your list and can add your own. Settings: localStorage rs3profit-dailies.
+  const DAILY_KEY = "rs3profit-dailies";
+  let dailySet = { list: null, own: [], done: {}, add: "daily", find: "", started: false, seeded: false, meta: {} };
+  try { Object.assign(dailySet, JSON.parse(localStorage.getItem(DAILY_KEY)) || {}); } catch (e) {}
+  const dailySave = () => { try { localStorage.setItem(DAILY_KEY, JSON.stringify(dailySet)); } catch (e) {} };
+  const dEl = id => document.getElementById(id);
+  const DAILY_KINDS = [
+    { key: "daily", label: "Daily", icon: "☀️", note: "resets at 00:00 UTC" },
+    { key: "weekly", label: "Weekly", icon: "🗓", note: "resets Wednesday 00:00 UTC" },
+    { key: "monthly", label: "Monthly", icon: "🌙", note: "resets on the 1st, 00:00 UTC" },
+    { key: "timer", label: "Runs & timers", icon: "⏳", note: "ready again a set time after you tick it" }
+  ];
+  // Jobs that aren't money making guides (no gp worked out, just the tick)
+  const DAILY_BUILTIN = [
+    { id: "b:dc", name: "Daily challenges", kind: "daily", link: "Challenge_System" },
+    { id: "b:wh", name: "Wicked hood runes", kind: "daily", link: "Wicked_hood" },
+    { id: "b:tog", name: "Tears of Guthix", kind: "weekly", link: "Tears_of_Guthix" },
+    { id: "b:phs", name: "Penguin Hide and Seek", kind: "weekly", link: "Penguin_Hide_and_Seek" },
+    { id: "b:ago", name: "Agoroth", kind: "weekly", link: "Agoroth" },
+    { id: "b:rob", name: "Rush of Blood", kind: "weekly", link: "Rush_of_Blood" },
+    { id: "b:bt", name: "Big Top Bonanza (circus)", kind: "weekly", link: "Balthazar_Beauregard%27s_Big_Top_Bonanza" },
+    { id: "b:oys", name: "Giant Oyster", kind: "monthly", link: "Giant_Oyster" },
+    { id: "b:gs", name: "God statues", kind: "monthly", link: "God_statues" }
+  ];
+  // Wiki guides put on a new list to start with (you can take any of them off)
+  const DAILY_STARTERS = [/^Making vis wax/i, /^Mega shop run/i, /^Buying feathers$/i, /^Buying runes$/i,
+    /^Claiming flax from Geoffrey/i, /^Buying vials of water/i, /^Claiming pure essence/i];
+
+  // --- Reset times (all in UTC, like the game) ---
+  function dailyResetAfter(kind, t) {
+    const d = new Date(t);
+    const midnight = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+    if (kind === "daily") return midnight + 864e5;
+    if (kind === "weekly") { const add = (3 - d.getUTCDay() + 7) % 7 || 7; return midnight + add * 864e5; }   // Wednesday
+    if (kind === "monthly") return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1);
+    return NaN;
+  }
+  function dailyLastReset(kind, now) {
+    if (kind === "daily") return dailyResetAfter("daily", now) - 864e5;
+    if (kind === "weekly") return dailyResetAfter("weekly", now) - 7 * 864e5;
+    const d = new Date(now);
+    return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1);
+  }
+  // When a job can be done again (0 = now)
+  function dailyReadyAt(t, now) {
+    const at = dailySet.done[t.id];
+    if (!at) return 0;
+    if (t.kind === "timer") { const r = at + (t.hours || 24) * 36e5; return r > now ? r : 0; }
+    return at >= dailyLastReset(t.kind, now) ? dailyResetAfter(t.kind, now) : 0;
+  }
+  function dailyLeft(ms) {
+    const m = Math.max(1, Math.ceil(ms / 6e4)), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), mm = m % 60;
+    return d ? d + "d " + h + "h" : h ? h + "h " + String(mm).padStart(2, "0") + "m" : mm + "m";
+  }
+  function dailyLocal(t) { return new Date(t).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" }); }
+
+  // --- The wiki's money making guides that repeat ---
+  let dailyGuides = null, dailyLoading = false, dailyFailed = false;
+  function dailyHours(text) {
+    let h = 0, m;
+    const re = /([\d.]+)\s*(minute|min|hour|hr|day|week)/gi;
+    while ((m = re.exec(String(text)))) h += Number(m[1]) * ({ minute: 1 / 60, min: 1 / 60, hour: 1, hr: 1, day: 24, week: 168 })[m[2].toLowerCase()];
+    return h;
+  }
+  function dailyKindOf(h) {
+    if (h >= 20 && h <= 30) return "daily";
+    if (h >= 150 && h <= 180) return "weekly";
+    if (h >= 650 && h <= 750) return "monthly";
+    return "timer";
+  }
+  async function loadDailyGuides() {
+    if (dailyGuides || dailyLoading) return;
+    dailyLoading = true; dailyFailed = false;
+    try {
+      const q = "bucket('money_making_guide').select('page_name','obsolete','json').limit(5000).run()";
+      const d = await fetch("https://runescape.wiki/api.php?action=bucket&format=json&origin=*&query=" + encodeURIComponent(q)).then(r => r.json());
+      if (!d.bucket) throw new Error("no data");
+      const list = [];
+      d.bucket.filter(b => !b.obsolete).forEach(b => {
+        let j;
+        try { j = JSON.parse(b.json); } catch (e) { return; }
+        if (!j.recurrence) return;
+        const hours = dailyHours(j.recurrence);
+        if (!(hours > 0)) return;
+        const name = mmgText(j.activity), version = /^none$/i.test(mmgText(j.version)) ? "" : mmgText(j.version);
+        const reqs = {};
+        [...String(j.skill || "").matchAll(/data-mmg-skill="(\w+)" data-mmg-level="(\d+)" data-mmg-imp="([^"]*)"/g)]
+          .filter(m => !m[3]).forEach(m => { const s = m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase(); reqs[s] = Math.max(reqs[s] || 0, Number(m[2])); });
+        // (no Necromancy)
+        if (reqs.Necromancy || (j.xp || []).some(x => /necromancy/i.test(x.skill)) || /necromancy|ritual/i.test(name + " " + version)) return;
+        const items = l => (l || []).map(x => ({ name: x.name, qty: Number(x.qty) || 0, wiki: Number(x.value) || 0 })).filter(x => x.name && x.qty > 0);
+        const kind = dailyKindOf(hours);
+        list.push({ id: "m:" + b.page_name + "|" + version, page: b.page_name, name, version, every: mmgText(j.recurrence),
+                    hours, kind, mins: Number(j.time) || 0, members: !!j.members, reqs,
+                    skill: ((j.xp || [])[0] || {}).skill || "", outs: items(j.outputs), ins: items(j.inputs) });
+      });
+      dailyGuides = list;
+    } catch (e) { dailyFailed = true; }
+    dailyLoading = false;
+    renderDailies();
+  }
+
+  // An item's value: today's GE price (after tax) if the page has it, else the wiki's GE list, else the guide's own value
+  let dailyGe = null;
+  // Coins are just gp. (Vis wax IS on the GE now, so it's priced like anything else.)
+  const isCoins = n => /^coins$/i.test(n);
+  // The sell price for a daily job. The rest of the page uses the last hour's instant-sell price, but a day's
+  // haul is sold over the day, and the hour after a reset is full of shop-run dumping (Dec 15 check: Soul runes
+  // 615 in the hour vs 974 over the day, Pot of flour 50 vs 980). So this uses the last DAY's instant-sell
+  // price, with the same "Price you sell at" setting and the same out-of-date-guide rule as everywhere else.
+  function dailySellEach(name) {
+    const g = guidePrice(name), t = tradeOf(name);
+    if (!t) return g;
+    if (staleGuide(name)) return realPrice(name);
+    const mode = (dEl("sellBasis") || {}).value;
+    if (mode === "ge") return g;
+    // t.low is the last day's average instant sell (when there's a day of data); t.price may be just the last hour's
+    let day = t.low > 0 ? t.low : t.price;
+    if (!(day > 0)) day = t.avg;
+    if (t.avg > 0 && (t.allN || 0) >= 10 && day < t.avg * 0.6) day = t.avg;   // (a few lowball dumps: what it really traded at)
+    if (mode === "trade" || isNaN(g)) return day;
+    return Math.min(g, day);
+  }
+  function dailySell(x) {
+    if (isCoins(x.name)) return 1;
+    if (priceEntry(x.name)) { const e = dailySellEach(x.name); if (!isNaN(e)) return netSell(x.name, e); }
+    const g = dailyGe && dailyGe[x.name];
+    return g > 0 ? netSell(x.name, g) : x.wiki;
+  }
+  function dailyBuy(x) {
+    if (isCoins(x.name)) return 1;
+    if (priceEntry(x.name) && !isNaN(price(x.name))) return price(x.name);
+    const g = dailyGe && dailyGe[x.name];
+    return g > 0 ? g : x.wiki;
+  }
+  // How many GE buy windows (4 hours each) and days of trading a job's cycle gives you
+  function dailyWindows(g) {
+    const hrs = g.kind === "daily" ? 24 : g.kind === "weekly" ? 168 : g.kind === "monthly" ? 720 : g.hours || 24;
+    return { buys: Math.max(1, Math.floor(hrs / 4)), days: Math.max(1, hrs / 24) };
+  }
+  // Vis wax: the wiki guide lists every rune the Rune Goldberg Machine might ask for, but on the day you only
+  // use the ones it asks for, so adding them all up isn't a real cost (the wiki's own total is -210K).
+  const DAILY_ALT_INPUTS = /vis wax/i;
+  // gp for one run of a guide, plus anything worth a warning (never hidden: Erica wants the warning, not the hiding).
+  // Like Best Today, a run only counts what GE buy limits and the market's daily trading let you buy and sell.
+  function dailyValue(g) {
+    const warns = [], w = dailyWindows(g);
+    const alt = DAILY_ALT_INPUTS.test(g.page + " " + g.name);
+    // Inputs bought on the GE: can you get a whole run's worth within its cycle?
+    let share = 1, short = null;
+    if (!alt) g.ins.forEach(x => {
+      if (isCoins(x.name) || !priceEntry(x.name)) return;
+      const lim = buyLimit(x.name), v = volume(x.name);
+      let can = Infinity;
+      if (lim) can = Math.min(can, lim * w.buys);
+      if (v > 0) can = Math.min(can, v * w.days);
+      if (can < x.qty && can / x.qty < share) { share = can / x.qty; short = { name: x.name, need: x.qty, can, lim, v }; }
+    });
+    // ...and can the main thing it makes sell in that time? (no point buying more than you can sell)
+    const top = g.outs.map(x => ({ x, val: x.qty * (dailySell(x) || 0) })).sort((a, b) => b.val - a.val)[0];
+    if (top && !alt && g.ins.some(x => !isCoins(x.name)) && !isCoins(top.x.name) && priceEntry(top.x.name)) {
+      const v = volume(top.x.name), made = top.x.qty * share;
+      if (v >= 0 && v * w.days < made && made > 0) {
+        share = share * (v * w.days) / made;
+        warns.push("only about " + gp(v) + " " + top.x.name + " trade a day, so a run counts what " + (w.days > 1 ? gp(w.days) + " days" : "a day") + " of trading can take (" + Math.round(share * 100) + "% of a run)");
+      }
+    }
+    if (short) warns.push("a run needs " + gp(short.need) + " " + short.name + ", but " +
+      (short.lim && short.lim * w.buys <= (short.v || Infinity) * w.days ? "the GE buy limit (" + gp(short.lim) + " per 4 hrs) lets you buy " : "only about " + gp(short.v) + " trade a day, so you can buy ") +
+      gp(Math.floor(short.can)) + " in its " + (g.kind === "timer" ? hoursText(w.days * 24) : g.kind.replace("ly", "")) + ", so " + Math.round(share * 100) + "% of a run is counted");
+    // Outputs: count only what the GE trades in the cycle
+    const capped = [];
+    const outs = g.outs.map(x => {
+      const each = dailySell(x), made = x.qty * share;
+      let sold = made;
+      if (!isCoins(x.name) && priceEntry(x.name)) {
+        const v = volume(x.name);
+        if (v >= 0 && v * w.days < made) { sold = v * w.days; capped.push(x.name); }
+      }
+      return { ...x, qty: made, each, sold, total: sold * (each || 0) };
+    }).sort((a, b) => b.total - a.total);
+    if (capped.length) warns.push("more " + capped.slice(0, 3).join(", ") + (capped.length > 3 ? " and " + (capped.length - 3) + " more" : "") +
+      " than the GE trades in " + (w.days > 1 ? gp(w.days) + " days" : "a day") + ", so only what can sell is counted");
+    const get = outs.reduce((t, x) => t + x.total, 0);
+    const cost = alt ? NaN : g.ins.reduce((t, x) => t + x.qty * share * (dailyBuy(x) || 0), 0);
+    const main = outs[0];
+    const net = alt ? get : get - cost;
+    if (alt) warns.push("this is what the wax sells for: take off the runes the machine asks for today (the wiki's Vis wax calculator works it out)");
+    if (main && priceEntry(main.name)) {
+      // (short here; the long version is in the tooltip)
+      const pw = typeof priceWarning === "function" ? priceWarning(main.name) : "";
+      if (pw) {
+        const t = tradeOf(main.name);
+        warns.push(!t ? "no GE sales of " + main.name + " in the last day, so its price isn't confirmed"
+          : staleGuide(main.name) ? main.name + "'s GE guide price is out of date, so real trades are used"
+          : "only " + gp(t.allN || t.n || 0) + " GE trades of " + main.name + " lately, so its price could be off");
+        warns.long = pw.replace(/<[^>]*>/g, "").replace(/^⚠️\s*/, "");
+      }
+    }
+    if (cost > 0 && net > 0 && net < cost * 0.05) warns.push("thin margin: " + gp(net) + " gp on " + gp(cost) + " gp spent, so a small price move wipes it out");
+    if (main && !isCoins(main.name) && !priceEntry(main.name) && !(dailyGe && dailyGe[main.name] > 0) && main.wiki) warns.push(main.name + " isn't on the GE, so the wiki guide's value is used");
+    const locked = Object.entries(g.reqs).filter(([s, lv]) => (accountLevels[s] || 0) && accountLevels[s] < lv).map(([s, lv]) => s + " " + lv);
+    return { outs, get, cost: alt ? 0 : cost, net, main, warns, locked, share, alt, perMin: g.mins && !alt ? net / g.mins : NaN };
+  }
+
+  // Everything on your list: built-ins you kept, wiki guides you picked, your own jobs
+  function dailyAll() {
+    const own = dailySet.own.map(o => ({ ...o, mine: true }));
+    // Before the wiki's guides load, the ones on your list are shown from what was saved last time
+    const guides = dailyGuides || Object.entries(dailySet.meta || {}).map(([id, m]) => ({ id, ...m, stub: true }));
+    return DAILY_BUILTIN.concat(guides, own);
+  }
+  // Remember the name and timing of the guides on your list (so the list and badge work before the wiki answers)
+  function dailyKeepMeta() {
+    if (!dailyGuides || !dailySet.list) return;
+    const meta = {};
+    dailyGuides.filter(g => dailySet.list.includes(g.id)).forEach(g => { meta[g.id] = { name: g.name, version: g.version, page: g.page, kind: g.kind, hours: g.hours, every: g.every, mins: g.mins }; });
+    if (JSON.stringify(meta) !== JSON.stringify(dailySet.meta || {})) { dailySet.meta = meta; dailySave(); }
+  }
+  function dailySeed() {
+    if (dailySet.started) return;
+    dailySet.list = dailySet.list || DAILY_BUILTIN.map(t => t.id);
+    dailySet.started = true;
+    dailyGuides.filter(g => DAILY_STARTERS.some(re => re.test(g.name))).forEach(g => dailySet.list.push(g.id));
+    dailySave();
+  }
+  // The best herb run you can do, added once prices are in (it moves around, so it's just a start)
+  function dailySeedHerb() {
+    if (dailySet.seeded || !dailyGuides || !Object.keys(prices).length) return;
+    const herb = dailyGuides.filter(g => g.kind === "timer" && dailyIsHerb(g))
+      .map(g => ({ g, v: dailyValue(g) })).filter(x => !x.v.locked.length && !/\bwith plant power/i.test(x.g.version + " " + x.g.name)).sort((a, b) => b.v.net - a.v.net)[0];
+    if (herb && !dailySet.list.includes(herb.g.id)) dailySet.list.push(herb.g.id);
+    dailySet.seeded = true;
+    dailySave();
+  }
+
+  function dailyLink(t) {
+    if (t.page) return "https://runescape.wiki/w/" + encodeURI(t.page.replace(/ /g, "_")).replace(/\?/g, "%3F");
+    if (t.link) return "https://runescape.wiki/w/" + t.link;
+    return "";
+  }
+  // A herb run: a Farming guide whose main crop is a clean or grimy herb
+  const dailyIsHerb = t => /farming/i.test((t.page || "") + " " + t.name) && (!!(t.outs && t.outs[0] && /^(clean|grimy) /i.test(t.outs[0].name)) || /herb/i.test((t.page || "") + " " + t.name));
+  function dailyTitle(t) { return t.name + (t.version && !t.name.toLowerCase().includes(t.version.toLowerCase()) ? " (" + t.version + ")" : ""); }
+
+  let dailyShown = [];   // the rows as drawn (for the buttons)
+  let dailyPrices = null, dailyNextDraw = Infinity;
+  function renderDailies() {
+    const tab = dEl("tabDailies");
+    dailyBadge();
+    if (!tab || tab.hidden) return;
+    if (!dailyGuides && !dailyLoading && !dailyFailed) loadDailyGuides();
+    if (!dailyGe && typeof wikiGePrices === "function") wikiGePrices().then(p => { if (p && !dailyGe) { dailyGe = p; renderDailies(); } });
+    if (dailyGuides) dailySeed();
+    if (!dailySet.list) dailySet.list = DAILY_BUILTIN.map(t => t.id);
+    // Price anything the calculator doesn't price already (once)
+    if (dailyGuides && Object.keys(prices).length && typeof priceMakeItems === "function") {
+      const names = [];
+      dailyGuides.forEach(g => g.outs.concat(g.ins).forEach(x => names.push(x.name)));
+      if (names.some(n => !priceEntry(n) && !makePriced.has(n))) { priceMakeItems(names).then(() => renderDailies()); }
+    }
+    dailySeedHerb();
+    dailyKeepMeta();
+    dailyPrices = prices;
+    const now = Date.now();
+    dailyNextDraw = Infinity;
+
+    // Countdowns to the next resets
+    dEl("dailyResets").innerHTML = DAILY_KINDS.filter(k => k.key !== "timer").map(k => {
+      const at = dailyResetAfter(k.key, now);
+      return '<div class="daily-reset"><span class="daily-reset-k">' + k.icon + ' ' + k.label + ' reset</span><b data-until="' + at + '">' + dailyLeft(at - now) +
+        '</b><span class="sub">' + dailyLocal(at) + ' your time</span></div>';
+    }).join("");
+
+    const all = dailyAll(), byId = {};
+    all.forEach(t => { byId[t.id] = t; });
+    const mine = dailySet.list.map(id => byId[id]).filter(Boolean);
+    const missing = dailySet.list.filter(id => !byId[id] && id.startsWith("m:"));
+    let leftGp = 0, leftN = 0, doneN = 0;
+    dailyShown = [];
+    const sections = DAILY_KINDS.map(k => {
+      const rows = mine.filter(t => t.kind === k.key).map(t => {
+        const v = t.outs && !t.stub ? dailyValue(t) : t.gp != null ? { net: Number(t.gp) || 0, warns: [], locked: [], outs: [], cost: 0, perMin: t.mins ? (Number(t.gp) || 0) / t.mins : NaN } : null;
+        const ready = dailyReadyAt(t, now);
+        if (ready) dailyNextDraw = Math.min(dailyNextDraw, ready);
+        return { t, v, ready };
+      }).sort((a, b) => (!!a.ready - !!b.ready) || ((b.v ? b.v.net : -1e15) - (a.v ? a.v.net : -1e15)) || a.t.name.localeCompare(b.t.name));
+      if (!rows.length) return "";
+      rows.forEach(r => { if (r.ready) doneN++; else { leftN++; if (r.v && !r.v.alt && r.v.net > 0 && k.key !== "timer") leftGp += r.v.net; } });
+      return '<h3 class="fl-h3">' + k.icon + ' ' + k.label + ' <span class="sub-inline">' + k.note + '</span></h3>' +
+        '<div class="daily-list">' + rows.map(r => dailyRow(r, now)).join("") + '</div>';
+    }).join("");
+    dEl("dailyMine").innerHTML = sections || '<p class="status">Nothing on your list yet. Add jobs from the list below.</p>';
+    dEl("dailySum").innerHTML = '<b>' + leftN + '</b> to do · <b>' + doneN + '</b> done' +
+      (leftGp > 0 ? ' · about <b class="profit-pos">' + gp(leftGp) + ' gp</b> still to make from today\'s and this week\'s jobs' : '') +
+      (missing.length && dailyGuides ? '<span class="sub">' + missing.length + ' job' + (missing.length === 1 ? '' : 's') + ' on your list aren\'t in the wiki\'s guides any more.</span>' : '');
+    dEl("dailyStatus").textContent = dailyFailed ? "Couldn't load the wiki's money making guides right now. Try ↻ Refresh in a bit." :
+      !dailyGuides ? "Loading the wiki's money making guides…" : !Object.keys(prices).length ? "Waiting for prices…" : "";
+    renderDailyAdd();
+  }
+
+  function dailyRow(r, now) {
+    const t = r.t, v = r.v, i = dailyShown.push(r) - 1;
+    const link = dailyLink(t);
+    const name = link ? '<a href="' + esc(link) + '" target="_blank" rel="noopener">' + esc(dailyTitle(t)) + '</a>' : esc(dailyTitle(t));
+    const icon = v && v.main ? itemIcon(v.main.name) : t.outs && t.outs[0] ? itemIcon(t.outs[0].name) : '';
+    const when = r.ready ? '<span class="daily-when" data-until="' + r.ready + '">' + (t.kind === "timer" ? 'ready in ' : 'resets in ') + dailyLeft(r.ready - now) + '</span>'
+      : '<span class="daily-when ready">ready</span>';
+    const gpCell = v ? '<span class="daily-gp">' + profit(v.net) + ' gp' + (v.alt ? ' <span class="sub-inline">before runes</span>' : '') + '</span>' +
+      (v.outs && v.outs.length ? '<span class="sub">' + v.outs.slice(0, 2).map(x => (x.qty >= 10 ? gp(x.qty) : Math.round(x.qty * 10) / 10) + ' × ' + esc(x.name)).join(', ') +
+        (v.outs.length > 2 ? ' + ' + (v.outs.length - 2) + ' more' : '') + (v.cost ? ' · costs ' + gp(v.cost) : '') + '</span>' : '') : '';
+    const time = (t.mins ? '<span class="sub">' + (t.mins < 1 ? '<1' : Math.round(t.mins)) + ' min' + (v && !isNaN(v.perMin) && v.net > 0 ? ' · ' + gp(v.perMin) + ' gp/min' : '') + '</span>' : '') +
+      (t.kind === "timer" ? '<span class="sub">every ' + esc(t.every || hoursText(t.hours)) + '</span>' : '');
+    const warn = v && (v.warns.length || v.locked.length) ? '<span class="sub daily-warn" title="' + esc(v.warns.map((w, k) => k === 0 && v.warns.long ? w + "\n" + v.warns.long : w).join("\n")) + '">' +
+      (v.locked.length ? 'needs ' + esc(v.locked.join(", ")) + (v.warns.length ? ' · ' : '') : '') +
+      (v.warns.length ? '⚠️ ' + esc(v.warns[0]) + (v.warns.length > 1 ? ' (+' + (v.warns.length - 1) + ')' : '') : '') + '</span>' : '';
+    const btns = (t.ins && t.ins.some(x => !/^coins$/i.test(x.name)) ? '<button class="plain-btn" data-dshop="' + i + '" title="Put what one run uses on the 🛒 Shopping list">🛒</button>' : '') +
+      (t.outs && t.outs.length ? '<button class="plain-btn" data-dlog="' + i + '" title="Start a 📒 Production log batch for one run">📒</button>' : '') +
+      '<button class="plain-btn" data-doff="' + esc(t.id) + '" title="Take this off my list">✕</button>';
+    return '<div class="daily-row' + (r.ready ? ' done' : '') + '"><label class="daily-tick"><input type="checkbox" data-dtick="' + esc(t.id) + '"' + (r.ready ? ' checked' : '') + '>' +
+      icon + '<span class="daily-name">' + name + (t.mine ? ' <span class="sub-inline">(yours)</span>' : '') + time + '</span></label>' +
+      '<div class="daily-val">' + gpCell + warn + '</div><div class="daily-side">' + when + '<span class="daily-btns">' + btns + '</span></div></div>';
+  }
+
+  // The "add more" list: every repeating wiki guide not on your list yet, best first
+  let dailyAddShown = [];
+  function renderDailyAdd() {
+    const box = dEl("dailyAddBody"), msg = dEl("dailyAddMsg");
+    if (!box) return;
+    dEl("dailyAddKinds").querySelectorAll("button").forEach(b => b.classList.toggle("current", b.dataset.dkind === dailySet.add));
+    if (!dailyGuides) { box.innerHTML = ""; msg.textContent = dailyFailed ? "Couldn't load the wiki's guides." : "Loading…"; return; }
+    const on = new Set(dailySet.list || []), find = dailySet.find.trim().toLowerCase();
+    const pool = DAILY_BUILTIN.filter(t => !on.has(t.id)).concat(dailyGuides.filter(g => !on.has(g.id)));
+    const rows = pool.filter(t => (dailySet.add === "all" || t.kind === dailySet.add || (dailySet.add === "herb" && dailyIsHerb(t)))
+      && (!find || (t.name + " " + (t.version || "")).toLowerCase().includes(find)))
+      .map(t => ({ t, v: t.outs ? dailyValue(t) : null }))
+      .sort((a, b) => ((a.v && a.v.locked.length ? 1 : 0) - (b.v && b.v.locked.length ? 1 : 0)) || (b.v ? b.v.net : -1e15) - (a.v ? a.v.net : -1e15));
+    dailyAddShown = rows;
+    msg.textContent = rows.length ? "" : "Nothing else here" + (find ? ' matching "' + dailySet.find + '"' : "") + ".";
+    box.innerHTML = rows.map((r, i) => {
+      const t = r.t, v = r.v, link = dailyLink(t);
+      return '<tr' + (v && v.locked.length ? ' class="locked-row"' : '') + '><td>' + (v && v.main ? itemIcon(v.main.name) : '') +
+        (link ? '<a href="' + esc(link) + '" target="_blank" rel="noopener">' + esc(dailyTitle(t)) + '</a>' : esc(dailyTitle(t))) +
+        (v && v.locked.length ? '<span class="sub">needs ' + esc(v.locked.join(", ")) + '</span>' : '') +
+        (v && v.warns.length ? '<span class="sub daily-warn" title="' + esc(v.warns.join("\n")) + '">⚠️ ' + esc(v.warns[0]) + '</span>' : '') + '</td>' +
+        '<td>' + (t.kind === "timer" ? 'every ' + esc(t.every || hoursText(t.hours)) : DAILY_KINDS.find(k => k.key === t.kind).label) + '</td>' +
+        '<td>' + (v ? profit(v.net) : '–') + '</td><td>' + (t.mins ? (t.mins < 1 ? '<1' : Math.round(t.mins)) + ' min' : '–') + '</td>' +
+        '<td><button class="small-btn" data-don="' + i + '">➕ Add</button></td></tr>';
+    }).join("");
+  }
+
+  // Number of jobs still to do, on the tab button
+  function dailyBadge() {
+    const b = dEl("tabBtnDailies");
+    if (!b || !dailySet.list) return;
+    const byId = {};
+    dailyAll().forEach(t => { byId[t.id] = t; });
+    const now = Date.now();
+    const n = dailySet.list.map(id => byId[id]).filter(t => t && t.kind !== "timer" && !dailyReadyAt(t, now)).length;
+    let s = b.querySelector(".daily-badge");
+    if (!s) { s = document.createElement("span"); s.className = "daily-badge"; b.appendChild(s); }
+    s.textContent = n ? String(n) : "";
+    s.hidden = !n;
+  }
+
+  // 🛒 One run's inputs onto the Shopping list
+  function dailyToShop(t, v) {
+    if (typeof shopSet === "undefined") return false;
+    const share = v && v.share > 0 ? v.share : 1;
+    t.ins.filter(x => !/^coins$/i.test(x.name)).forEach(x => {
+      const qty = Math.ceil(x.qty * share);
+      const same = shopSet.extra.find(y => shopKey(y.name) === shopKey(x.name));
+      if (same) same.qty += qty; else shopSet.extra.push({ name: x.name, qty });
+    });
+    shopSave();
+    return true;
+  }
+  // 📒 A Production log batch for one run (planned gp from today's prices, like 🎯 Goals does)
+  function dailyToLog(t, v) {
+    if (typeof newBatch !== "function" || !v.main) return null;
+    const ing = {};
+    let coins = 0;
+    const share = v.share > 0 ? v.share : 1;
+    t.ins.forEach(x => { if (/^coins$/i.test(x.name)) coins += x.qty * share; else ing[x.name] = Math.ceil(x.qty * share); });
+    const qty = Math.max(1, Math.round(v.main.qty));
+    const sk = String(t.skill || "");
+    const skill = sk ? sk.charAt(0).toUpperCase() + sk.slice(1).toLowerCase() : "";
+    const b = newBatch(v.main.name, qty, { useBank: !!bank, skill: SKILLS.includes(skill) ? skill : "", type: t.ins.length ? "Processing" : "Gathering",
+      ingredients: ing, notes: "From 📅 Dailies: " + dailyTitle(t) + " (one run, rates from the wiki's money making guide)." +
+      (coins ? " Costs " + gp(coins) + " gp in coins (shop prices)." : "") });
+    let spend = coins, bankValue = 0;
+    b.buys.forEach(l => { const each = dailyBuy({ name: l.name, wiki: NaN }); if (!isNaN(each)) { spend += (l.qty || 0) * each; bankValue += (l.owned || 0) * each; } });
+    const gross = x => { const s = priceEntry(x.name) ? sellPrice(x.name) : NaN; return !isNaN(s) ? s : dailyGe && dailyGe[x.name] > 0 ? dailyGe[x.name] : x.wiki; };
+    b.planned = { at: today(), soldAs: "As made", money: v.outs.reduce((s, x) => s + x.qty * (gross(x) || 0), 0), spend, bankValue,
+                  profit: v.net, seconds: t.mins ? t.mins * 60 : null };
+    saveBatches();
+    return b;
+  }
+
+  function setupDailies() {
+    const tab = dEl("tabDailies");
+    if (!tab) return;
+    const flash = (btn, text) => {
+      const note = document.createElement("span");
+      note.className = "status ok daily-flash";
+      note.textContent = text;
+      btn.closest(".daily-row, td, .settings").appendChild(note);
+      setTimeout(() => note.remove(), 4000);
+    };
+    tab.addEventListener("change", e => {
+      const x = e.target;
+      if (x.dataset.dtick) {
+        if (x.checked) dailySet.done[x.dataset.dtick] = Date.now(); else delete dailySet.done[x.dataset.dtick];
+        dailySave(); renderDailies();
+      }
+    });
+    tab.addEventListener("input", e => {
+      if (e.target.id === "dailyFind") { dailySet.find = e.target.value; dailySave(); renderDailyAdd(); }
+    });
+    dEl("dailyOwnEvery").addEventListener("change", () => { dEl("dailyOwnHoursWrap").hidden = dEl("dailyOwnEvery").value !== "timer"; });
+    tab.addEventListener("click", e => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      if (b.dataset.doff) {
+        dailySet.list = dailySet.list.filter(id => id !== b.dataset.doff);
+        if (b.dataset.doff.startsWith("o:")) dailySet.own = dailySet.own.filter(o => o.id !== b.dataset.doff);
+        delete dailySet.done[b.dataset.doff];
+      } else if (b.dataset.don) {
+        const r = dailyAddShown[Number(b.dataset.don)];
+        if (r && !dailySet.list.includes(r.t.id)) dailySet.list.push(r.t.id);
+      } else if (b.dataset.dkind) {
+        dailySet.add = b.dataset.dkind;
+      } else if (b.dataset.dshop) {
+        const r = dailyShown[Number(b.dataset.dshop)];
+        if (r && dailyToShop(r.t, r.v)) {
+          const n = document.createElement("span"); n.className = "status ok daily-flash";
+          n.innerHTML = '✓ On the <a href="#">shopping list</a>';
+          n.querySelector("a").addEventListener("click", ev => { ev.preventDefault(); showTab("shop"); window.scrollTo(0, 0); });
+          b.closest(".daily-row").appendChild(n); setTimeout(() => n.remove(), 6000);
+        }
+        return;
+      } else if (b.dataset.dlog) {
+        const r = dailyShown[Number(b.dataset.dlog)];
+        if (r && r.v && dailyToLog(r.t, r.v)) {
+          const n = document.createElement("span"); n.className = "status ok daily-flash";
+          n.innerHTML = '✓ Batch started in the <a href="#">Production log</a>';
+          n.querySelector("a").addEventListener("click", ev => { ev.preventDefault(); showTab("log"); window.scrollTo(0, 0); });
+          b.closest(".daily-row").appendChild(n); setTimeout(() => n.remove(), 6000);
+        }
+        return;
+      } else if (b.id === "dailyOwnAdd") {
+        const name = dEl("dailyOwnName").value.trim(), kind = dEl("dailyOwnEvery").value;
+        const hours = parseFloat(dEl("dailyOwnHours").value), gpv = parseGpAmount(dEl("dailyOwnGp").value), mins = parseFloat(dEl("dailyOwnMins").value);
+        if (!name) { dEl("dailyOwnMsg").textContent = "Give the job a name."; return; }
+        if (kind === "timer" && !(hours > 0)) { dEl("dailyOwnMsg").textContent = "How many hours until it's ready again?"; return; }
+        const o = { id: "o:" + Date.now(), name, kind, hours: kind === "timer" ? hours : null, gp: isNaN(gpv) ? null : gpv, mins: mins > 0 ? mins : 0,
+                    every: kind === "timer" ? hoursText(hours) : "" };
+        dailySet.own.push(o); dailySet.list.push(o.id);
+        ["dailyOwnName", "dailyOwnHours", "dailyOwnGp", "dailyOwnMins"].forEach(id => { dEl(id).value = ""; });
+        dEl("dailyOwnMsg").textContent = "✓ Added.";
+        setTimeout(() => { dEl("dailyOwnMsg").textContent = ""; }, 3000);
+      } else if (b.id === "dailyUntickAll") {
+        dailySet.done = {};
+      } else if (b.id === "dailyStarters") {
+        dailySet.list = dailySet.own.map(o => o.id); DAILY_BUILTIN.forEach(t => dailySet.list.push(t.id));
+        dailySet.started = false; dailySet.seeded = false; if (dailyGuides) dailySeed();
+      } else return;
+      dailySave(); renderDailies();
+    });
+    // Countdowns tick every second while the tab is open; a reset or a finished timer redraws the list
+    setInterval(() => {
+      const now = Date.now();
+      if (dEl("tabDailies").hidden || document.hidden) { if (now >= dailyNextDraw) { dailyNextDraw = Infinity; dailyBadge(); } return; }
+      if (now >= dailyNextDraw || dailyPrices !== prices) { renderDailies(); return; }
+      tab.querySelectorAll("[data-until]").forEach(s => {
+        const left = Number(s.dataset.until) - now;
+        if (left <= 0) { dailyNextDraw = 0; return; }
+        const word = s.classList.contains("daily-when") ? s.textContent.split(" in ")[0] + " in " : "";
+        s.textContent = word + dailyLeft(left);
+      });
+    }, 1000);
+    // The badge on the tab button, even before the tab is opened (from what was saved; the wiki loads when the tab opens)
+    dailyBadge();
+  }
+  setupDailies();
+  if (window.flStartTab === "dailies" && typeof showTab === "function") showTab("dailies");
+</script>
 <script>
 // Phone/iPad layout: which tables turn into cards, and each cell's label (its column heading)
 (function () {
-  var phone = ["wcRows", "farmRows", "huntRows", "arcRows", "biRows", "watchRows", "makeRows", "gearRows", "shopRows"];
+  var phone = ["wcRows", "farmRows", "huntRows", "arcRows", "biRows", "watchRows", "makeRows", "gearRows", "shopRows", "dailyAddBody"];
   var tablet = ["wcRows", "farmRows", "huntRows", "arcRows", "makeRows"];
   function label(table) {
     var heads = table.tHead ? [].map.call(table.tHead.rows[0].cells, function (c) { return c.textContent.trim(); }) : [];
@@ -14547,7 +15134,7 @@
   var MAP = {
     "🏦": "bank", "🔑": "key", "💰": "coins", "🪙": "coin", "👛": "pouch",
     "💹": "ge", "🛒": "ge", "📈": "ge", "💱": "ge", "🐢": "turtle", "📒": "log", "📚": "log",
-    "📜": "scroll", "⭐": "star", "🌟": "star", "🔔": "bell", "🎯": "goal", "⏳": "hourglass",
+    "📜": "scroll", "⭐": "star", "🌟": "star", "🔔": "bell", "🎯": "goal", "⏳": "hourglass", "📅": "hourglass",
     "🔨": "hammer", "💍": "ring", "👕": "outfit",
     "🧪": "herblore", "⚒": "smithing", "🔥": "smithing", "🛠": "crafting", "🧵": "crafting", "🪡": "crafting",
     "🔮": "magic", "🐟": "fishing", "📍": "fishing", "🕯": "firemaking", "⚔": "attack", "🛡": "defence",
