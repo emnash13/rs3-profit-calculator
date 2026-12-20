@@ -1005,6 +1005,17 @@
     .daily-reset-k, .daily-reset .sub { font-size: .72rem; }
     .daily-val:empty { display: none; }
   }
+
+  /* ⚖️ Buy or make? (Production log) */
+  .bm-panel { margin: 6px 0 10px; }
+  .bm-panel td .sub { display: block; }
+  .bm-panel td:nth-child(5) { text-align: left; }
+  .bm-panel tr.bm-make { background: rgba(120,200,120,.10); }
+  .bm-warn { color: var(--orange, #f29a2e); }
+  .bm-how { margin-top: 4px; font-size: .85rem; }
+  .bm-how summary { cursor: pointer; color: var(--gold); }
+  .bm-subs { margin: 2px 0 0; padding-left: 14px; text-align: left; list-style: none; border-left: 1px solid rgba(255,255,255,.15); }
+  .bm-subs li { margin: 1px 0; white-space: normal; }
 </style>
 </head>
 
@@ -10585,6 +10596,7 @@
         (openCompare.has(b.id) ? bankCompareHtml(b) : '') +
         (!b.done && smithRecipes.length && batchLadder(b) ? ' <button class="plain-btn" data-act="ladder" data-b="' + b.id + '" title="Compare starting from the tier below, lower tiers, bars or ores">' +
           (openLadder.has(b.id) ? '▾' : '▸') + ' 🔨 Where to start…</button>' + (openLadder.has(b.id) ? batchLadderHtml(b) : '') : '') +
+        (typeof bmButtonHtml === "function" ? bmButtonHtml(b) : '') +
         '<h3>Sales</h3>' +
         (b.sales.length ? '<div class="table-wrap"><table><thead><tr><th>Date</th><th>Item sold</th><th>How many</th><th>Price each</th><th>Total received</th><th></th></tr></thead>' +
           '<tbody>' + saleRows + '</tbody></table></div>' : '<p class="status">Nothing sold yet.</p>') +
@@ -10695,6 +10707,7 @@
     if (act === "fold") b.collapsed = !isFolded(b);
     if (act === "ladder") { if (openLadder.has(b.id)) openLadder.delete(b.id); else openLadder.add(b.id); }
     if (act === "useStart") useBatchStart(b, Number(btn.dataset.o));
+    if (act.startsWith("bm") && typeof bmAction === "function") await bmAction(b, act, btn);
     // Start the timer, or stop it and add the time it ran to the batch
     if (act === "timer") {
       if (b.timerStart) stopTimer(b); else startTimer(b);
@@ -15030,6 +15043,240 @@
   }
   setupDailies();
   if (window.flStartTab === "dailies" && typeof showTab === "function") showTab("dailies");
+</script>
+<script>  // --- ⚖️ Buy or make? (Production log) ---
+  // For each ingredient of a batch that a skill can make (an Elder rune ore
+  // box, a Primal bar, a Bane bar…): what it costs to buy on the GE, what it
+  // costs to make from the cheapest ingredients (each of those bought or made,
+  // whichever is cheaper, all the way down), how long making takes, and which
+  // to do. Making that saves gp but earns less per hour than the batch itself
+  // is pointed out, so you can decide whether your time is worth more.
+  // Recipes: the Smithing table's (including primal) and the wiki's skill
+  // calculators (Crafting, Fletching, Cooking, Runecrafting, Herblore).
+  // "Make it" sets the row's Make amount and adds what goes into it as
+  // ingredients; "Buy it" puts the row back to bought and takes those away.
+  const bmOpen = new Set();      // batches showing the panel
+  let bmIndex = null, bmIndexFor = "";
+  function bmRecipeIndex() {
+    const tag = smithRecipes.length + "|" + (makeRecipes ? makeRecipes.length : 0);
+    if (bmIndex && bmIndexFor === tag) return bmIndex;
+    bmIndex = new Map(); bmIndexFor = tag;
+    const add = (product, r) => {
+      const k = String(product).toLowerCase();
+      (bmIndex.get(k) || bmIndex.set(k, []).get(k)).push(r);
+    };
+    smithRecipes.forEach(r => add(r.product, {
+      skill: "Smithing", product: r.product, out: r.out || 1, level: r.level || 1, mats: r.mats,
+      seconds: () => smithSeconds(r), guess: false, locked: () => isLocked(r) ? missingReqs(r).map(q => q.text).join(", ") : "",
+      verb: r.section === "Smelting" ? "smelt" : "smith"
+    }));
+    (makeRecipes || []).forEach(r => {
+      if (r.skill === "Smithing") return;   // (the Smithing table's own list has these, with primal and better times)
+      add(r.product, {
+        skill: r.skill, product: r.product, out: r.qty || 1, level: r.level || 1, mats: r.inputs,
+        seconds: () => bankMakeSeconds(r).sec, guess: true, locked: () => "",
+        verb: { Herblore: "mix", Cooking: "cook", Crafting: "craft", Fletching: "fletch", Runecrafting: "craft" }[r.skill] || "make"
+      });
+    });
+    return bmIndex;
+  }
+  function bmRecipes(name) { return bmRecipeIndex().get(String(name || "").toLowerCase()) || []; }
+  function bmLevel(skill) { return skill === "Smithing" ? smithLevel() : skillLevelFor(skill); }
+
+  // What one of something costs to buy (primal ores: what mining them costs you, with "I mine my own primal ores")
+  function bmBuyEach(name) {
+    if (typeof ownPrimal === "function" && ownPrimal() && PRIMAL_ORES.includes(name)) return { each: minedOreCost(name), mined: true };
+    return { each: price(name) };
+  }
+
+  // The cheapest way to get ONE of an item: { name, buy, vol, make (best recipe you
+  // can do, or null), blocked (a recipe you can't do yet, and why), how, each, secs }
+  function bmWay(name, memo, stack = []) {
+    const key = String(name).toLowerCase();
+    if (memo.has(key)) return memo.get(key);
+    const b = bmBuyEach(name);
+    const way = { name, buy: b.each, mined: !!b.mined, vol: b.mined ? NaN : volume(name), make: null, blocked: null };
+    if (!b.mined && stack.length < 10 && !stack.includes(key)) {
+      bmRecipes(name).forEach(r => {
+        const lvl = bmLevel(r.skill), lock = r.locked();
+        if (r.level > lvl || lock) {
+          if (!way.blocked) way.blocked = lock ? "needs " + lock : "needs " + r.skill + " " + r.level;
+          return;
+        }
+        const subs = r.mats.map(m => ({ name: m.name, per: m.count / r.out, way: bmWay(m.name, memo, stack.concat(key)) }));
+        const each = subs.reduce((t, s) => t + s.per * s.way.each, 0);
+        if (isNaN(each)) return;
+        const own = r.seconds() / r.out;
+        const secs = own + subs.reduce((t, s) => t + s.per * (s.way.how === "make" ? s.way.secs : 0), 0);
+        if (!way.make || each < way.make.each) way.make = { r, subs, each, secs, ownSecs: own };
+      });
+    }
+    const makeWins = way.make && (isNaN(way.buy) || way.make.each < way.buy);
+    way.how = makeWins ? "make" : isNaN(way.buy) ? "none" : "buy";
+    way.each = makeWins ? way.make.each : way.buy;
+    way.secs = makeWins ? way.make.secs : 0;
+    if (!stack.length || !stack.includes(key)) memo.set(key, way);
+    return way;
+  }
+
+  // "2 × Elder rune bar — smelt (cheaper than 9,512 on the GE)", one line per ingredient, nested
+  function bmSubsHtml(make, times, depth) {
+    return '<ul class="bm-subs">' + make.subs.map(s => {
+      const n = s.per * times, w = s.way;
+      const amount = Number.isInteger(Math.round(n * 1000) / 1000) ? gp(n) : n.toFixed(2);
+      let how;
+      if (w.mined) how = 'mine it yourself';
+      else if (w.how === "make") how = '<b>' + w.make.r.verb + ' it</b> ' + gp(w.make.each) + ' each' +
+        (isNaN(w.buy) ? ' (not on the GE)' : ' (GE ' + gp(w.buy) + ')');
+      else if (w.how === "buy") how = 'buy ' + gp(w.buy) + ' each' + (w.make ? ' (making: ' + gp(w.make.each) + ')' : '') +
+        (w.vol < MIN_VOLUME ? ' <span class="bm-warn" title="Fewer than ' + MIN_VOLUME + ' trade a day on the GE">⚠️ ' + gp(w.vol) + '/day</span>' : '');
+      else how = '<span class="bm-warn">no GE price</span>';
+      return '<li>' + itemIcon(s.name) + amount + ' × ' + esc(s.name) + ' — ' + how +
+        (w.how === "make" && depth < 6 ? bmSubsHtml(w.make, n, depth + 1) : '') + '</li>';
+    }).join("") + '</ul>';
+  }
+
+  // The rows of a batch worth asking about: named ingredients some skill can make
+  function bmRows(b) {
+    return b.buys.map((x, i) => ({ x, i })).filter(({ x }) => x.name && bmRecipes(x.name).length);
+  }
+  // This batch's own planned profit per hour (to compare the time making costs against)
+  function bmBatchRate(b) {
+    const p = b.planned;
+    return p && p.seconds > 0 && !isNaN(p.profit) ? p.profit * 3600 / p.seconds : NaN;
+  }
+
+  function bmButtonHtml(b) {
+    if (b.done || !b.buys.some(x => x.name)) return '';
+    const open = bmOpen.has(b.id);
+    return ' <button class="plain-btn" data-act="bmToggle" data-b="' + b.id + '" title="For each ingredient you could make: buy it or make it, which is cheaper, and how long making takes">' +
+      (open ? '▾' : '▸') + ' ⚖️ Buy or make?</button>' + (open ? bmPanelHtml(b) : '');
+  }
+
+  function bmPanelHtml(b) {
+    if (!smithRecipes.length || !makeRecipes) {
+      return '<div class="bm-panel"><p class="status">Loading recipes from the wiki…</p></div>';
+    }
+    const rows = bmRows(b);
+    if (!rows.length) return '<div class="bm-panel"><p class="status">None of these ingredients can be made with a skill the calculator knows — buy them.</p></div>';
+    const memo = new Map(), rate = bmBatchRate(b);
+    const body = rows.map(({ x, i }) => {
+      const w = bmWay(x.name, memo);
+      const made = Number(x.made) || 0;
+      // How many you still have to get: what's needed, less what the bank covers
+      const n = Math.max(0, (Number(x.need) || ((Number(x.qty) || 0) + made + (Number(x.owned) || 0))) - (Number(x.owned) || 0));
+      const lowVol = !w.mined && w.vol < Math.max(MIN_VOLUME, 2 * n);
+      const buyCell = isNaN(w.buy) ? '<span class="bm-warn">not on the GE</span>'
+        : gp(w.buy) + ' each<span class="sub">' + gp(w.buy * n) + ' for ' + gp(n) + '</span>' +
+          (lowVol && !isNaN(w.vol) ? '<span class="sub bm-warn" title="Buying ' + gp(n) + ' may take a while or push the price up">⚠️ only ' + gp(w.vol) + ' trade a day</span>' : '');
+      let makeCell, verdict, btn = '';
+      if (!w.make) {
+        makeCell = w.blocked ? '🔒 ' + esc(w.blocked) : '<span class="status">no recipe you can use</span>';
+        verdict = '🛒 <b>Buy</b>' + (w.blocked ? '<span class="sub">you can\'t make it yet</span>' : '');
+      } else {
+        const m = w.make, time = m.secs * n;
+        makeCell = gp(m.each) + ' each<span class="sub">' + gp(m.each * n) + ' for ' + gp(n) +
+          (isNaN(time) ? ' · time unknown' : ' · about ' + duration(time) + (m.r.guess ? ' (rough)' : '')) + '</span>' +
+          '<details class="bm-how"><summary>' + esc(m.r.verb) + ' ' + gp(Math.ceil(n / m.r.out - 1e-9)) + ' × (' + esc(m.r.skill) + ' ' + m.r.level + ')</summary>' +
+          bmSubsHtml(m, n, 1) + '</details>';
+        const save = (w.buy - m.each) * n;           // what making saves (negative: making costs more)
+        const perHour = !isNaN(time) && time > 0 ? save * 3600 / time : NaN;
+        if (isNaN(w.buy)) verdict = '🔨 <b>Make</b><span class="sub">can\'t be bought</span>';
+        else if (save > 0) {
+          const slow = !isNaN(rate) && !isNaN(perHour) && perHour < rate;
+          verdict = '🔨 <b>Make</b><span class="sub">saves ' + profit(save) + ' gp' +
+            (isNaN(perHour) ? '' : ' · ' + gp(perHour) + ' gp/hr for your time') + '</span>' +
+            (slow ? '<span class="sub bm-warn" title="Making these earns less per hour than the batch itself">⚠️ less per hour than this batch (' + gp(rate) + '/hr) — buy if time is short</span>' : '') +
+            (lowVol ? '<span class="sub">and the GE has few to buy</span>' : '');
+        } else {
+          verdict = '🛒 <b>Buy</b><span class="sub">making costs ' + gp(-save) + ' gp more</span>' +
+            (lowVol ? '<span class="sub bm-warn">⚠️ but few trade — making is the backup</span>' : '');
+        }
+        btn = made > 0
+          ? '<span class="sub">✓ you\'re making ' + gp(made) + '</span><button class="plain-btn" data-act="bmBuy" data-b="' + b.id + '" data-i="' + i + '" title="Buy all of it instead (takes away the ingredients that were added for making it)">Buy it instead</button>'
+          : n > 0 ? '<button class="plain-btn" data-act="bmMake" data-b="' + b.id + '" data-i="' + i + '" title="Set ' + gp(n) + ' as made and add what goes into it to the ingredients">🔨 Make it' + (w.how === "make" ? '' : ' anyway') + '</button>' : '';
+      }
+      return '<tr' + (w.how === "make" && w.make && !isNaN(w.buy) ? ' class="bm-make"' : '') + '>' +
+        '<td style="text-align:left">' + itemIcon(x.name) + esc(x.name) + '</td><td>' + gp(n) + '</td>' +
+        '<td>' + buyCell + '</td><td style="text-align:left">' + makeCell + '</td><td>' + verdict + '</td><td>' + btn + '</td></tr>';
+    }).join("");
+    return '<div class="table-wrap bm-panel"><table><thead><tr><th>Ingredient</th><th>To get</th><th>Buy on the GE</th>' +
+      '<th>Make it yourself</th><th>Best</th><th></th></tr></thead><tbody>' + body + '</tbody></table>' +
+      '<p class="footnote" style="margin:4px 0 0">Today\'s GE prices (your "Price you buy at" setting). "Make it yourself" uses the cheapest way to get ' +
+      'each thing that goes in — bought or made, all the way down (open ▸ to see it) — and your levels. Time is the making only, with a bank trip per inventory; ' +
+      'gathering ores isn\'t counted. gp/hr = what making saves ÷ the time it takes.</p></div>';
+  }
+
+  // "Make it": row i becomes made, and what goes into it is added (merged into rows already there)
+  function bmMake(b, i) {
+    const x = b.buys[i];
+    const w = bmWay(x.name, new Map());
+    if (!w.make) return;
+    const r = w.make.r;
+    const n = Math.max(0, (Number(x.need) || ((Number(x.qty) || 0) + (Number(x.made) || 0) + (Number(x.owned) || 0))) - (Number(x.owned) || 0));
+    if (!n) return;
+    const makes = Math.ceil(n / r.out - 1e-9);
+    x.made = n; x.qty = null; x.paid = null; x.need = n + (Number(x.owned) || 0);
+    const have = bank ? bankLookup(bank.items) : () => 0;
+    r.mats.forEach(m => {
+      const amt = m.count * makes;
+      let y = b.buys.find(z => z.name && z.name.toLowerCase() === m.name.toLowerCase());
+      if (!y) {
+        const owned = Math.min(have(m.name), amt);
+        y = { name: m.name, need: 0, owned: owned || null, qty: 0, paid: null, byMake: true };
+        b.buys.push(y);
+        y.need = amt; y.qty = amt - owned || null;
+      } else {
+        y.need = (Number(y.need) || ((Number(y.qty) || 0) + (Number(y.made) || 0) + (Number(y.owned) || 0))) + amt;
+        if (Number(y.made) > 0) y.made += amt; else y.qty = (Number(y.qty) || 0) + amt;
+      }
+      y.forMake = y.forMake || {};
+      y.forMake[x.name] = (y.forMake[x.name] || 0) + amt;
+    });
+  }
+  // "Buy it instead": row i goes back to bought; what was added for making it is taken off again
+  function bmBuy(b, i) {
+    const x = b.buys[i];
+    const made = Number(x.made) || 0;
+    x.made = null; x.qty = (Number(x.qty) || 0) + made || null;
+    x.need = (Number(x.owned) || 0) + (x.qty || 0) || null;
+    const drop = (parent) => {
+      b.buys.slice().forEach(y => {
+        const amt = y.forMake && y.forMake[parent];
+        if (!amt) return;
+        delete y.forMake[parent];
+        y.need = Math.max(0, (Number(y.need) || 0) - amt);
+        if (Number(y.made) > 0) { y.made = Math.max(0, y.made - amt) || null; if (!y.made) drop(y.name); }
+        else y.qty = Math.max(0, (Number(y.qty) || 0) - amt) || null;
+        if (y.byMake && !y.need && !Object.keys(y.forMake).length) b.buys.splice(b.buys.indexOf(y), 1);
+        else if ((Number(y.owned) || 0) > y.need) y.owned = y.need || null;
+      });
+    };
+    drop(x.name);
+  }
+
+  // Button clicks (called from the Production log's own click handler)
+  async function bmAction(b, act, btn) {
+    if (act === "bmToggle") {
+      if (bmOpen.has(b.id)) { bmOpen.delete(b.id); return; }
+      bmOpen.add(b.id);
+      if (!smithRecipes.length || !makeRecipes) {
+        renderLog();
+        if (!smithRecipes.length) await loadSmithing();
+        if (!makeRecipes) await loadMakeRecipes();
+      }
+      // Prices for anything in the recipes that isn't priced yet (e.g. a crafting ingredient)
+      const names = new Set(), memo = new Map();
+      const walk = (way, d) => { if (!way || d > 8) return; names.add(way.name); if (way.make) way.make.subs.forEach(s => walk(s.way, d + 1)); };
+      bmRows(b).forEach(({ x }) => walk(bmWay(x.name, memo), 0));
+      if (await priceMakeItems([...names])) {}
+      return;
+    }
+    if (act === "bmMake") bmMake(b, Number(btn.dataset.i));
+    if (act === "bmBuy") bmBuy(b, Number(btn.dataset.i));
+  }
+
+  if (typeof renderLog === "function") renderLog();   // (draws the ⚖️ Buy or make? buttons)
 </script>
 <script>
 // Phone/iPad layout: which tables turn into cards, and each cell's label (its column heading)
