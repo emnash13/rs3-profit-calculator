@@ -1034,6 +1034,18 @@
   .goal-alt { margin: 6px 0 0 5.6em; padding: 4px 8px; border-left: 3px solid var(--gold-dim); font-size: .9rem; }
   @media (max-width: 600px) { .goal-alt { margin-left: 0; } }
   .goal-alt .sub, .goal-alt .goal-log { margin-left: 0 !important; }
+  .road-gainpick { display: inline-flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+  .road-gainpick .plain-btn { padding: 2px 8px; }
+  .road-spark { display: block; margin: 2px 0; fill: none; stroke: var(--gold); stroke-width: 1.5; }
+  .road-spark line { stroke: var(--panel-edge); }
+  .road-pin { background: none; border: 0; color: var(--gold); font-size: 1.1rem; cursor: pointer; padding: 0 4px 0 0; min-width: 24px; }
+  .road-pinned td { background: rgba(232,196,106,.06); }
+  .road-now { white-space: normal !important; max-width: 220px; }
+  .road-now .item-icon { width: 18px; height: 18px; vertical-align: -4px; }
+  .road-eta { color: var(--green) !important; }
+  .road-gainpick .goal-quick-on { border-color: var(--gold); color: var(--gold); }
+  .road-table a { color: var(--text); }
+  .goal-real { color: var(--muted); font-size: .85rem; }
 </style>
 </head>
 
@@ -2730,11 +2742,15 @@
   <div id="tabGoals" hidden>
   <p class="wiki-credit">Data and icons: <a href="https://runescape.wiki/" target="_blank" rel="noopener">RuneScape Wiki</a> (<a href="https://creativecommons.org/licenses/by-nc-sa/3.0/" target="_blank" rel="noopener">CC BY-NC-SA 3.0</a>). Thank you, wiki editors!</p>
   <div class="panel" id="roadPanel">
-    <h2>🛣 Road to 99 / 120 / 200M</h2>
+    <div class="fold-row"><h2><button type="button" class="fold-head" id="roadFoldBtn" aria-controls="roadBody" aria-expanded="true">🛣 Road to 99 / 120 / 200M</button></h2>
+      <span class="fold-sum" id="roadFoldSum"></span></div>
+    <div class="fold-body" id="roadBody">
     <p class="explain">Every skill at once (no Necromancy): the XP you still need for 99, virtual 120 and 200M XP, and how long the
       ⚡ fastest and 💰 cheapest routes take and what they make (+) or cost (−). It uses the same methods and settings as Skill goals below.
-      Click a cell to plan that road step by step; click a column title to put the closest first.</p>
+      Click a cell to plan that road step by step; click a column title to put the closest first; ☆ pins a skill to the top with the step you're on.
+      Each ↻ Update my levels saves your XP, so you also see XP gained, a 30-day line and 📅 when you'd get there at your own pace.</p>
     <div id="roadOut"></div>
+    </div>
   </div>
   <div class="panel" id="goalPanel">
     <h2>🎯 Skill goals</h2>
@@ -2754,6 +2770,7 @@
       <label title="Leave out things that trade under 100 a day on the GE (their prices aren't reliable and you couldn't sell many)"><input type="checkbox" id="goalNoThin"> Only things that trade 100+ a day</label>
       <span class="goal-field"><label for="goalMaxLoss" title="Leave out methods that cost more than this per XP (e.g. 10). Empty = no limit.">Max cost per XP:</label>
       <input id="goalMaxLoss" type="text" inputmode="decimal" placeholder="no limit" style="width:6em"> gp</span>
+      <label title="When you've finished and timed 📒 Production log batches of a method, plan with how fast you really made them instead of the table's speed"><input type="checkbox" id="goalUseReal"> Use my real speed from finished batches</label>
     </div>
     <div id="goalOut"></div>
     <p class="footnote">Times count banking (your "seconds to bank" setting) and assume you keep at it, with no breaks. XP boosts, outfits, portables and
@@ -12992,6 +13009,66 @@
       accountXp[skill] = xp;
     });
     try { localStorage.setItem("rs3profit-xp", JSON.stringify(accountXp)); } catch (e) {}
+    xpLogRecord();
+  }
+
+  // --- 📈 XP progress: every ↻ Update my levels saves your XP for the day (first and last of each day),
+  // so the Road can show XP gained today / this week / this month, a small chart, and finish dates at your real pace.
+  const XPLOG_KEY = "rs3profit-xplog";
+  let xpLog = { skills: GOAL_SKILLS.slice(), days: {} };
+  try { const l = JSON.parse(localStorage.getItem(XPLOG_KEY)); if (l && l.days) xpLog = l; } catch (e) {}
+  const dayStr = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const daysAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return dayStr(d); };
+  function xpLogRecord() {
+    if (!Object.keys(accountXp).length) return;
+    const row = xpLog.skills.map(k => accountXp[k] >= 0 ? accountXp[k] : null);
+    const day = dayStr(new Date()), had = xpLog.days[day];
+    xpLog.days[day] = { f: had ? had.f : row, l: row, t: new Date().toISOString() };
+    const keep = daysAgo(400);
+    Object.keys(xpLog.days).forEach(d => { if (d < keep) delete xpLog.days[d]; });
+    try { localStorage.setItem(XPLOG_KEY, JSON.stringify(xpLog)); } catch (e) {}
+  }
+  // A skill's XP saved on a day ("f" first or "l" last update of that day), or undefined
+  function xpLogGet(day, skill, which) {
+    const d = xpLog.days[day], i = xpLog.skills.indexOf(skill);
+    const v = d && i >= 0 ? d[which || "l"][i] : null;
+    return v >= 0 && v !== null ? v : undefined;
+  }
+  const xpLogDays = () => Object.keys(xpLog.days).sort();
+  // XP gained in the last N days counting today (1 = today): your XP now minus the last XP saved before
+  // that window, or (with no saves that old) the first XP saved inside it
+  function xpGained(skill, n) {
+    const now = accountXp[skill];
+    if (!(now >= 0)) return NaN;
+    const start = daysAgo(n - 1), days = xpLogDays();
+    const before = days.filter(d => d < start && xpLogGet(d, skill) !== undefined).pop();
+    if (before) return now - xpLogGet(before, skill);
+    const first = days.find(d => d >= start && xpLogGet(d, skill, "f") !== undefined);
+    return first ? now - xpLogGet(first, skill, "f") : NaN;
+  }
+  // Your pace in XP a day, over (up to) the last 30 days. Needs a day or more of history.
+  function xpPace(skill) {
+    const now = accountXp[skill];
+    if (!(now >= 0)) return NaN;
+    const days = xpLogDays().filter(d => xpLogGet(d, skill) !== undefined);
+    if (!days.length) return NaN;
+    const start = daysAgo(30);
+    const base = days.filter(d => d <= start).pop() || days[0];
+    // (measured up to your last update, so days you didn't update don't count as days without XP)
+    const last = days[days.length - 1];
+    const span = (new Date(xpLog.days[last].t).getTime() - new Date(xpLog.days[base].t).getTime()) / 864e5;
+    const from = base === days[0] && base > start ? xpLogGet(base, skill, "f") : xpLogGet(base, skill);
+    return span >= 1 ? (xpLogGet(last, skill) - from) / span : NaN;
+  }
+  // A small line of the last 30 days' XP (one point a day you updated)
+  function xpSpark(skill) {
+    const start = daysAgo(29);
+    const pts = xpLogDays().filter(d => d >= start).map(d => [d, xpLogGet(d, skill)]).filter(p => p[1] !== undefined);
+    if (pts.length < 2) return '';
+    const t0 = new Date(start).getTime(), lo = pts[0][1], hi = pts[pts.length - 1][1], W = 70, H = 16;
+    if (!(hi > lo)) return '<svg class="road-spark" width="' + W + '" height="' + H + '"><line x1="0" y1="' + (H - 1) + '" x2="' + W + '" y2="' + (H - 1) + '"/></svg>';
+    const xy = pts.map(([d, v]) => (((new Date(d).getTime() - t0) / (29 * 864e5)) * W).toFixed(1) + ',' + (H - 1 - (v - lo) / (hi - lo) * (H - 2)).toFixed(1));
+    return '<svg class="road-spark" width="' + W + '" height="' + H + '"><polyline points="' + xy.join(' ') + '"/></svg>';
   }
 
   // --- Wiki money making guides (all skills, one look-up) ---
@@ -13249,9 +13326,32 @@
     if (!(xp > startXp)) xp = [goalXpFor(99, skill), goalXpFor(120, skill), GOAL_MAX_XP].find(x => x > startXp) || GOAL_MAX_XP;
     return xp;
   }
+  // --- ⏱ Plan vs real: how fast your finished, timed 📒 Production log batches of a method really went ---
+  // (XP an hour = the method's XP per item × the items an hour you really made)
+  function goalReal(m, skill) {
+    if (!m.log || !(m.perHour > 0) || typeof batches === "undefined" || typeof batchSeconds !== "function") return null;
+    let qty = 0, secs = 0, n = 0;
+    batches.forEach(b => {
+      if (!b.done || b.timerStart || b.item !== m.log.item || (b.skill && b.skill !== skill)) return;
+      const t = batchSeconds(b);
+      if (t > 0 && b.qty > 0) { qty += b.qty; secs += t; n++; }
+    });
+    if (!n) return null;
+    const perHour = qty * 3600 / secs;
+    return { n, perHour, xpHr: m.xpHr / m.perHour * perHour, ratio: perHour / m.perHour, planXpHr: m.xpHr };
+  }
+  // "⏱ your 3 batches: 410K XP/hr, 9% slower than planned"
+  function goalRealText(r) {
+    const pct = Math.round((r.ratio - 1) * 100);
+    return '⏱ your ' + (r.n === 1 ? 'batch' : r.n + ' batches') + ': ' + gp(Math.round(r.xpHr)) + ' XP/hr, ' +
+      (Math.abs(pct) < 3 ? 'about as planned' : '<span class="' + (pct > 0 ? 'profit-pos">' + pct + '% faster' : 'profit-neg">' + (-pct) + '% slower') + '</span> than planned (' + gp(Math.round(r.planXpHr)) + ')');
+  }
   // The methods a route may use, after the settings (trade volume, max cost per XP, other levels you need)
   function goalUsable(skill) {
-    const all = goalMethods(skill);
+    let all = goalMethods(skill);
+    // Your real speed from finished batches; with "Use my real speed" on, routes use it instead of the plan
+    all = all.map(m => { const r = goalReal(m, skill); if (!r) return m;
+      return goalSet.useReal ? { ...m, real: r, xpHr: r.xpHr, gpHr: m.gpHr * r.ratio, perHour: r.perHour } : { ...m, real: r }; });
     const maxLoss = parseGpAmount(goalSet.maxLoss);
     const usable = all.filter(m => (!goalSet.noThin || !(m.vol < MIN_VOLUME)) && !goalOtherNeeds(m, skill).length &&
       (isNaN(maxLoss) || goalPerXp(m) >= -maxLoss));
@@ -13307,6 +13407,7 @@
           '<span class="sub">' + (s.count >= 1 ? '≈ ' + gp(s.count) + ' made · ' : '') +
           gp(s.xp) + ' XP · ' + hoursText(s.hours) + ' · ' + goalGpText(s.gp) + ' gp' +
           (s.m.guess ? ' · <span class="muted" title="The wiki doesn\'t say how long this takes, so the time is a guess">≈ time guessed</span>' : '') +
+          (s.m.real ? '<br><span class="goal-real">' + goalRealText(s.m.real) + (goalSet.useReal ? ' · using yours' : '') + '</span>' : '') +
           (thin ? '<br><span class="low-volume">🐢 only ~' + gp(s.m.vol) + ' sell a day: selling ' + gp(s.m.perHour) + ' an hour will take longer</span>' : '') +
           (lim && Math.ceil(lim.n * s.hours / lim.lim) > 1 ? '<br><span class="low-volume">🛒 the GE only sells you ' + gp(lim.lim) + ' ' + esc(lim.name) + ' every 4 hours, and an hour needs ' + gp(Math.ceil(lim.n)) +
             ': buying it all takes ~' + hoursText(Math.max(0, Math.ceil(lim.n * s.hours / lim.lim) - 1) * 4) + ' of waiting for limits unless you have some</span>' : '') +
@@ -13350,6 +13451,7 @@
     if (document.activeElement !== targetBox) targetBox.value = target;
     document.querySelectorAll("#goalQuick button").forEach(b => b.classList.toggle("goal-quick-on", b.dataset.lv === target));
     document.getElementById("goalNoThin").checked = goalSet.noThin;
+    const ur = document.getElementById("goalUseReal"); if (ur) ur.checked = !!goalSet.useReal;
     document.getElementById("goalMaxLoss").value = goalSet.maxLoss || "";
     const need = Math.max(0, toXp - startXp);
     const known = accountXp[skill] >= 0 && !String(goalSet.start || "").trim();
@@ -13383,7 +13485,7 @@
         const later = m.level > startLvl, hrs = need / m.xpHr;
         return '<tr' + (later ? ' class="locked-row" title="Unlocks at level ' + m.level + '"' : '') + '>' +
           '<td style="white-space:normal;min-width:170px">' + goalMethodName(m) + '<span class="sub">' + esc(m.src) + (m.guess ? ' · ≈ time guessed' : '') + '</span></td>' +
-          '<td>' + m.level + '</td><td>' + gp(m.xpHr) + '</td><td>' + profit(m.gpHr) + '</td>' +
+          '<td>' + m.level + '</td><td>' + gp(m.xpHr) + (m.real ? '<span class="sub goal-real" title="' + esc(goalRealText(m.real).replace(/<[^>]+>/g, '')) + '">⏱ ' + (goalSet.useReal ? 'yours (plan ' + gp(Math.round(m.real.planXpHr)) + ')' : 'yours ' + gp(Math.round(m.real.xpHr))) + '</span>' : '') + '</td><td>' + profit(m.gpHr) + '</td>' +
           '<td>' + goalPerXpText(goalPerXp(m)) + '</td>' +
           '<td>' + (later ? '<span class="muted">from ' + m.level + '</span>' : hoursText(hrs) + '<span class="sub">' + goalGpText(hrs * m.gpHr) + ' gp</span>') + '</td>' +
           '<td>' + (!later && m.log ? '<button class="plain-btn goal-log" data-glog="row:' + i + '" title="Adds doing just this, from now to your target, to the 📒 Production log">📒 Start batch</button>' : '') + '</td></tr>';
@@ -13404,7 +13506,7 @@
       if (need && usable.length) { r.fast = goalRoute(usable, startXp, toXp, "fast", skill); r.cheap = goalRoute(usable, startXp, toXp, "cheap", skill); }
       marks[mk.key] = r;
     });
-    return { startXp, marks, none: !usable.length };
+    return { startXp, marks, none: !usable.length, usable };
   }
   function roadCompute(key) {
     roadCache = { key, rows: {} };
@@ -13427,26 +13529,55 @@
     const pct = Math.max(0, Math.min(100, startXp / toXp * 100));
     let body = '<b>' + goalShort(toXp - startXp) + '</b> <span class="muted">XP</span><span class="road-bar" title="' + pct.toFixed(1) + '% of the way"><i style="width:' + pct.toFixed(1) + '%"></i></span>';
     const line = (rt, icon) => rt && rt.steps.length ? '<span class="sub">' + icon + ' ' + hoursText(rt.hours) + ' · ' + goalGpText(rt.gp) + '</span>' : '';
+    const pace = xpPace(skill);
+    const eta = pace > 0 ? (toXp - startXp) / pace : NaN;
+    const etaText = eta >= 0 ? (eta > 365 * 30 ? '' : '📅 ~' + new Date(Date.now() + eta * 864e5).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) + ' at your pace') : '';
+    body += etaText ? '<span class="sub road-eta" title="When you\'d get there at the XP a day you\'ve gained lately (' + gp(Math.round(pace)) + ' XP a day)">' + etaText + '</span>' : '';
     if (!r) body += '<span class="sub">⏳</span>';
     else if (row.none || !r.fast || !r.fast.steps.length) body += '<span class="sub">no method here yet</span>';
     else body += line(r.fast, '⚡') + line(r.cheap, '💰') + (r.fast.gaps.length ? '<span class="sub low-volume" title="Some levels have no method here, so their XP isn\'t in the hours">⚠ part only</span>' : '');
     return '<td class="road-cell" data-road="' + skill + '|' + mk.key + '" title="Plan ' + esc(skill) + ' to ' + mk.key + (mk.xp ? ' XP' : '') + ' step by step">' + body + '</td>';
   }
+  // The Road folds up to its heading (click it); folded, the heading shows the counts at 99 / 120 / 200M
+  function roadFold(folded) {
+    const p = document.getElementById("roadPanel");
+    if (!p) return;
+    p.classList.toggle("folded", folded);
+    document.getElementById("roadFoldBtn").setAttribute("aria-expanded", String(!folded));
+  }
   function renderRoad() {
     const out = document.getElementById("roadOut");
     if (!out || document.getElementById("tabGoals").hidden) return;
+    roadFold(!!goalSet.roadFolded);
     const noHiscores = !Object.keys(accountXp).length && !Object.keys(accountLevels).length;
     if (Object.keys(prices).length && !goalMmg) loadGoalMmg();
     const ready = Object.keys(prices).length && goalMmg;
-    const key = JSON.stringify([goalSet.noThin, goalSet.maxLoss, accountXp, accountLevels, Object.keys(prices).length, !!goalMmg, Math.floor(Date.now() / 3e5)]);
+    const doneTimed = typeof batches !== "undefined" ? batches.filter(b => b.done && b.timeSecs > 0).map(b => b.id + ":" + b.timeSecs + ":" + b.qty).join() : "";
+    const key = JSON.stringify([goalSet.noThin, goalSet.maxLoss, goalSet.useReal, doneTimed, accountXp, accountLevels, Object.keys(prices).length, !!goalMmg, Math.floor(Date.now() / 3e5)]);
     if (ready && key !== roadCache.key) roadCompute(key);
     const rows = roadCache.key === key ? roadCache.rows : {};
     let skills = GOAL_SKILLS.slice();
+    const pins = goalSet.pins || [], gainN = goalSet.gainDays || 7;
     if (roadSort) {
       const hrs = s => { const r = rows[s] && rows[s].marks[roadSort];
         return !r ? 1e12 : !r.need ? 2e12 : r.fast && r.fast.steps.length ? r.fast.hours : 1.5e12; };
       skills.sort((a, b) => hrs(a) - hrs(b));
     }
+    skills.sort((a, b) => pins.includes(b) - pins.includes(a));   // 📌 pinned skills first
+    const hasLog = xpLogDays().length > 0;
+    const gainedAll = GOAL_SKILLS.reduce((t, s) => { const g = xpGained(s, gainN); return g > 0 ? t + g : t; }, 0);
+    // A pinned skill's current step: the first step of the chosen route (⚡/💰) to its next milestone
+    const nowStep = s => {
+      const row = rows[s]; if (!row) return '';
+      const mk = ROAD_MARKS.find(m => row.marks[m.key] && row.marks[m.key].need > 0);
+      const rt = mk && row.marks[mk.key][goalSet.route === "fast" ? "fast" : "cheap"];
+      let st = rt && rt.steps[0], note = '';
+      if (!st) return '';
+      // a step with a 🐢/🛒 slow warning: show the no-wait alternative instead
+      const slow = goalSlow(st.m, st.hours);
+      if (slow.thin || slow.wait) { const alt = goalAlt(st, goalSet.route === "fast" ? "fast" : "cheap", s, row.usable); if (alt) { st = alt; note = ' <span class="muted">(no wait)</span>'; } }
+      return '<span class="sub road-now">Now: ' + goalMethodName(st.m) + note + ' <span class="muted">to ' + goalLvLabel(st.toXp, s) + '</span></span>';
+    };
     // Totals: XP left, and the hours and gp of every skill's route (skills with no method aren't in the hours)
     const tot = ROAD_MARKS.map(mk => {
       let need = 0, hours = 0, gpSum = 0, cheapH = 0, cheapGp = 0, done = 0, missing = 0;
@@ -13461,19 +13592,30 @@
       return { need, hours, gpSum, cheapH, cheapGp, done, missing };
     });
     const busy = ready && Object.keys(rows).length < GOAL_SKILLS.length;
+    const sumEl = document.getElementById("roadFoldSum");
+    if (sumEl) sumEl.innerHTML = ROAD_MARKS.map((mk, i) => '<b>' + tot[i].done + '</b>/' + GOAL_SKILLS.length + ' at ' + mk.key).join(' · ') +
+      (pins.length ? ' · ★ ' + esc(pins.join(', ')) : '');
     out.innerHTML =
       (noHiscores ? '<p class="status">Type your RuneScape name at the top and press ↻ Update my levels &amp; quests: until then every skill starts from level 1.</p>' : '') +
-      '<p class="road-summary">' + ROAD_MARKS.map((mk, i) => '<span><b>' + tot[i].done + '</b>/' + GOAL_SKILLS.length + ' at ' + mk.key + (mk.xp ? ' XP' : '') + '</span>').join('') + '</p>' +
+      '<p class="road-summary">' + ROAD_MARKS.map((mk, i) => '<span><b>' + tot[i].done + '</b>/' + GOAL_SKILLS.length + ' at ' + mk.key + (mk.xp ? ' XP' : '') + '</span>').join('') +
+        '<span class="road-gainpick">Gained: ' + [[1, 'today'], [7, '7 days'], [30, '30 days']].map(([n, t]) =>
+          '<button class="plain-btn' + (gainN === n ? ' goal-quick-on' : '') + '" data-rgain="' + n + '">' + t + '</button>').join('') +
+        (hasLog ? ' <b>' + goalShort(gainedAll) + '</b> XP' : '') + '</span></p>' +
+      (!hasLog && !noHiscores ? '<p class="status">📈 Progress starts counting from your next ↻ Update my levels &amp; quests (do it now and then, e.g. daily): then you\'ll see XP gained, a chart and finish dates at your pace.</p>' : '') +
       (!ready ? '<p class="status">⏳ Loading prices and the wiki\'s training methods…</p>' : busy ? '<p class="status">⏳ Working out routes… ' + Object.keys(rows).length + '/' + GOAL_SKILLS.length + '</p>' : '') +
-      '<div class="table-wrap"><table class="road-table"><thead><tr><th data-rsort="" title="Back to the skill list order">Skill</th><th>Now</th>' +
+      '<div class="table-wrap"><table class="road-table"><thead><tr><th data-rsort="" title="Back to the skill list order">Skill</th><th>Now</th><th title="XP gained in the period picked above, and the last 30 days as a line">Gained</th>' +
       ROAD_MARKS.map(mk => '<th data-rsort="' + mk.key + '" title="Click to put the closest first">To ' + mk.key + (mk.xp ? ' XP' : '') + (roadSort === mk.key ? ' ▲' : '') + '</th>').join('') +
       '</tr></thead><tbody>' +
       skills.map(s => {
         const row = rows[s], startXp = row ? row.startXp : goalHiscoreXp(s);
-        return '<tr><td class="road-skill"><img class="goal-icon" alt="" referrerpolicy="no-referrer" src="https://runescape.wiki/images/' + s + '-icon.png"> ' + esc(s) + '</td>' +
+        const pinned = pins.includes(s), g = xpGained(s, gainN), pace = xpPace(s);
+        return '<tr' + (pinned ? ' class="road-pinned"' : '') + '><td class="road-skill"><button class="road-pin" data-rpin="' + s + '" title="' + (pinned ? 'Unpin' : 'Pin to the top') + '">' + (pinned ? '★' : '☆') + '</button>' +
+          '<img class="goal-icon" alt="" referrerpolicy="no-referrer" src="https://runescape.wiki/images/' + s + '-icon.png"> ' + esc(s) + (pinned ? nowStep(s) : '') + '</td>' +
           '<td><b>' + goalLevelOf(startXp, s) + '</b><span class="sub">' + goalShort(startXp) + ' XP</span></td>' +
+          '<td>' + (g > 0 ? '<b class="profit-pos">+' + goalShort(g) + '</b>' : g === 0 ? '<span class="muted">0</span>' : '<span class="muted">–</span>') +
+            xpSpark(s) + (pace > 0 ? '<span class="sub">' + goalShort(Math.round(pace)) + '/day</span>' : '') + '</td>' +
           ROAD_MARKS.map(mk => roadCell(s, row, mk)).join('') + '</tr>';
-      }).join('') + '</tbody><tfoot><tr><td>All ' + GOAL_SKILLS.length + '</td><td></td>' +
+      }).join('') + '</tbody><tfoot><tr><td>All ' + GOAL_SKILLS.length + '</td><td></td><td>' + (hasLog ? '+' + goalShort(gainedAll) : '') + '</td>' +
       tot.map(t => '<td>' + (t.need ? '<b>' + goalShort(t.need) + '</b> <span class="muted">XP</span>' +
         (t.hours ? '<span class="sub">⚡ ' + hoursText(t.hours) + ' · ' + goalGpText(t.gpSum) + '</span><span class="sub">💰 ' + hoursText(t.cheapH) + ' · ' + goalGpText(t.cheapGp) + '</span>' : '') +
         (t.missing && t.hours ? '<span class="sub muted">' + t.missing + ' skill' + (t.missing > 1 ? 's' : '') + ' not fully counted</span>' : '') : '✓') + '</td>').join('') +
@@ -13490,6 +13632,7 @@
       saveGoalSet(); renderGoals();
     });
     on("goalNoThin", "change", e => { goalSet.noThin = e.target.checked; saveGoalSet(); renderGoals(); });
+    on("goalUseReal", "change", e => { goalSet.useReal = e.target.checked; saveGoalSet(); renderGoals(); });
     on("goalMaxLoss", "change", e => { goalSet.maxLoss = e.target.value.trim(); saveGoalSet(); renderGoals(); });
     on("goalOut", "click", e => {
       const lb = e.target.closest("[data-glog]");
@@ -13520,9 +13663,16 @@
     document.querySelectorAll("#goalQuick button").forEach(b => b.addEventListener("click", () => {
       goalSet.target = b.dataset.lv; saveGoalSet(); renderGoals();
     }));
+    on("roadFoldBtn", "click", () => { goalSet.roadFolded = !goalSet.roadFolded; saveGoalSet(); roadFold(goalSet.roadFolded); });
     on("roadOut", "click", e => {
       const sort = e.target.closest("[data-rsort]");
       if (sort) { roadSort = roadSort === sort.dataset.rsort ? "" : sort.dataset.rsort; renderRoad(); return; }
+      const pin = e.target.closest("[data-rpin]");
+      if (pin) { const s = pin.dataset.rpin, l = goalSet.pins || [];
+        goalSet.pins = l.includes(s) ? l.filter(x => x !== s) : l.concat(s); saveGoalSet(); renderRoad(); return; }
+      const gn = e.target.closest("[data-rgain]");
+      if (gn) { goalSet.gainDays = Number(gn.dataset.rgain); saveGoalSet(); renderRoad(); return; }
+      if (e.target.closest("a")) return;
       const c = e.target.closest("[data-road]");
       if (!c) return;
       const [skill, mark] = c.dataset.road.split("|");
@@ -15612,7 +15762,7 @@
   var MAP = {
     "🏦": "bank", "🔑": "key", "💰": "coins", "🪙": "coin", "👛": "pouch",
     "💹": "ge", "🛒": "ge", "📈": "ge", "💱": "ge", "🐢": "turtle", "📒": "log", "📚": "log",
-    "📜": "scroll", "⭐": "star", "🌟": "star", "🔔": "bell", "🎯": "goal", "🛣": "goal", "⏳": "hourglass", "📅": "hourglass",
+    "📜": "scroll", "⭐": "star", "🌟": "star", "🔔": "bell", "🎯": "goal", "🛣": "goal", "⏳": "hourglass", "⏱": "hourglass", "📅": "hourglass",
     "🔨": "hammer", "💍": "ring", "👕": "outfit",
     "🧪": "herblore", "⚒": "smithing", "🔥": "smithing", "🛠": "crafting", "🧵": "crafting", "🪡": "crafting",
     "🔮": "magic", "🐟": "fishing", "📍": "fishing", "🕯": "firemaking", "⚔": "attack", "🛡": "defence",
