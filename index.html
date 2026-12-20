@@ -15102,13 +15102,31 @@
     return { each: price(name) };
   }
 
-  // The cheapest way to get ONE of an item: { name, buy, vol, make (best recipe you
-  // can do, or null), blocked (a recipe you can't do yet, and why), how, each, secs }
-  function bmWay(name, memo, stack = []) {
-    const key = String(name).toLowerCase();
-    if (memo.has(key)) return memo.get(key);
+  // How long the GE takes to sell you n of something: the buy limit lets you buy
+  // that many every 4 hours, and you can't get more than trade in a day (the
+  // same rule as Best Today and Dailies). Hours; 0 when it fills at once or
+  // we don't know (no volume or limit known).
+  const BM_WAIT_OK = 24;   // waiting up to a day for the GE is fine
+  function bmFillHours(name, n) {
+    if (!(n > 0)) return 0;
+    const v = volume(name), lim = buyLimit(name);
+    const byLimit = lim > 0 ? (Math.ceil(n / lim - 1e-9) - 1) * 4 : 0;
+    const byVolume = v > 0 ? n / v * 24 : 0;
+    return Math.max(byLimit, byVolume);
+  }
+  function bmHours(h) { return h < 1 ? "under an hour" : h < 48 ? "about " + Math.round(h) + " hours" : "about " + Math.round(h / 24) + " days"; }
+
+  // The best way to get n of an item: { name, n, buy (each), vol, fill (hours the GE
+  // takes to sell you n), make (best recipe you can do, or null), blocked (a recipe
+  // you can't do yet, and why), how, slow (bought slower than making + a day), each, secs (each) }
+  // Buying wins when it's cheaper, unless the GE would take more than a day and
+  // longer than making them yourself — then making wins (if you can).
+  function bmWay(name, memo, stack = [], n = 1) {
+    const key = String(name).toLowerCase(), mkey = key + "|" + Math.round(n * 1000);
+    if (memo.has(mkey)) return memo.get(mkey);
     const b = bmBuyEach(name);
-    const way = { name, buy: b.each, mined: !!b.mined, vol: b.mined ? NaN : volume(name), make: null, blocked: null };
+    const way = { name, n, buy: b.each, mined: !!b.mined, vol: b.mined ? NaN : volume(name), make: null, blocked: null };
+    way.fill = b.mined || isNaN(b.each) ? 0 : bmFillHours(name, n);
     if (!b.mined && stack.length < 10 && !stack.includes(key)) {
       bmRecipes(name).forEach(r => {
         const lvl = bmLevel(r.skill), lock = r.locked();
@@ -15116,7 +15134,8 @@
           if (!way.blocked) way.blocked = lock ? "needs " + lock : "needs " + r.skill + " " + r.level;
           return;
         }
-        const subs = r.mats.map(m => ({ name: m.name, per: m.count / r.out, way: bmWay(m.name, memo, stack.concat(key)) }));
+        const makes = Math.ceil(n / r.out - 1e-9);
+        const subs = r.mats.map(m => ({ name: m.name, per: m.count / r.out, way: bmWay(m.name, memo, stack.concat(key), m.count * makes) }));
         const each = subs.reduce((t, s) => t + s.per * s.way.each, 0);
         if (isNaN(each)) return;
         const own = r.seconds() / r.out;
@@ -15124,11 +15143,13 @@
         if (!way.make || each < way.make.each) way.make = { r, subs, each, secs, ownSecs: own };
       });
     }
-    const makeWins = way.make && (isNaN(way.buy) || way.make.each < way.buy);
+    const makeHours = way.make && !isNaN(way.make.secs) ? way.make.secs * n / 3600 : 0;
+    way.slow = !!way.make && way.fill > Math.max(BM_WAIT_OK, makeHours);
+    const makeWins = way.make && (isNaN(way.buy) || way.make.each < way.buy || way.slow);
     way.how = makeWins ? "make" : isNaN(way.buy) ? "none" : "buy";
     way.each = makeWins ? way.make.each : way.buy;
     way.secs = makeWins ? way.make.secs : 0;
-    if (!stack.length || !stack.includes(key)) memo.set(key, way);
+    memo.set(mkey, way);
     return way;
   }
 
@@ -15140,9 +15161,10 @@
       let how;
       if (w.mined) how = 'mine it yourself';
       else if (w.how === "make") how = '<b>' + w.make.r.verb + ' it</b> ' + gp(w.make.each) + ' each' +
-        (isNaN(w.buy) ? ' (not on the GE)' : ' (GE ' + gp(w.buy) + ')');
+        (isNaN(w.buy) ? ' (not on the GE)' : ' (GE ' + gp(w.buy) + (w.slow && w.buy <= w.make.each ? ', but the GE needs ' + bmHours(w.fill) + ' to sell you ' + gp(n) : '') + ')');
       else if (w.how === "buy") how = 'buy ' + gp(w.buy) + ' each' + (w.make ? ' (making: ' + gp(w.make.each) + ')' : '') +
-        (w.vol < MIN_VOLUME ? ' <span class="bm-warn" title="Fewer than ' + MIN_VOLUME + ' trade a day on the GE">⚠️ ' + gp(w.vol) + '/day</span>' : '');
+        (w.fill > BM_WAIT_OK ? ' <span class="bm-warn" title="Buy limit and how many trade a day">⚠️ the GE needs ' + bmHours(w.fill) + '</span>'
+         : w.vol < MIN_VOLUME ? ' <span class="bm-warn" title="Fewer than ' + MIN_VOLUME + ' trade a day on the GE">⚠️ ' + gp(w.vol) + '/day</span>' : '');
       else how = '<span class="bm-warn">no GE price</span>';
       return '<li>' + itemIcon(s.name) + amount + ' × ' + esc(s.name) + ' — ' + how +
         (w.how === "make" && depth < 6 ? bmSubsHtml(w.make, n, depth + 1) : '') + '</li>';
@@ -15174,14 +15196,16 @@
     if (!rows.length) return '<div class="bm-panel"><p class="status">None of these ingredients can be made with a skill the calculator knows — buy them.</p></div>';
     const memo = new Map(), rate = bmBatchRate(b);
     const body = rows.map(({ x, i }) => {
-      const w = bmWay(x.name, memo);
       const made = Number(x.made) || 0;
       // How many you still have to get: what's needed, less what the bank covers
       const n = Math.max(0, (Number(x.need) || ((Number(x.qty) || 0) + made + (Number(x.owned) || 0))) - (Number(x.owned) || 0));
+      const w = bmWay(x.name, memo, [], Math.max(1, n));
       const lowVol = !w.mined && w.vol < Math.max(MIN_VOLUME, 2 * n);
       const buyCell = isNaN(w.buy) ? '<span class="bm-warn">not on the GE</span>'
         : gp(w.buy) + ' each<span class="sub">' + gp(w.buy * n) + ' for ' + gp(n) + '</span>' +
-          (lowVol && !isNaN(w.vol) ? '<span class="sub bm-warn" title="Buying ' + gp(n) + ' may take a while or push the price up">⚠️ only ' + gp(w.vol) + ' trade a day</span>' : '');
+          (lowVol && !isNaN(w.vol) ? '<span class="sub bm-warn" title="Buying ' + gp(n) + ' may take a while or push the price up">⚠️ only ' + gp(w.vol) + ' trade a day</span>' : '') +
+          (w.fill >= 1 ? '<span class="sub' + (w.fill > BM_WAIT_OK ? ' bm-warn' : '') + '" title="From the GE buy limit' + (buyLimit(x.name) ? ' (' + gp(buyLimit(x.name)) + ' per 4 hours)' : '') +
+            ' and how many trade a day">⏳ the GE needs ' + bmHours(w.fill) + ' to sell you ' + gp(n) + '</span>' : '');
       let makeCell, verdict, btn = '';
       if (!w.make) {
         makeCell = w.blocked ? '🔒 ' + esc(w.blocked) : '<span class="status">no recipe you can use</span>';
@@ -15195,15 +15219,20 @@
         const save = (w.buy - m.each) * n;           // what making saves (negative: making costs more)
         const perHour = !isNaN(time) && time > 0 ? save * 3600 / time : NaN;
         if (isNaN(w.buy)) verdict = '🔨 <b>Make</b><span class="sub">can\'t be bought</span>';
+        else if (w.slow && save <= 0) {
+          verdict = '🔨 <b>Make</b><span class="sub">the GE needs ' + bmHours(w.fill) + ' to sell you ' + gp(n) + '; making takes ' +
+            (isNaN(time) ? 'less' : duration(time)) + '</span><span class="sub">buying would save ' + gp(-save) + ' gp if you can wait</span>';
+        }
         else if (save > 0) {
           const slow = !isNaN(rate) && !isNaN(perHour) && perHour < rate;
           verdict = '🔨 <b>Make</b><span class="sub">saves ' + profit(save) + ' gp' +
             (isNaN(perHour) ? '' : ' · ' + gp(perHour) + ' gp/hr for your time') + '</span>' +
             (slow ? '<span class="sub bm-warn" title="Making these earns less per hour than the batch itself">⚠️ less per hour than this batch (' + gp(rate) + '/hr) — buy if time is short</span>' : '') +
-            (lowVol ? '<span class="sub">and the GE has few to buy</span>' : '');
+            (w.slow ? '<span class="sub">and the GE would take ' + bmHours(w.fill) + '</span>' : lowVol ? '<span class="sub">and the GE has few to buy</span>' : '');
         } else {
           verdict = '🛒 <b>Buy</b><span class="sub">making costs ' + gp(-save) + ' gp more</span>' +
-            (lowVol ? '<span class="sub bm-warn">⚠️ but few trade — making is the backup</span>' : '');
+            (w.fill > BM_WAIT_OK ? '<span class="sub bm-warn">⚠️ but the GE needs ' + bmHours(w.fill) + ' — making is the backup</span>' :
+             lowVol ? '<span class="sub bm-warn">⚠️ but few trade — making is the backup</span>' : '');
         }
         btn = made > 0
           ? '<span class="sub">✓ you\'re making ' + gp(made) + '</span><button class="plain-btn" data-act="bmBuy" data-b="' + b.id + '" data-i="' + i + '" title="Buy all of it instead (takes away the ingredients that were added for making it)">Buy it instead</button>'
@@ -15217,17 +15246,18 @@
       '<th>Make it yourself</th><th>Best</th><th></th></tr></thead><tbody>' + body + '</tbody></table>' +
       '<p class="footnote" style="margin:4px 0 0">Today\'s GE prices (your "Price you buy at" setting). "Make it yourself" uses the cheapest way to get ' +
       'each thing that goes in — bought or made, all the way down (open ▸ to see it) — and your levels. Time is the making only, with a bank trip per inventory; ' +
-      'gathering ores isn\'t counted. gp/hr = what making saves ÷ the time it takes.</p></div>';
+      'gathering ores isn\'t counted. gp/hr = what making saves ÷ the time it takes. ⏳ How long the GE takes comes from its buy limit (every 4 hours) ' +
+      'and how many trade a day; if that\'s over a day and longer than making them, making is picked even when buying costs less.</p></div>';
   }
 
   // "Make it": row i becomes made, and what goes into it is added (merged into rows already there)
   function bmMake(b, i) {
     const x = b.buys[i];
-    const w = bmWay(x.name, new Map());
-    if (!w.make) return;
-    const r = w.make.r;
     const n = Math.max(0, (Number(x.need) || ((Number(x.qty) || 0) + (Number(x.made) || 0) + (Number(x.owned) || 0))) - (Number(x.owned) || 0));
     if (!n) return;
+    const w = bmWay(x.name, new Map(), [], n);
+    if (!w.make) return;
+    const r = w.make.r;
     const makes = Math.ceil(n / r.out - 1e-9);
     x.made = n; x.qty = null; x.paid = null; x.need = n + (Number(x.owned) || 0);
     const have = bank ? bankLookup(bank.items) : () => 0;
@@ -15281,7 +15311,7 @@
       // Prices for anything in the recipes that isn't priced yet (e.g. a crafting ingredient)
       const names = new Set(), memo = new Map();
       const walk = (way, d) => { if (!way || d > 8) return; names.add(way.name); if (way.make) way.make.subs.forEach(s => walk(s.way, d + 1)); };
-      bmRows(b).forEach(({ x }) => walk(bmWay(x.name, memo), 0));
+      bmRows(b).forEach(({ x }) => walk(bmWay(x.name, memo, [], Math.max(1, Number(x.need) || Number(x.qty) || 1)), 0));
       if (await priceMakeItems([...names])) {}
       return;
     }
