@@ -10308,7 +10308,13 @@
         const n = r.mats.filter(m => m.key !== key && rows.some(w => w.key === m.key)).length;
         if (n > bestN) { best = r; bestN = n; }
       });
-      return best;
+      if (best) return best;
+      // Something you chose to make with ⚖️ Buy or make? (e.g. an Elder rune ore box):
+      // the rows added for it remember how many went into it (forMake)
+      const maker = rows.find(w => w.key === key && Number(w.x.made) > 0);
+      const mats = maker ? rows.filter(w => w.key && w.x.forMake && w.x.forMake[maker.x.name] > 0)
+                                .map(w => ({ key: w.key, units: toUnits(w.x.name, w.x.forMake[maker.x.name]) })) : [];
+      return mats.length ? { out: toUnits(maker.x.name, Number(maker.x.made)), mats } : null;
     };
 
     // 1. Who uses what, and how much: work down from the potion. For each
@@ -10317,7 +10323,14 @@
     const users = new Map();                 // row number → [{ pk (what it goes into), qty }]
     const makerRow = new Map();              // item key → the row that makes it
     const queue = [{ key: rootKey, units: toUnits(b.item, b.qty) }], seen = new Set([rootKey]);
-    while (queue.length) {
+    // (anything made that no recipe above leads to — e.g. what goes straight into a smithed item — starts its own branch)
+    const more = () => rows.some(w => {
+      if (!w.key || !(Number(w.x.made) > 0) || seen.has(w.key)) return false;
+      seen.add(w.key); makerRow.set(w.key, w.i);
+      queue.push({ key: w.key, units: toUnits(w.x.name, Number(w.x.made)) });
+      return true;
+    });
+    while (queue.length || more()) {
       const { key, units } = queue.shift();
       const r = recipeFor(key);
       if (!r) continue;
