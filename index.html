@@ -1047,6 +1047,31 @@
   .road-table a { color: var(--text); }
   .goal-real { color: var(--muted); font-size: .85rem; }
   .goal-check { font-size: .85rem; }
+  /* 📊 Skill goals progress card */
+  .gp-card { background: var(--input-bg); border: 1px solid var(--panel-edge); border-radius: 12px; padding: 12px 14px; margin: 0 0 14px; }
+  .gp-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 1.05rem; }
+  .gp-pct { margin-left: auto; font-size: 1.6rem; font-weight: bold; color: var(--gold); }
+  .gp-bar { position: relative; height: 18px; background: var(--panel-edge); border-radius: 9px; margin: 8px 0 22px; }
+  .gp-fill { height: 100%; background: linear-gradient(90deg, var(--gold-dim), var(--gold)); border-radius: 9px; }
+  .gp-tick { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--muted); }
+  .gp-tick.done { background: var(--text); }
+  .gp-tick b { position: absolute; top: 24px; left: 50%; transform: translateX(-50%); font-size: .78rem; font-style: normal; color: var(--muted); white-space: nowrap; }
+  .gp-tick.done b { color: var(--gold); }
+  .gp-segs { position: relative; height: 20px; margin: -6px 0 10px; }
+  .gp-seg { position: absolute; top: 0; height: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: .75rem; line-height: 20px; padding: 0 4px; color: #1b1408; border-right: 1px solid var(--input-bg); }
+  .gp-seg0 { background: #c9a24b; } .gp-seg1 { background: #6fb3a8; } .gp-seg2 { background: #b98bd6; } .gp-seg3 { background: #d98b5f; }
+  .gp-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+  .gp-tile { background: var(--panel); border: 1px solid var(--panel-edge); border-radius: 8px; padding: 6px 10px; display: flex; flex-direction: column; min-width: 0; }
+  .gp-tile span { color: var(--muted); font-size: .8rem; }
+  .gp-tile b { font-size: 1.15rem; }
+  .gp-tile small { color: var(--muted); font-size: .8rem; }
+  .gp-chart { margin-top: 10px; }
+  .gp-chart svg { width: 100%; height: 110px; display: block; }
+  .gp-line { fill: none; stroke: var(--gold); stroke-width: 2; vector-effect: non-scaling-stroke; }
+  .gp-area { fill: rgba(232,196,106,.15); stroke: none; }
+  .gp-axis { display: flex; justify-content: space-between; color: var(--muted); font-size: .8rem; gap: 8px; flex-wrap: wrap; }
+  .gp-nochart { margin-top: 8px; }
+  .gp-tick.end b { left: auto; right: 0; transform: none; }
 </style>
 </head>
 
@@ -13473,6 +13498,62 @@
       }).join('') + '</ol></div>';
   }
 
+  // --- 📊 Progress card for the chosen skill: one bar from 0 to the target (milestones marked,
+  // the route's steps along it), the numbers that matter, and your XP history as a chart ---
+  function goalProgressHtml(skill, startXp, toXp, route) {
+    const pct = Math.min(100, startXp / toXp * 100), at = x => Math.max(0, Math.min(100, x / toXp * 100));
+    const lvl = goalLevelOf(startXp, skill), top = goalMaxLvl(skill);
+    // milestone ticks that fit under the target
+    const ticks = [50, 70, 80, 90, 99, 120, 150].filter(l => l <= top && goalXpFor(l, skill) <= toXp && goalXpFor(l, skill) / toXp > 0.02)
+      .map(l => ({ x: goalXpFor(l, skill), label: String(l) }));
+    if (toXp >= GOAL_MAX_XP) ticks.push({ x: GOAL_MAX_XP, label: "200M" });
+    // (labels that would sit on top of each other: keep the higher milestone)
+    let lastAt = 1e9;
+    const shown = ticks.slice().reverse().filter(t => { if (lastAt - at(t.x) < 6) return false; lastAt = at(t.x); return true; });
+    const tickHtml = shown.map(t => '<i class="gp-tick' + (startXp >= t.x ? ' done' : '') + (at(t.x) > 96 ? ' end' : '') + '" style="left:' + at(t.x).toFixed(2) + '%"><b>' + t.label + '</b></i>').join('');
+    // the route, one coloured piece per step
+    const segs = route && route.steps.length ? '<div class="gp-segs">' + route.steps.map((st, i) => {
+      const w = at(st.toXp) - at(st.fromXp);
+      return '<span class="gp-seg gp-seg' + (i % 4) + '" style="left:' + at(st.fromXp).toFixed(2) + '%;width:' + w.toFixed(2) + '%" title="' +
+        esc(goalLvLabel(st.fromXp, skill) + ' → ' + goalLvLabel(st.toXp, skill) + ': ' + st.m.name + ' · ' + hoursText(st.hours)) + '">' +
+        (w > 9 ? esc(st.m.name) : '') + '</span>';
+    }).join('') + '</div>' : '';
+    // this level's own progress
+    const next = lvl < top ? goalXpFor(lvl + 1, skill) : NaN, base = goalXpFor(lvl, skill);
+    const lvlPct = next > base ? (startXp - base) / (next - base) * 100 : 100;
+    const g1 = xpGained(skill, 1), g7 = xpGained(skill, 7), g30 = xpGained(skill, 30), pace = xpPace(skill);
+    const eta = pace > 0 ? (toXp - startXp) / pace : NaN;
+    const gt = g => g > 0 ? '+' + goalShort(g) : g === 0 ? '0' : '–';
+    const tile = (label, value, sub) => '<div class="gp-tile"><span>' + label + '</span><b>' + value + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>';
+    const tiles = [
+      tile('Now', 'Level ' + lvl, goalShort(startXp) + ' XP'),
+      tile('To go', goalShort(Math.max(0, toXp - startXp)) + ' XP', pct.toFixed(1) + '% done'),
+      lvl < top ? tile('Next level', goalShort(next - startXp) + ' XP', lvlPct.toFixed(0) + '% of level ' + lvl + ' → ' + (lvl + 1)) : '',
+      tile('Gained', gt(g7) + ' <small>7 days</small>', 'today ' + gt(g1) + ' · 30 days ' + gt(g30)),
+      tile('Your pace', pace > 0 ? goalShort(Math.round(pace)) + '/day' : '–', eta >= 0 && eta < 365 * 30 ? '📅 ~' + new Date(Date.now() + eta * 864e5).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : pace > 0 ? 'over 30 years' : 'update daily to see'),
+      route && route.steps.length ? tile(goalSet.route === "fast" ? '⚡ Route' : '💰 Route', hoursText(route.hours), goalGpText(route.gp) + ' gp') : ''
+    ].join('');
+    return '<div class="gp-card">' +
+      '<div class="gp-head"><img class="goal-icon" alt="" referrerpolicy="no-referrer" src="https://runescape.wiki/images/' + skill + '-icon.png">' +
+        '<b>' + esc(skill) + '</b> <span class="muted">' + goalLvLabel(startXp, skill) + ' → ' + goalLvLabel(toXp, skill) + (toXp > goalXpFor(top, skill) ? ' XP' : '') + '</span>' +
+        '<span class="gp-pct">' + (pct >= 100 ? '✓ 100%' : pct.toFixed(pct < 10 ? 1 : 0) + '%') + '</span></div>' +
+      '<div class="gp-bar"><div class="gp-fill" style="width:' + pct.toFixed(2) + '%"></div>' + tickHtml + '</div>' + segs +
+      '<div class="gp-tiles">' + tiles + '</div>' + goalHistoryChart(skill, toXp) + '</div>';
+  }
+  // Your XP for this skill over time (one point per day you pressed ↻ Update my levels)
+  function goalHistoryChart(skill, toXp) {
+    const pts = xpLogDays().map(d => [new Date(d + "T12:00").getTime(), xpLogGet(d, skill)]).filter(p => p[1] !== undefined);
+    if (accountXp[skill] >= 0 && pts.length && accountXp[skill] !== pts[pts.length - 1][1]) pts.push([Date.now(), accountXp[skill]]);
+    if (pts.length < 2) return '<p class="status gp-nochart">Your XP chart for ' + esc(skill) + ' builds up as you press ↻ Update my levels (once a day is plenty).</p>';
+    const W = 600, H = 110, t0 = pts[0][0], t1 = pts[pts.length - 1][0] || t0 + 1, lo = pts[0][1], hi = Math.max(lo + 1, pts[pts.length - 1][1]);
+    const X = t => ((t - t0) / Math.max(1, t1 - t0) * (W - 8) + 4).toFixed(1), Y = v => (H - 18 - (v - lo) / (hi - lo) * (H - 30)).toFixed(1);
+    const line = pts.map(p => X(p[0]) + ',' + Y(p[1])).join(' ');
+    const day = t => new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+    return '<div class="gp-chart"><svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="' + esc(skill) + ' XP over time">' +
+      '<polygon class="gp-area" points="' + X(t0) + ',' + (H - 18) + ' ' + line + ' ' + X(t1) + ',' + (H - 18) + '"/>' +
+      '<polyline class="gp-line" points="' + line + '"/></svg>' +
+      '<div class="gp-axis"><span>' + day(t0) + ' · ' + goalShort(lo) + ' XP</span><span>+' + goalShort(hi - lo) + ' XP</span><span>' + day(t1) + ' · ' + goalShort(hi) + ' XP</span></div></div>';
+  }
   function renderGoals() {
     const out = document.getElementById("goalOut");
     if (!out || document.getElementById("tabGoals").hidden) return;
@@ -13511,7 +13592,7 @@
     if (!(accountXp[skill] >= 0) && !String(goalSet.start || "").trim())
       head += '<p class="status">Type your RuneScape name at the top and press ↻ Update my levels &amp; quests to start from your hiscore XP, or type a starting level or XP above.</p>';
     if (skill === "Invention") head += '<p class="status">Invention is an elite skill: it has its own, bigger XP table (99 = 36.1M XP, 120 = 80.6M, 150 = 194.9M).</p>';
-    if (!need) { out.innerHTML = head + '<p class="status ok">✓ You\'re already there.</p>'; return; }
+    if (!need) { out.innerHTML = head + goalProgressHtml(skill, startXp, toXp, null) + '<p class="status ok">✓ You\'re already there.</p>'; return; }
     if (!Object.keys(prices).length) { out.innerHTML = head + '<p class="status">⏳ Waiting for today\'s prices…</p>'; return; }
     if (!goalMmg) { loadGoalMmg(); out.innerHTML = head + '<p class="status">⏳ Loading the wiki\'s training methods…</p>'; return; }
     const { all, usable, lockedBy } = goalUsable(skill);
@@ -13527,7 +13608,7 @@
     const sortBy = goalSet.route === "fast" ? (a, b) => b.xpHr - a.xpHr : (a, b) => goalPerXp(b) - goalPerXp(a);
     const rows = usable.slice().sort((a, b) => (a.level > startLvl) - (b.level > startLvl) || sortBy(a, b)).slice(0, 60);
     goalShown.rows = rows;
-    out.innerHTML = head +
+    out.innerHTML = head + goalProgressHtml(skill, startXp, toXp, goalSet.route === "fast" ? fast : cheap) +
       '<div class="goal-routes">' + goalRouteHtml(fast, "fast", skill, usable) + goalRouteHtml(cheap, "cheap", skill, usable) + '</div>' +
       '<h3 class="goal-h">All ways to train ' + esc(skill) + ' <span class="muted">(' + usable.length + (usable.length > 60 ? ', top 60' : '') + ')</span></h3>' +
       '<div class="table-wrap"><table class="goal-table"><thead><tr><th>Method</th><th>Level</th><th>XP/hr</th><th>gp/hr</th><th>gp per XP</th><th>Just this to ' + target + (isLvl ? '' : ' XP') + '</th><th></th></tr></thead><tbody>' +
