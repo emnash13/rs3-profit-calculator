@@ -1072,6 +1072,34 @@
   .gp-axis { display: flex; justify-content: space-between; color: var(--muted); font-size: .8rem; gap: 8px; flex-wrap: wrap; }
   .gp-nochart { margin-top: 8px; }
   .gp-tick.end b { left: auto; right: 0; transform: none; }
+  /* Production log: several purchases of one ingredient */
+  /* every box in an ingredient's row sits on the same line, with notes and links below it */
+  .ing-table tbody tr:not(.purch-row):not(.tree-top):not(.share-row) > td { vertical-align: top; }
+  .ing-table tr:not(.purch-row) > td > input:not([type="checkbox"]), .ing-table .tree-name > input { height: 32px; }
+  .ing-table tr:not(.tree-top):not(.share-row) > .tick-cell > input { margin: 8px 0; }
+  .ing-table tr:not(.purch-row) > td > .remove { height: 32px; padding-top: 0; padding-bottom: 0; }
+  .ing-table td[data-peach] > b, .ing-table td[data-ppaid] > b { display: block; line-height: 32px; }
+  .ing-table [data-pnote] .sub { margin-top: 4px; }
+  .purch-btn { display: block; margin: 4px 0 0 auto; padding: 2px 0; background: none; border: 0; color: var(--gold); font: inherit; font-size: .82rem; cursor: pointer; }
+  .purch-btn:hover { text-decoration: underline; }
+  .batch-card .purch-row > td { text-align: left; white-space: normal; padding: 0 0 12px; }
+  .purch-box { position: sticky; left: 0; box-sizing: border-box; max-width: min(720px, calc(100vw - 72px)); margin-left: 28px; padding: 10px 14px; border: 1px solid var(--panel-edge); border-radius: 8px; background: rgba(0,0,0,.18); }
+  .purch-box .status { margin: 4px 0; }
+  .purch-line { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 6px 10px; padding: 6px 0; }
+  .purch-line label { display: block; flex: 0 1 120px; min-width: 0; }
+  .purch-line label:has([type="datetime-local"]), .purch-lead { flex: 0 0 205px; }
+  .purch-line label span { display: block; color: var(--muted); font-size: .78rem; }
+  .batch-card .purch-line input { width: 100%; min-width: 0; }
+  .purch-line input[type="datetime-local"] { background: var(--input-bg); color: var(--text); border: 1px solid var(--panel-edge); border-radius: 6px; padding: 6px 8px; font: inherit; font-size: .9rem; color-scheme: dark; }
+  .purch-new { border-top: 1px solid var(--panel-edge); margin-top: 4px; padding-top: 10px; }
+  .purch-lead { color: var(--gold); padding-bottom: 6px; }
+  @media (max-width: 600px) {
+    .purch-box { margin-left: 0; }
+    .batch-card .purch-line input { padding-left: 6px; padding-right: 6px; -moz-appearance: textfield; }
+    .purch-line input::-webkit-inner-spin-button { display: none; }
+    .purch-line { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; }
+    .purch-line label:has([type="datetime-local"]), .purch-lead { grid-column: 1 / -1; padding-bottom: 0; }
+  }
 </style>
 </head>
 
@@ -8828,6 +8856,7 @@
   //     buys:  [{ name, need, owned, made, qty, paid }]   made = made yourself (no cost here),
   //                                                 owned = taken from your bank (free),
   //                                                 qty/paid = bought, and the total paid
+  //                                                 purch = several purchases at different prices (see boughtQty)
   //     sales: [{ date, item, qty, got }]           got = total received
   //     snap:  { saved, items }                     your bank count when the batch started
   //     notionUrl }                                 set on batches imported from Notion
@@ -9063,6 +9092,14 @@
       const need = x.need || ((Number(x.qty) || 0) + (Number(x.owned) || 0) + made);
       if (!need) return;
       x.need = need;
+      if (hasPurch(x)) {   // (what you bought before the scan is in that bank count, but it wasn't free)
+        const seen = x.purch.reduce((t, p) => t + (!p.at || p.at <= new Date(bank.saved) ? Number(p.qty) || 0 : 0), 0);
+        x.owned = Math.max(0, Math.min(have(x.name) - seen, need - made - boughtQty(x))) || null;
+        x.qty = need - made - (x.owned || 0) || null;
+        delete x.want; syncPurch(x);
+        if (x.owned) filled++;
+        return;
+      }
       const each = x.paid && x.qty ? x.paid / x.qty : null;
       x.owned = Math.min(have(x.name), need - made) || null;
       x.qty = need - made - (x.owned || 0) || null;
@@ -9169,7 +9206,7 @@
         const a = acc[name.toLowerCase()] = acc[name.toLowerCase()] || { name, need: 0, made: 0, boughtQty: 0, boughtPaid: 0 };
         a.need += (Number(x.owned) || 0) + (Number(x.qty) || 0) + (Number(x.made) || 0);
         a.made += Number(x.made) || 0;   // what you made yourself last time, you'll make again
-        if (x.paid && x.qty) { a.boughtQty += Number(x.qty); a.boughtPaid += Number(x.paid); }
+        if (x.paid && x.qty) { a.boughtQty += boughtQty(x); a.boughtPaid += Number(x.paid); }
         return acc;
       }, {})).map(a => ({ name: a.name, need: a.need || null, owned: null, made: a.made || null, qty: (a.need - a.made) || null, paid: null,
                           last: a.boughtQty ? Math.round(a.boughtPaid / a.boughtQty * 100) / 100 : null })),
@@ -9287,11 +9324,11 @@
     // Ingredients you bought
     let expSpend = 0;
     const buyRows = b.buys.filter(x => x.name && x.qty).map(x => {
-      const ge = p(x.name), paidEach = x.paid ? x.paid / x.qty : null;
+      const ge = p(x.name), mine = paidEach(x), n = boughtQty(x);
       if (ge === null) { missing.push(x.name); return ''; }
       expSpend += ge * x.qty;
-      const diff = paidEach === null ? NaN : (ge - paidEach) * x.qty;   // + = you paid less than the GE price
-      return '<tr><td>' + esc(x.name) + '</td><td>' + gp(x.qty) + '</td><td>' + (paidEach === null ? '–' : gp(paidEach)) + '</td><td>' + gp(ge) +
+      const diff = mine === null ? NaN : (ge - mine) * n;   // + = you paid less than the GE price
+      return '<tr><td>' + esc(x.name) + '</td><td>' + gp(n) + '</td><td>' + (mine === null ? '–' : gp(mine)) + '</td><td>' + gp(ge) +
         '</td><td>' + (isNaN(diff) ? '–' : profit(diff)) + '<span class="sub">' + (isNaN(diff) ? 'fill in what you paid' :
           Math.abs(diff) < 1 ? 'same as the GE' : diff > 0 ? 'cheaper than the GE' : 'dearer than the GE') + '</span></td></tr>';
     }).join("");
@@ -9359,6 +9396,157 @@
     return left ? "· " + left + " of " + need.length + " still to buy" : "· ✓ all bought";
   }
 
+  // --- Several purchases of one ingredient, each at its own price ---
+  // For things you can't buy all at once (GE buy limits). An ingredient can have
+  //   purch: [{ at (ms, null = not known), qty, paid }]
+  // and then its "paid" is their total and its "qty" stays how many you want altogether
+  // (it grows if you buy more than that; "want" remembers the number from before).
+  const GE_WINDOW = 4 * 3600 * 1000;
+  const openPurch = new Set(), purchDraft = new Map();
+  const purchKey = (b, i) => b.id + ":" + (b.buys[i].name ? b.buys[i].name.toLowerCase() : "#" + i);
+  const hasPurch = x => !!(x.purch && x.purch.length);
+  // How many you've really bought so far, and what each cost on average
+  function boughtQty(x) { return hasPurch(x) ? x.purch.reduce((t, p) => t + (Number(p.qty) || 0), 0) : Number(x.qty) || 0; }
+  function paidEach(x) { const n = boughtQty(x); return x.paid && n ? x.paid / n : null; }
+  function purchLeft(x) { return Math.max(0, (Number(x.qty) || 0) - boughtQty(x)); }
+  function syncPurch(x) {
+    if (!x.purch) return;
+    const want = x.want !== undefined ? x.want : x.qty;
+    delete x.want;
+    if (!x.purch.length) { delete x.purch; x.paid = null; x.qty = want; }
+    else {
+      const n = boughtQty(x);
+      x.paid = x.purch.reduce((t, p) => t + (Number(p.paid) || 0), 0);
+      if (n > (Number(want) || 0)) { x.want = want; x.qty = n; } else x.qty = want;
+    }
+    x.need = (Number(x.owned) || 0) + (Number(x.made) || 0) + (Number(x.qty) || 0) || null;
+  }
+  // Tick "bought" when the last of it is recorded (and untick if that changes)
+  function purchTick(b, i, wasDone) {
+    const x = b.buys[i], done = hasPurch(x) && boughtQty(x) > 0 && !purchLeft(x);
+    if (done === wasDone || Number(x.made) > 0) return;
+    const tree = batchTree(b);
+    if (tree) setTick(b, tree, i, done); else x.check = done;
+  }
+  const purchDone = x => hasPurch(x) && boughtQty(x) > 0 && !purchLeft(x);
+  // The GE's 4 hours start with your first purchase; counts every batch's purchases of the item
+  function buyWindow(name) {
+    const lim = buyLimit(name);
+    if (!lim) return null;
+    const key = String(name).toLowerCase(), now = Date.now(), all = [];
+    batches.forEach(b => b.buys.forEach(x => { if (x.purch && String(x.name).toLowerCase() === key) x.purch.forEach(p => { if (p.at && p.at <= now) all.push(p); }); }));
+    let start = 0, used = 0;
+    all.sort((p, q) => p.at - q.at).forEach(p => {
+      if (p.at >= start + GE_WINDOW) { start = p.at; used = 0; }
+      used += Number(p.qty) || 0;
+    });
+    if (now >= start + GE_WINDOW) used = 0;
+    return { lim, used, left: Math.max(0, lim - used), until: used ? start + GE_WINDOW : null };
+  }
+  const clockTime = ms => new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const eachText = n => gp(Math.round(n * 100) / 100);
+  // For <input type="datetime-local">, in your own time zone
+  function localStamp(ms) {
+    if (!ms) return "";
+    const d = new Date(ms);
+    return new Date(ms - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  }
+  // Under the "Buy" box: how far along you are
+  function purchNoteHtml(x) {
+    if (!hasPurch(x)) return '';
+    const left = purchLeft(x);
+    return '<span class="sub">' + (left ? 'bought ' + gp(boughtQty(x)) + ' · <b>' + gp(left) + ' to go</b>' : '<span class="profit-pos">all bought</span>') + '</span>';
+  }
+  function purchEachHtml(x) {
+    const each = paidEach(x), all = x.purch.filter(p => p.qty && p.paid).map(p => p.paid / p.qty);
+    const lo = Math.min(...all), hi = Math.max(...all);
+    return each === null ? '–' : '<b>' + eachText(each) + '</b><span class="sub">average' + (all.length > 1 && hi - lo >= 0.01 ? ' (' + eachText(lo) + ' to ' + eachText(hi) + ')' : '') + '</span>';
+  }
+  function purchPaidHtml(x) {
+    return '<b>' + gp(x.paid || 0) + '</b><span class="sub">' + x.purch.length + ' purchase' + (x.purch.length === 1 ? '' : 's') + '</span>';
+  }
+  function purchLimitHtml(x) {
+    const w = buyWindow(x.name);
+    if (!w) return '';
+    const left = purchLeft(x) || (hasPurch(x) ? 0 : Number(x.qty) || 0);
+    return '<p class="status">GE limit: ' + gp(w.lim) + ' every 4 hours. ' +
+      (!w.used ? 'You can buy ' + (left > w.lim ? gp(w.lim) + ' now.' : 'up to that now.')
+        : w.left ? 'You\'ve bought ' + gp(w.used) + ', so ' + gp(w.left) + ' more until ' + clockTime(w.until) + ', then it starts over.'
+        : '<b class="low-volume">Limit reached. You can buy more at ' + clockTime(w.until) + '.</b>') + '</p>';
+  }
+  function purchPanelHtml(b, i, cols) {
+    const x = b.buys[i], key = purchKey(b, i), d = purchDraft.get(key) || {}, ge = price(x.name), w = buyWindow(x.name);
+    const at = 'data-b="' + b.id + '" data-i="' + i + '"';
+    const typed = !hasPurch(x) && x.paid && x.qty;   // a price typed in the boxes before
+    const left = typed ? 0 : hasPurch(x) ? purchLeft(x) : Number(x.qty) || 0;
+    const fits = w && w.left ? Math.min(left, w.left) : left;
+    const box = (j, f, v, extra) => '<input ' + extra + ' value="' + v + '" ' + at + ' data-k="purch" data-j="' + j + '" data-f="' + f + '">';
+    const draft = (f, v, extra) => '<input ' + extra + ' value="' + esc(String(v)) + '" ' + at + ' data-draft="' + f + '">';
+    const num = 'type="number" min="0" step="any"';
+    const field = (label, html) => '<label><span>' + label + '</span>' + html + '</label>';
+    return '<tr class="purch-row"><td colspan="' + cols + '"><div class="purch-box">' +
+      '<b>Purchases of ' + esc(x.name || "this ingredient") + '</b>' + '<div data-plimit="' + b.id + ':' + i + '">' + purchLimitHtml(x) + '</div>' +
+      (typed ? '<p class="status">The ' + gp(x.qty) + ' for ' + gp(x.paid) + ' gp you already typed in will count as your first purchase.</p>' : '') +
+      (x.purch || []).map((p, j) => '<div class="purch-line">' +
+        field('When', box(j, "at", localStamp(p.at), 'type="datetime-local"')) +
+        field('How many', box(j, "qty", p.qty || "", num)) +
+        field('Price each', box(j, "each", p.qty && p.paid ? Math.round(p.paid / p.qty * 100) / 100 : "", num)) +
+        field('Total paid', box(j, "paid", p.paid || "", num)) +
+        '<button class="remove" title="Remove this purchase" data-act="delPurch" ' + at + ' data-j="' + j + '">✕</button></div>').join("") +
+      '<div class="purch-line purch-new">' +
+        '<span class="purch-lead">New purchase</span>' +
+        field('How many', draft("qty", d.qty !== undefined ? d.qty : fits || "", num)) +
+        field('Price each', draft("each", d.each || "", num + ' placeholder="' + (isNaN(ge) ? '' : 'GE ' + gp(ge)) + '"')) +
+        field('or total paid', draft("paid", d.paid || "", num)) +
+        '<button class="small-btn" data-act="addPurch" ' + at + '>Add</button></div>' +
+      '<p class="status warn" data-pmsg hidden></p>' +
+    '</div></td></tr>';
+  }
+  function addPurch(b, i, btn) {
+    const key = purchKey(b, i), x = b.buys[i], line = btn.closest(".purch-line");
+    const v = f => Number(line.querySelector('[data-draft="' + f + '"]').value) || 0;
+    const qty = v("qty"), paid = v("paid") || Math.round(v("each") * qty);
+    if (!(qty > 0) || !(paid > 0)) {
+      const msg = btn.closest(".purch-box").querySelector("[data-pmsg]");
+      msg.hidden = false;
+      msg.textContent = !(qty > 0) ? "Type how many you bought." : "Type the price each, or the total you paid.";
+      return false;
+    }
+    if (!hasPurch(x)) x.purch = x.paid && x.qty ? [{ at: null, qty: Number(x.qty), paid: Number(x.paid) }] : [];
+    const was = purchDone(x);
+    x.purch.push({ at: Date.now(), qty, paid });
+    syncPurch(x);
+    purchTick(b, i, was);
+    purchDraft.delete(key);
+    return true;
+  }
+  // A recorded purchase was changed: put the new numbers on its row without redrawing (so Tab keeps working)
+  function purchChanged(b, el) {
+    const i = Number(el.dataset.i), x = b.buys[i], p = x.purch && x.purch[Number(el.dataset.j)];
+    if (!p) return;
+    const was = purchDone(x), f = el.dataset.f, n = Math.max(0, Number(el.value) || 0);
+    const other = k => el.closest(".purch-line").querySelector('[data-f="' + k + '"]');
+    if (f === "at") p.at = el.value ? new Date(el.value).getTime() : null;
+    else if (f === "qty") { const each = p.qty ? p.paid / p.qty : 0; p.qty = n; p.paid = Math.round(each * n) || p.paid; other("paid").value = p.paid || ""; }
+    else if (f === "each") { p.paid = Math.round(n * p.qty); other("paid").value = p.paid || ""; }
+    else { p.paid = n; other("each").value = p.qty && n ? Math.round(n / p.qty * 100) / 100 : ""; }
+    syncPurch(x);
+    purchTick(b, i, was);
+    refreshPurchRow(b, i);
+  }
+  function refreshPurchRow(b, i) {
+    const x = b.buys[i], id = b.id + ":" + i, put = (k, html) => { const e = document.querySelector('[data-' + k + '="' + id + '"]'); if (e) e.innerHTML = html; };
+    put("pnote", purchNoteHtml(x));
+    put("plimit", purchLimitHtml(x));
+    if (hasPurch(x)) { put("peach", purchEachHtml(x)); put("ppaid", purchPaidHtml(x)); }
+    const card = document.querySelector('#batchList [data-card="' + b.id + '"]'); if (!card) return;
+    const q = card.querySelector('[data-k="buys"][data-i="' + i + '"][data-f="qty"]'), t = card.querySelector('[data-k="buys"][data-i="' + i + '"][data-f="check"]');
+    if (q) q.value = x.qty || "";
+    if (t) { t.checked = !!x.check; t.closest("tr").classList.toggle("ticked", !!x.check); }
+    const left = card.querySelector('[data-left]');
+    if (left) left.textContent = toBuyText(b);
+  }
+
   // --- Money for one batch (same sums as the Notion ventures) ---
   // Profit = everything received − everything paid. Bank items count as free,
   // like "Quantity Owned" did — their GE value is shown separately.
@@ -9370,7 +9558,9 @@
     // Unsold: what it would really fetch (the sell price setting, real trades when the guide is out of date, after the tax)
     const leftEach = sellNet(b.item), leftValue = left * (isNaN(leftEach) ? 0 : leftEach);
     const bankValue = b.buys.reduce((s, x) => s + (Number(x.owned) || 0) * (price(x.name) || 0), 0);
-    return { spent, got, sold, left, leftValue, bankValue, profit: got - spent, ifSold: got + leftValue - spent };
+    // Ingredients you're part-way through buying: the rest, at today's price
+    const toSpend = b.done ? 0 : b.buys.reduce((s, x) => s + (hasPurch(x) ? purchLeft(x) * (price(x.name) || paidEach(x) || 0) : 0), 0);
+    return { spent, got, sold, left, leftValue, bankValue, toSpend, profit: got - spent, ifSold: got + leftValue - spent - toSpend };
   }
 
   // --- Time spent on a batch (for the real profit per hour) ---
@@ -9563,10 +9753,11 @@
     const wiki = wikiTime(b.item);
     return '<div class="plan-totals">' +
       '<div><span>Spent on ingredients</span><b>' + gp(s.spent) + ' gp</b></div>' +
+      (s.toSpend ? '<div><span>Still to buy, at today\'s GE price</span><b>' + gp(s.toSpend) + ' gp</b></div>' : '') +
       '<div><span>Sold so far (' + gp(s.sold) + ' of ' + gp(b.qty) + ')</span><b>' + gp(s.got) + ' gp</b></div>' +
       '<div class="plan-profit"><span>Profit so far</span><b>' + profit(s.profit) + ' gp</b></div>' +
       (s.sold ? '<div><span>Profit per item sold</span><b>' + profit(s.profit / s.sold) + ' gp</b></div>' : '') +
-      (s.left && !b.done ? '<div><span>If you sell the other ' + gp(s.left) + ' at today\'s GE price</span><b>' +
+      (s.left && !b.done ? '<div><span>' + (s.toSpend ? 'If you buy the rest and sell the other ' : 'If you sell the other ') + gp(s.left) + ' at today\'s GE price</span><b>' +
         profit(s.ifSold) + ' gp</b></div>' : '') +
       (s.bankValue ? '<div><span>Bank items used (worth today, not counted above)</span><b>' + gp(s.bankValue) + ' gp</b></div>' : '') +
       (hours > 0 ? '<div class="plan-profit"><span>Profit per hour (' + clock(batchSeconds(b)) +
@@ -10309,7 +10500,7 @@
     const before = bankLookup(b.snap.items), now = bankLookup(bank.items);
     const fresh = new Date(bank.saved) > new Date(b.snap.saved);
     const ingRows = b.buys.filter(x => x.name).map(x => {
-      const start = before(x.name), end = now(x.name), bought = Number(x.qty) || 0;
+      const start = before(x.name), end = now(x.name), bought = boughtQty(x);
       const used = Math.max(0, start + bought - end);
       return { name: x.name, start, end, bought, used, fromBank: Math.min(start, used) };
     });
@@ -10542,9 +10733,12 @@
     b.buys = Object.entries(ing).map(([name, n]) => {
       const was = old.get(itemKey(name));
       // An ingredient that stays keeps what you filled in (bank, paid, tick); the amount follows the new start
-      if (was) { const owned = Math.min(Number(was.owned) || 0, n); return { ...was, name, owned: owned || null, qty: n - owned || null, need: n, made: null }; }
+      if (was) { const owned = Math.min(Number(was.owned) || 0, n), y = { ...was, name, owned: owned || null, qty: n - owned || null, need: n, made: null }; delete y.want; syncPurch(y); return y; }
       return { name, need: n, owned: null, qty: n, paid: null };
     });
+    // (something this start doesn't need, but you've already recorded buying, stays so its cost still counts)
+    const kept = new Set(b.buys.map(y => itemKey(y.name)));
+    old.forEach((y, k) => { if (hasPurch(y) && !kept.has(k)) b.buys.push(y); });
     if (bank && [...old.values()].some(y => Number(y.owned) > 0)) fillFromBank(b);
     const note = "Starts by: " + o.label.toLowerCase() + ".";
     b.notes = (b.notes || "").replace(/\s*Starts by: [^.]*\.$/, "");
@@ -10606,18 +10800,22 @@
         // A shared ingredient's own row: what it's used for, and how much for each
         const usedFor = uses ? '<span class="sub uses">used for: ' + uses.map(u => esc(u.name) + ' ' + gp(u.qty)).join(' · ') +
           ' (' + gp(uses.reduce((s, u) => s + u.qty, 0)) + ' in all)</span>' : '';
+        const pOpen = openPurch.has(purchKey(b, i)), pid = b.id + ':' + i;
         return '<tr' + (x.check ? ' class="ticked"' : '') + '>' +
           '<td class="tick-cell"><input type="checkbox" title="Bought it" data-b="' + b.id + '" data-k="buys" data-i="' + i + '" data-f="check"' + (x.check ? ' checked' : '') + '></td>' +
           '<td><div class="tree-cell">' + branch + itemIcon(x.name) + '<div class="tree-name">' + nameBox + usedFor + '</div></div></td>' +
           '<td>' + inp("buys", i, "owned", num(x.owned), 'type="number" min="0" placeholder="0"') + '</td>' +
           (showMake ? '<td>' + inp("buys", i, "made", num(x.made), 'type="number" min="0" placeholder="0"') + '</td>' : '') +
-          '<td>' + inp("buys", i, "qty", num(x.qty)) + '</td>' +
+          '<td>' + inp("buys", i, "qty", num(x.qty)) + '<span data-pnote="' + pid + '">' + purchNoteHtml(x) + '</span>' +
+            '<button class="purch-btn" data-act="purch" data-b="' + b.id + '" data-i="' + i + '" title="Bought it in several goes, or at different prices? Record each purchase">' +
+            (pOpen ? '▾ Purchases' : hasPurch(x) ? '▸ Purchases (' + x.purch.length + ')' : '＋ Record a purchase') + '</button></td>' +
+          (hasPurch(x) ? '<td data-peach="' + pid + '">' + purchEachHtml(x) + '</td><td data-ppaid="' + pid + '">' + purchPaidHtml(x) + '</td>' :
           '<td' + (x.last ? ' title="You paid ' + gp(x.last) + ' each last time"' : '') + '>' + inp("buys", i, "each", each === "" ? "" : Math.round(each * 100) / 100,
                        'type="number" min="0" step="any" placeholder="' + [isNaN(price(x.name)) ? "" : "GE " + gp(price(x.name)), x.last ? "last " + gp(x.last) : ""].filter(Boolean).join(" · ") + '"') +
             (x.last && !isNaN(price(x.name)) ? '<span class="sub">last time ' + gp(x.last) + (price(x.name) < x.last ? ' · <span class="profit-pos">GE cheaper now</span>' : price(x.name) > x.last ? ' · <span class="profit-neg">GE dearer now</span>' : '') + '</span>' : '') + '</td>' +
-          '<td>' + inp("buys", i, "paid", num(x.paid), 'type="number" min="0" placeholder="' + (isNaN(est) || !est ? "" : "≈ " + gp(est)) + '"') + '</td>' +
+          '<td>' + inp("buys", i, "paid", num(x.paid), 'type="number" min="0" placeholder="' + (isNaN(est) || !est ? "" : "≈ " + gp(est)) + '"') + '</td>') +
           '<td><button class="remove" title="Remove" data-act="delBuy" data-b="' + b.id + '" data-i="' + i + '">✕</button></td>' +
-        '</tr>';
+        '</tr>' + (pOpen ? purchPanelHtml(b, i, cols) : '');
       }).join("");
       const saleRows = b.sales.map((x, i) => {
         const each = x.got && x.qty ? x.got / x.qty : "";
@@ -10667,10 +10865,10 @@
           'type="text" style="flex:1;min-width:220px" placeholder="Boosts used, leftovers, bank clearout…"') + '</div>' +
         timerHtml(b) +
         '<h3>Ingredients <span class="status" data-left="' + b.id + '">' + toBuyText(b) + '</span></h3>' +
-        (b.buys.length ? '<div class="table-wrap"><table><thead><tr><th class="tick-cell" title="Tick when bought">✓</th><th>Ingredient</th>' +
+        (b.buys.length ? '<div class="table-wrap"><table class="ing-table"><thead><tr><th class="tick-cell" title="Tick when bought">✓</th><th>Ingredient</th>' +
           '<th title="Taken from your bank — free, like Quantity Owned in Notion">From bank</th>' +
           (showMake ? '<th title="Made yourself instead of bought (e.g. unfinished potions). Costs nothing here — what goes into it is listed as its own ingredients.">Make</th>' : '') +
-          '<th>Bought</th><th>Price each</th><th>Total paid</th><th></th></tr></thead>' +
+          '<th title="How many to buy altogether">Buy</th><th>Price each</th><th>Total paid</th><th></th></tr></thead>' +
           '<tbody>' + buyRows + '</tbody></table></div>' : '<p class="status">No ingredients' + (b.type === "Gathering" ? ' — gathered.' : '.') + '</p>') +
         '<button class="plain-btn" data-act="addBuy" data-b="' + b.id + '">＋ Add an ingredient</button> ' +
         (bank && b.buys.length ? '<button class="plain-btn" data-act="fillBank" data-b="' + b.id + '" title="From bank = what your last bank scan has (up to what\'s needed); Bought = the rest">🏦 Fill from my bank</button> ' : '') +
@@ -10702,7 +10900,8 @@
     const el = e.target, b = batches.find(x => String(x.id) === el.dataset.b);
     if (!b || !el.dataset.f) return;
     const f = el.dataset.f, v = el.value;
-    if (el.dataset.k === "batch") {
+    if (el.dataset.k === "purch") purchChanged(b, el);
+    else if (el.dataset.k === "batch") {
       if (f === "qty") b.qty = Math.max(1, Math.floor(Number(v) || 1));
       else if (f === "hours") {   // typed-in time (a running timer adds to it)
         b.timeSecs = Math.max(0, Number(v) || 0) * 3600;
@@ -10743,8 +10942,10 @@
         row[totalField] = v === "" ? null : Math.round(Number(v) * (Number(row.qty) || 0));
         row$(totalField).value = row[totalField] === null ? "" : row[totalField];
       } else if (f === "qty") {
-        const each = row[totalField] && row.qty ? row[totalField] / row.qty : null;
+        const split = el.dataset.k === "buys" && hasPurch(row), was = split && purchDone(row);
+        const each = !split && row[totalField] && row.qty ? row[totalField] / row.qty : null;
         row.qty = v === "" ? null : Number(v);
+        if (split) { delete row.want; syncPurch(row); purchTick(b, Number(el.dataset.i), was); refreshPurchRow(b, Number(el.dataset.i)); }
         if (el.dataset.k === "buys") row.need = (row.owned || 0) + (row.made || 0) + (row.qty || 0) || null;
         if (each !== null) { row[totalField] = Math.round(each * (row.qty || 0)); row$(totalField).value = row[totalField]; }
       } else {
@@ -10761,6 +10962,19 @@
     renderLogTotals();
   });
 
+  // The "New purchase" boxes: price each and total keep in step, and what you've typed survives a redraw
+  document.getElementById("batchList").addEventListener("input", (e) => {
+    const el = e.target, f = el.dataset.draft, b = f && batches.find(x => String(x.id) === el.dataset.b);
+    if (!b) return;
+    const box = k => el.closest(".purch-line").querySelector('[data-draft="' + k + '"]'), n = k => Number(box(k).value) || 0;
+    if (f === "paid") box("each").value = n("paid") && n("qty") ? Math.round(n("paid") / n("qty") * 100) / 100 : "";
+    else box("paid").value = n("each") && n("qty") ? Math.round(n("each") * n("qty")) : "";
+    purchDraft.set(purchKey(b, Number(el.dataset.i)), { qty: box("qty").value, each: box("each").value, paid: box("paid").value });
+  });
+  document.getElementById("batchList").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && e.target.dataset.draft) { e.preventDefault(); e.target.closest(".purch-line").querySelector('[data-act="addPurch"]').click(); }
+  });
+
   // Buttons: add/remove rows, bank tools, finish, Notion, delete (click twice)
   let armedDelete = null;
   document.getElementById("batchList").addEventListener("click", async (e) => {
@@ -10773,6 +10987,12 @@
     const act = btn.dataset.act;
     if (act === "addBuy") b.buys.push({ name: "", need: null, owned: null, qty: null, paid: null });
     if (act === "delBuy") b.buys.splice(Number(btn.dataset.i), 1);
+    if (act === "purch") { const k = purchKey(b, Number(btn.dataset.i)); if (!openPurch.delete(k)) openPurch.add(k); }
+    if (act === "addPurch" && !addPurch(b, Number(btn.dataset.i), btn)) return;
+    if (act === "delPurch") {
+      const i = Number(btn.dataset.i), x = b.buys[i], was = purchDone(x);
+      x.purch.splice(Number(btn.dataset.j), 1); syncPurch(x); purchTick(b, i, was);
+    }
     if (act === "addSale") b.sales.push({ date: today(), item: b.item, qty: batchSums(b).left || null, got: null });
     if (act === "delSale") b.sales.splice(Number(btn.dataset.i), 1);
     if (act === "fillBank") fillFromBank(b);
@@ -10844,8 +11064,8 @@
       "Notes: " + (b.notes || "—") + (batchSeconds(b) ? " | Time spent: " + (Math.round(batchSeconds(b) / 36) / 100) + " hours" : ""),
       "Input Line Items:"
     ];
-    b.buys.filter(x => x.name).forEach(x => lines.push("- " + x.name + " | Quantity Purchased: " + (x.qty || 0) +
-      " | Unit Price: " + (x.paid && x.qty ? Math.round(x.paid / x.qty * 100) / 100 : 0) + " | Quantity Owned: " + (x.owned || 0) +
+    b.buys.filter(x => x.name).forEach(x => lines.push("- " + x.name + " | Quantity Purchased: " + boughtQty(x) +
+      " | Unit Price: " + Math.round((paidEach(x) || 0) * 100) / 100 + " | Quantity Owned: " + (x.owned || 0) +
       (Number(x.made) > 0 ? " | Made myself (not bought): " + x.made : "")));
     lines.push("Output Line Items:");
     b.sales.forEach(x => lines.push("- " + (x.item || b.item) + " | Quantity Sold: " + (x.qty || 0) + " | Sold Total: " + (x.got || 0)));
@@ -14859,7 +15079,9 @@
       if (!x.name || x.check) return;
       const made = Number(x.made) || 0;
       const need = Number(x.need) || ((Number(x.qty) || 0) + (Number(x.owned) || 0) + made);
-      const n = need - made;
+      const scan = shopSet.useBank && bank ? new Date(bank.saved).getTime() : 0;
+      const got = (x.purch || []).reduce((t, p) => t + ((p.at || 0) >= scan ? Number(p.qty) || 0 : 0), 0);
+      const n = need - made - got;
       if (n > 0) out[x.name] = (out[x.name] || 0) + n;
     });
     return out;
@@ -15678,7 +15900,7 @@
     const body = rows.map(({ x, i }) => {
       const made = Number(x.made) || 0;
       // How many you still have to get: what's needed, less what the bank covers
-      const n = Math.max(0, (Number(x.need) || ((Number(x.qty) || 0) + made + (Number(x.owned) || 0))) - (Number(x.owned) || 0));
+      const n = Math.max(0, (Number(x.need) || ((Number(x.qty) || 0) + made + (Number(x.owned) || 0))) - (Number(x.owned) || 0) - (hasPurch(x) ? boughtQty(x) : 0));
       const w = bmWay(x.name, memo, [], Math.max(1, n));
       const lowVol = !w.mined && w.vol < Math.max(MIN_VOLUME, 2 * n);
       const buyCell = isNaN(w.buy) ? '<span class="bm-warn">not on the GE</span>'
@@ -15733,13 +15955,15 @@
   // "Make it": row i becomes made, and what goes into it is added (merged into rows already there)
   function bmMake(b, i) {
     const x = b.buys[i];
-    const n = Math.max(0, (Number(x.need) || ((Number(x.qty) || 0) + (Number(x.made) || 0) + (Number(x.owned) || 0))) - (Number(x.owned) || 0));
+    const n = Math.max(0, (Number(x.need) || ((Number(x.qty) || 0) + (Number(x.made) || 0) + (Number(x.owned) || 0))) - (Number(x.owned) || 0) - (hasPurch(x) ? boughtQty(x) : 0));
     if (!n) return;
     const w = bmWay(x.name, new Map(), [], n);
     if (!w.make) return;
     const r = w.make.r;
     const makes = Math.ceil(n / r.out - 1e-9);
-    x.made = n; x.qty = null; x.paid = null; x.need = n + (Number(x.owned) || 0);
+    x.made = n;
+    if (hasPurch(x)) { x.qty = boughtQty(x); delete x.want; syncPurch(x); }   // (what you've bought stays)
+    else { x.qty = null; x.paid = null; x.need = n + (Number(x.owned) || 0); }
     const have = bank ? bankLookup(bank.items) : () => 0;
     r.mats.forEach(m => {
       const amt = m.count * makes;
@@ -15771,6 +15995,7 @@
         y.need = Math.max(0, (Number(y.need) || 0) - amt);
         if (Number(y.made) > 0) { y.made = Math.max(0, y.made - amt) || null; if (!y.made) drop(y.name); }
         else y.qty = Math.max(0, (Number(y.qty) || 0) - amt) || null;
+        if (hasPurch(y)) { delete y.want; syncPurch(y); }
         if (y.byMake && !y.need && !Object.keys(y.forMake).length) b.buys.splice(b.buys.indexOf(y), 1);
         else if ((Number(y.owned) || 0) > y.need) y.owned = y.need || null;
       });
