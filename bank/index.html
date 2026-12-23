@@ -168,7 +168,6 @@
   .metal-cell input { width: 62px; flex: none; text-align: right; padding: 3px 5px; }
   .metal-cell.has span { color: var(--gold); }
   img.icon { width: 36px; height: 34px; object-fit: contain; vertical-align: middle; background: #0e0c09; border-radius: 3px; }
-  #itemsPanel th:nth-child(4), #itemsPanel td:nth-child(4), #itemsPanel th:nth-child(5), #itemsPanel td:nth-child(5) { display: none; }
 </style>
 </head>
 <body>
@@ -178,8 +177,8 @@
      ============================================================ -->
 <h1>💰 Bank Scanner</h1>
 <p class="status" style="text-align:center;margin-top:-6px">For the <a href="https://emnash13.github.io/rs3-profit-calculator/" target="_blank" rel="noopener">RS3 Profit Calculator</a>. Your bank is read on your own computer and never uploaded.</p>
-<div class="sub">Reads your open bank and values it at today's Grand Exchange prices.
-  <span class="muted">· version 2026-10-27a</span></div>
+<div class="sub">Reads your open bank and sends it to the Profit Calculator.
+  <span class="muted">· version 2026-12-20</span><!-- scanner-slim-2026-12-20 --></div>
 
 <!-- Alt1 status: are we inside Alt1, and do we have permission to see the screen? -->
 <div class="panel">
@@ -212,8 +211,7 @@
 
 <!-- Results -->
 <div class="panel" id="resultsPanel" style="display:none">
-  <h2>Bank value</h2>
-  <div class="total" id="totalValue">–</div>
+  <h2>📤 Send to the Profit Calculator</h2>
   <div class="status" id="totalNote"></div>
   <div class="status" id="shareNote"></div>
   <div class="row" id="handoffRow" style="display:none">
@@ -255,52 +253,7 @@
 </div>
 
 
-<div class="panel" id="sellPanel" style="display:none">
-  <h2>💹 Sell watch</h2>
-  <div class="status" style="margin:0 0 6px">Checks the last 90 days of Grand Exchange prices for your
-    30 most valuable items: which are unusually high right now, which are falling, and which might be
-    hard to sell because few are traded each day.</div>
-  <div class="row"><button class="plain-btn" id="sellBtn">🔍 Check my items</button></div>
-  <div class="status" id="sellMsg"></div>
-  <div id="sellList"></div>
-</div>
-
-<div class="panel" id="makePanel" style="display:none">
-  <h2>🛠 What can I make?</h2>
-  <div class="status" style="margin:0 0 6px">Looks through every Herblore, Cooking, Crafting, Fletching,
-    Smithing and Runecrafting recipe on the RuneScape Wiki for ones you already have <b>all</b> the
-    ingredients for, and shows which would make the most profit at today's prices. Ores and bars in
-    your ⚒ metal bank count too, so smelting and smithing show up.</div>
-  <div class="row"><button class="plain-btn" id="makeBtn">🔍 Find recipes</button></div>
-  <div class="status" id="makeMsg"></div>
-  <div id="makeList"></div>
-</div>
-
-<div class="panel" id="outfitPanel" style="display:none">
-  <h2>👕 Skilling outfits</h2>
-  <div class="status" style="margin:0 0 6px">Which XP-boosting skilling outfits you have all of, and what's
-    missing from the rest (and how to get it). Scan your bank, then press Check — it spots outfit
-    pieces by their pictures. Pieces you're <b>wearing</b> or keep somewhere else won't be in your bank:
-    click any piece to tick or untick it yourself.</div>
-  <div class="row"><button class="plain-btn" id="outfitBtn">🔍 Check my outfits</button></div>
-  <div class="status" id="outfitMsg"></div>
-  <div id="outfitList"></div>
-</div>
-
-<p class="status" style="text-align:center">👕 Skilling outfits are on the <a href="https://emnash13.github.io/rs3-profit-calculator/index.html" target="_blank" rel="noopener">Profit Calculator</a> now (🏦 My bank tab): each scan sends the outfit pieces it spots.</p>
-
-<div class="panel" id="historyPanel" style="display:none">
-  <h2>📈 Value history</h2>
-  <div class="status" style="margin:0 0 6px">Scan <b>all</b> of your bank first (scroll and scan until
-    everything is counted), then save today's value. One save per day — saving again replaces today's.</div>
-  <div class="row"><button class="plain-btn" id="snapBtn">📌 Save today's value</button></div>
-  <div class="status" id="histMsg"></div>
-  <div id="histChart" style="margin-top:8px"></div>
-  <div id="histMovers"></div>
-  <div id="histList" style="margin-top:8px"></div>
-</div>
-
-<p class="status" style="text-align:center">📈 Your bank value history is on the <a href="https://emnash13.github.io/rs3-profit-calculator/index.html" target="_blank" rel="noopener">Profit Calculator</a> now: each count you send there is saved for its day. Older history from this app: press 💾 Save catalogue below, then 📂 Import Bank Valuer history on the website.</p>
+<p class="status" style="text-align:center">💰 Bank value, 📈 value history, 👀 sell watch, 🛠 what you can make, ⚒ metal bank and 👕 skilling outfits are all on the <a href="https://emnash13.github.io/rs3-profit-calculator/index.html" target="_blank" rel="noopener">Profit Calculator</a> (🏦 My bank tab). This app reads your bank and sends it there.</p>
 
 <div class="panel" id="itemsPanel" style="display:none">
   <div class="row" style="justify-content:space-between; margin-bottom:6px">
@@ -314,17 +267,14 @@
     </label>
     <label class="muted" style="font-size:.85rem">Sort by
       <select id="itemSort">
-        <option value="total">Total value</option>
         <option value="qty">Quantity</option>
-        <option value="each">Price each</option>
         <option value="name">Name (A–Z)</option>
       </select>
     </label>
   </div>
   <table>
     <thead>
-      <tr><th></th><th class="name sortable" data-sort="name">Item</th><th class="sortable" data-sort="qty">Qty</th>
-          <th class="sortable" data-sort="each">Each</th><th class="sortable" data-sort="total">Total</th></tr>
+      <tr><th></th><th class="name sortable" data-sort="name">Item</th><th class="sortable" data-sort="qty">Qty</th></tr>
     </thead>
     <tbody id="itemRows"></tbody>
   </table>
@@ -1760,14 +1710,12 @@
         history = Object.values(byDay).sort((a, b) => a.t < b.t ? -1 : 1);
         added = history.length - before;
         saveHistory();
-        showHistory();
       }
       // Outfit pieces found / ticked in the file are added to what's here
       if (data.outfits && typeof data.outfits === "object") {
         Object.assign(outfitState.found, data.outfits.found || {});
         Object.assign(outfitState.manual, data.outfits.manual || {});
         saveOutfitState();
-        loadOutfits().then(showOutfits).catch(() => {});
       }
       // The metal bank in the file is used if nothing's typed in here yet
       if (data.metal && typeof data.metal === "object" && !Object.keys(metal).length) {
@@ -2415,33 +2363,19 @@
     for (const where of ["bank", "pack", "worn"]) Object.values(counted[where]).forEach(it => add(it.name, it.qty, where, it.icon, it));
     Object.entries(metal).forEach(([name, qty]) => { if (qty > 0) add(name, qty, "metal", null); });
     if (pouch > 0) add("Coins", pouch, "pouch", null);
-    await getPrices(Object.keys(merged));
-    const priceOf = name => name in FIXED_PRICES ? FIXED_PRICES[name] : (priceCache[name] ? priceCache[name].price : null);
-    const items = Object.values(merged).map(it => {
-      const each = priceOf(it.name);
-      return { ...it, each, total: each === null ? 0 : each * it.qty };
-    }).sort((a, b) => b.total - a.total);
-    const total = items.reduce((sum, it) => sum + it.total, 0);
-    const partTotal = where => items.reduce((sum, it) => sum + (it.each === null ? 0 : it.each * it[where]), 0);
-    const bankTotal = partTotal("bank"), packTotal = partTotal("pack"), metalTotal = partTotal("metal"), pouchTotal = partTotal("pouch");
-    current = { items, total, bank: bankTotal, pack: packTotal, metal: metalTotal };   // for "Save today's value" and Sell watch
+    // Values and prices are worked out on the website now; here it's just what you have
+    const items = Object.values(merged).sort((a, b) => b.qty - a.qty);
+    const countOf = where => items.filter(it => it[where] > 0).length;
+    current = { items };
     showMetalTotal();
     shareCounts(items);
-    document.getElementById("sellPanel").style.display = "none";   // on the website now (👀 Bank sell watch)
-    document.getElementById("makePanel").style.display = "none";   // on the website now (🛠 What should I make?)
-
-    // Total
+    // Summary
     document.getElementById("resultsPanel").style.display = (items.length || unknown.length) ? "block" : "none";
-    document.getElementById("totalValue").textContent = shortGp(total) + " gp";
-    // Coins are counted at 1 gp each — shown separately so you can see what your items are worth
-    const coins = items.filter(it => it.name === "Coins").reduce((s, it) => s + it.total, 0);
-    document.getElementById("totalNote").textContent =
-      (coins ? "🪙 Coins " + shortGp(coins) + " · 📦 Items " + shortGp(total - coins) + " — " : "") +
-      "🏦 Bank " + shortGp(bankTotal) + " · 🎒 Backpack " + shortGp(packTotal) +
-      (metalTotal ? " · ⚒ Metal bank " + shortGp(metalTotal) : "") +
-      (pouchTotal ? " · 👛 Coin pouch " + shortGp(pouchTotal) : "") +
-      " — " + gp(total) + " gp from " + items.length + " items" +
-      (unknown.length ? ", plus " + unknown.length + " not named yet." : ".");
+    const parts = [["🏦 bank", "bank"], ["🎒 backpack", "pack"], ["🛡 worn", "worn"], ["⚒ metal bank", "metal"]]
+      .map(([label, where]) => [label, countOf(where)]).filter(p => p[1]).map(p => p[0] + " " + p[1]);
+    document.getElementById("totalNote").textContent = items.length + " item" + (items.length === 1 ? "" : "s") + " counted" +
+      (parts.length ? " (" + parts.join(" · ") + ")" : "") + (pouch > 0 ? " plus 👛 " + gp(pouch) + " coins in your pouch" : "") +
+      (unknown.length ? ", and " + unknown.length + " not named yet." : ".");
 
     // Item list
     document.getElementById("itemsPanel").style.display = items.length ? "block" : "none";
@@ -2602,9 +2536,7 @@
     sb.addEventListener("change", () => { try { localStorage.setItem("bankvaluer-show", sb.value); } catch (e) {} renderItemRows(); }); }
   try { const saved = localStorage.getItem("bankvaluer-sort"); if (saved) sortBox.value = saved; } catch (e) {}
   const SORTS = {
-    total: (a, b) => b.total - a.total,
     qty:   (a, b) => b.qty - a.qty,
-    each:  (a, b) => (b.each ?? -1) - (a.each ?? -1),
     name:  (a, b) => a.name.localeCompare(b.name)
   };
   function renderItemRows() {
@@ -2618,8 +2550,8 @@
     showBox.options[2].textContent = "✋ Named by me (" + (current.items.length - nComp) + ")";
     const show = showBox.value;
     const sorted = current.items.filter(it => show === "computer" ? byComputer(it) : show === "mine" ? !byComputer(it) : true)
-      .sort(SORTS[sortBox.value] || SORTS.total);
-    if (!sorted.length && show !== "all") rows.innerHTML = '<tr><td colspan="5" class="muted">' + (show === "computer" ? "Nothing named by the computer in this count — every name is one you gave." : "No items you named yourself in this count.") + '</td></tr>';
+      .sort(SORTS[sortBox.value] || SORTS.qty);
+    if (!sorted.length && show !== "all") rows.innerHTML = '<tr><td colspan="3" class="muted">' + (show === "computer" ? "Nothing named by the computer in this count — every name is one you gave." : "No items you named yourself in this count.") + '</td></tr>';
     // Underline the column it's sorted by
     document.querySelectorAll("#itemsPanel th.sortable").forEach(th =>
       th.style.textDecoration = th.dataset.sort === sortBox.value ? "underline" : "");
@@ -2634,9 +2566,7 @@
       }
       tr.appendChild(iconTd);
       tr.insertAdjacentHTML("beforeend",
-        '<td class="name"></td><td>' + gp(it.qty) + '</td>' +
-        '<td>' + (it.each === null ? '<span class="muted">not on GE</span>' : gp(it.each)) + '</td>' +
-        '<td>' + (it.each === null ? '–' : shortGp(it.total)) + '</td>');
+        '<td class="name"></td><td>' + gp(it.qty) + '</td>');
       tr.querySelector(".name").textContent = (it.auto ? "🤖 " : it.shared ? "🌐 " : it.byPic ? "📐 " : "") + it.name;
       if (it.slot) {
         const fix = document.createElement("button");
@@ -2984,331 +2914,14 @@
   let history = [];
   try { history = JSON.parse(localStorage.getItem("bankvaluer-history")) || []; } catch (e) {}
   if (!Array.isArray(history)) history = [];
-  const histMsg = document.getElementById("histMsg");
   function saveHistory() {
-    try { localStorage.setItem("bankvaluer-history", JSON.stringify(history)); }
-    catch (e) { histMsg.className = "status warn"; histMsg.textContent = "⚠ Couldn't save the history in this browser. Press 💾 Save catalogue to keep it in a file."; }
+    try { localStorage.setItem("bankvaluer-history", JSON.stringify(history)); } catch (e) {}
   }
   const dayOf = t => t.slice(0, 10);
   function niceDate(t) {
     return new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
   }
   function signedGp(n) { return (n >= 0 ? "+" : "−") + shortGp(Math.abs(n)); }
-
-  document.getElementById("snapBtn").addEventListener("click", () => {
-    if (!current || !current.items.length) {
-      histMsg.className = "status warn";
-      histMsg.textContent = "Scan your bank first — there's nothing counted yet.";
-      return;
-    }
-    const snap = { t: new Date().toISOString(), total: Math.round(current.total),
-                   bank: Math.round(current.bank), pack: Math.round(current.pack),
-                   metal: Math.round(current.metal || 0), items: {} };
-    current.items.forEach(it => { snap.items[it.name] = [it.qty, it.each]; });
-    const today = dayOf(snap.t);
-    const replaced = history.length && dayOf(history[history.length - 1].t) === today;
-    if (replaced) history[history.length - 1] = snap; else history.push(snap);
-    saveHistory();
-    histMsg.className = "status ok";
-    histMsg.textContent = "✓ " + (replaced ? "Updated" : "Saved") + " today's value: " + shortGp(snap.total) +
-                          " gp (" + current.items.length + " items).";
-    showHistory();
-  });
-
-  function showHistory() {
-    const chart = document.getElementById("histChart");
-    const movers = document.getElementById("histMovers");
-    const list = document.getElementById("histList");
-    chart.innerHTML = movers.innerHTML = list.innerHTML = "";
-    if (!history.length) {
-      list.innerHTML = '<div class="status">No saved values yet.</div>';
-      return;
-    }
-
-    // The chart: one dot per save, joined by a line
-    if (history.length >= 2) {
-      // Drawn at the panel's actual width, so the writing isn't stretched
-      const W = Math.max(250, Math.round(chart.clientWidth || 400)), H = 120, padL = 6, padR = 6, padT = 8, padB = 18;
-      const totals = history.map(s => s.total);
-      const lo = Math.min(...totals), hi = Math.max(...totals), span = hi - lo || 1;
-      const t0 = new Date(history[0].t).getTime(), t1 = new Date(history[history.length - 1].t).getTime(), tspan = t1 - t0 || 1;
-      const pts = history.map(s => [
-        padL + (new Date(s.t).getTime() - t0) / tspan * (W - padL - padR),
-        padT + (1 - (s.total - lo) / span) * (H - padT - padB)
-      ]);
-      chart.innerHTML =
-        '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Bank value over time">' +
-        '<polyline fill="none" stroke="var(--gold)" stroke-width="2" points="' + pts.map(p => p.join(",")).join(" ") + '"/>' +
-        pts.map(p => '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="3" fill="var(--gold)"/>').join("") +
-        '<text x="' + padL + '" y="' + (H - 4) + '" fill="var(--muted)" font-size="10">' + niceDate(history[0].t) + '</text>' +
-        '<text x="' + (W - padR) + '" y="' + (H - 4) + '" fill="var(--muted)" font-size="10" text-anchor="end">' +
-        niceDate(history[history.length - 1].t) + '</text></svg>' +
-        '<div class="status" style="margin:2px 0 0">Highest ' + shortGp(hi) + ' · lowest ' + shortGp(lo) + '</div>';
-    }
-
-    // Biggest changes between the last two saves
-    if (history.length >= 2) {
-      const a = history[history.length - 2], b = history[history.length - 1];
-      const rows = [];
-      let fromItems = 0, fromPrices = 0;
-      new Set([...Object.keys(a.items), ...Object.keys(b.items)]).forEach(name => {
-        const [q0, p0] = a.items[name] || [0, null];
-        const [q1, p1] = b.items[name] || [0, null];
-        const pNow = p1 ?? p0 ?? 0, pThen = p0 ?? p1 ?? 0;
-        const byQty = (q1 - q0) * pNow;            // you gained or used some
-        const byPrice = q0 * (pNow - pThen);       // the price moved on what you already had
-        fromItems += byQty; fromPrices += byPrice;
-        if (byQty || byPrice) rows.push({ name, q0, q1, pThen, pNow, byQty, byPrice, change: byQty + byPrice });
-      });
-      rows.sort((x, y) => Math.abs(y.change) - Math.abs(x.change));
-      const cls = n => n >= 0 ? "up" : "down";
-      const diff = fromItems + fromPrices;
-      let html = '<div class="status" style="margin-top:8px">Since ' + niceDate(a.t) + ': <b class="' + cls(diff) + '">' +
-        signedGp(diff) + '</b> — items gained/used <span class="' + cls(fromItems) + '">' + signedGp(fromItems) +
-        '</span>, price changes <span class="' + cls(fromPrices) + '">' + signedGp(fromPrices) + '</span>.</div>';
-      const top = rows.slice(0, 8);
-      if (top.length) {
-        html += '<table style="margin-top:4px"><thead><tr><th class="name">Biggest changes</th><th>Change</th></tr></thead><tbody>' +
-          top.map(r => '<tr><td class="name"></td><td class="' + cls(r.change) + '">' + signedGp(r.change) + '</td></tr>').join("") +
-          '</tbody></table>' +
-          '<div class="status">Items missing from a save count as "all gone" — so always scan the whole bank before saving.</div>';
-      }
-      movers.innerHTML = html;
-      // Item names go in as plain text (safe with any characters), with why it changed
-      movers.querySelectorAll("td.name").forEach((td, i) => {
-        const r = top[i], why = [];
-        if (r.q1 !== r.q0) why.push((r.q1 > r.q0 ? "+" : "−") + gp(Math.abs(r.q1 - r.q0)) +
-                                    (r.q1 === 0 ? " (all gone)" : r.q0 === 0 ? " (new)" : ""));
-        if (r.pThen && r.pNow !== r.pThen) why.push("price " + (r.pNow > r.pThen ? "+" : "−") +
-                                                    Math.abs((r.pNow - r.pThen) / r.pThen * 100).toFixed(1) + "%");
-        td.textContent = r.name + (why.length ? " · " + why.join(", ") : "");
-      });
-    }
-
-    // The list of saves (newest first), each with a remove button
-    history.slice().reverse().forEach(s => {
-      const row = document.createElement("div");
-      row.className = "snap-row";
-      row.innerHTML = '<span>' + niceDate(s.t) + '</span><span class="muted">' + Object.keys(s.items).length +
-                      ' items</span><b>' + shortGp(s.total) + ' gp</b>';
-      const del = document.createElement("button");
-      del.className = "plain-btn"; del.textContent = "✕"; del.title = "Remove this save";
-      clickTwice(del, "Remove?", () => { history = history.filter(h => h !== s); saveHistory(); showHistory(); });
-      row.appendChild(del);
-      list.appendChild(row);
-    });
-  }
-  showHistory();
-
-  // ------------------------------------------------------------
-  // Step 7: Sell watch
-  // ------------------------------------------------------------
-  // For your 30 most valuable items, fetch 90 days of daily prices
-  // (one item per request — the price service only allows one at a time)
-  // and flag:
-  //   📈 high now   — price is 10%+ above its 30-day average
-  //   📉 falling    — price is 10%+ lower than a week ago
-  //   🐢 hard to sell — you own more than a whole day's trading
-  // Price histories are remembered for the day, so checking again is quick.
-  const SELL_TOP = 30, HIGH = 0.10, FALL = -0.10;
-  const trendCache = {};   // name → { day, now, weekAgo, avg30, vol30 } (or null if no history)
-  async function getTrend(name) {
-    const today = new Date().toISOString().slice(0, 10);
-    if (trendCache[name] && trendCache[name].day === today) return trendCache[name];
-    try {
-      const r = await fetch("https://api.weirdgloop.org/exchange/history/rs/last90d?name=" + encodeURIComponent(name));
-      const days = (await r.json())[name];
-      if (!Array.isArray(days) || days.length < 8) return (trendCache[name] = null);
-      const last = days[days.length - 1], weekAgo = days[Math.max(0, days.length - 8)];
-      const month = days.slice(-30);
-      const avg = list => list.reduce((s, d) => s + d, 0) / list.length;
-      const vols = month.map(d => d.volume).filter(v => typeof v === "number");
-      return (trendCache[name] = {
-        day: today, now: last.price, weekAgo: weekAgo.price,
-        avg30: avg(month.map(d => d.price)),
-        vol30: vols.length ? avg(vols) : null
-      });
-    } catch (e) { return null; }
-  }
-
-  document.getElementById("sellBtn").addEventListener("click", async () => {
-    const msg = document.getElementById("sellMsg"), list = document.getElementById("sellList");
-    if (!current) return;
-    const top = current.items.filter(it => it.each && !(it.name in FIXED_PRICES)).slice(0, SELL_TOP);
-    list.innerHTML = "";
-    msg.className = "status";
-    const flags = [];
-    for (let i = 0; i < top.length; i++) {
-      msg.textContent = "Checking prices… " + (i + 1) + " of " + top.length;
-      const it = top[i], t = await getTrend(it.name);
-      if (!t) continue;
-      const vsAvg = (t.now - t.avg30) / t.avg30, week = (t.now - t.weekAgo) / t.weekAgo;
-      if (vsAvg >= HIGH) flags.push({ it, kind: "📈", gp: it.qty * (t.now - t.avg30),
-        text: "price is " + Math.round(vsAvg * 100) + "% above its 30-day average (" + shortGp(t.avg30) + " → " + shortGp(t.now) + ")" });
-      if (week <= FALL) flags.push({ it, kind: "📉", gp: it.qty * (t.now - t.weekAgo),
-        text: "price fell " + Math.round(-week * 100) + "% this week (" + shortGp(t.weekAgo) + " → " + shortGp(t.now) + ")" });
-      if (t.vol30 !== null && it.qty > t.vol30) flags.push({ it, kind: "🐢", gp: it.total,
-        text: "you have " + gp(it.qty) + ", but only about " + gp(Math.round(t.vol30)) + " trade per day — selling them all could take a while" });
-    }
-    flags.sort((a, b) => Math.abs(b.gp) - Math.abs(a.gp));
-    msg.className = "status ok";
-    msg.textContent = flags.length
-      ? "✓ Checked " + top.length + " items — " + flags.length + " worth a look:"
-      : "✓ Checked " + top.length + " items — nothing unusual right now.";
-    flags.forEach(f => {
-      const row = document.createElement("div");
-      row.className = "snap-row";
-      const left = document.createElement("span");
-      left.innerHTML = f.kind + " <b></b> <span class=\"muted\"></span>";
-      left.querySelector("b").textContent = f.it.name;
-      left.querySelector(".muted").textContent = "— " + f.text;
-      const right = document.createElement("span");
-      right.className = f.kind === "🐢" ? "muted" : f.gp >= 0 ? "up" : "down";
-      right.textContent = f.kind === "🐢" ? shortGp(f.gp) : signedGp(f.gp);
-      right.title = f.kind === "🐢" ? "Total value of these" : "What the price change means for the ones you own";
-      row.append(left, right);
-      list.appendChild(row);
-    });
-  });
-
-  // ------------------------------------------------------------
-  // Step 8: What can I make?
-  // ------------------------------------------------------------
-  // The wiki's skill calculators list every recipe: what goes in, and
-  // what comes out (the same data the Skill Tracker's activity picker uses).
-  // We keep the ones you have all the ingredients for, and work out the
-  // profit: (what you make × its price) − (what you use × their prices).
-  const MAKE_SKILLS = ["Herblore", "Cooking", "Crafting", "Fletching", "Smithing", "Runecrafting"];
-  let recipes = null;   // [{ skill, level, product, qty, inputs: [{ name, count }] }]
-
-  async function loadRecipes() {
-    if (recipes) return recipes;
-    const all = [];
-    for (const skill of MAKE_SKILLS) {
-      try {
-        const r = await fetch("https://runescape.wiki/?title=" +
-                              encodeURIComponent("Module:Skill calc/" + skill + "/data") + "&action=raw");
-        if (r.ok) all.push(...parseRecipes(await r.text(), skill));
-      } catch (e) {}
-    }
-    return (recipes = all);
-  }
-
-  // The wiki's data is written in a language called Lua. We only need each
-  // recipe's name, level, product, how many it makes, and its ingredients.
-  function parseRecipes(lua, skill) {
-    lua = lua.replace(/--\[(=*)\[[\s\S]*?\]\1\]/g, "").replace(/--[^\n]*/g, "");   // drop comments
-    const unescape = s => s.replace(/\\(.)/g, "$1");
-    const number = t => { t = String(t).trim(); return /^[\d.]+(\s*\/\s*[\d.]+)?$/.test(t) ? t.split("/").map(Number).reduce((a, b) => a / b) : NaN; };
-    const names = [...lua.matchAll(/\bname\s*=\s*"((?:[^"\\]|\\.)*)"/g)];
-    const out = [];
-    names.forEach((m, i) => {
-      const end = i + 1 < names.length ? names[i + 1].index : m.index + 2000;
-      const chunk = lua.slice(m.index, end);
-      if (!/\bxp\s*=/.test(chunk) || /\bcurrency\s*=|\btrade\s*=\s*0/.test(chunk)) return;
-      const inputs = [];
-      // Most skills: material = {15, "Rune arrowheads", 15, "Headless shaft"}
-      const mat = chunk.match(/\bmaterial\s*=\s*\{([^}]*)\}/);
-      if (mat) {
-        let count = 1;
-        mat[1].split(",").forEach(token => {
-          token = token.trim();
-          const str = token.match(/^"((?:[^"\\]|\\.)*)"$/);
-          if (str) { inputs.push({ name: unescape(str[1]), count }); count = 1; }
-          else if (token) { const n = number(token); if (!isNaN(n)) count = n; }
-        });
-      }
-      // Herblore: mats = { { name = "...", qty = 1 }, ... }
-      const matsAt = chunk.search(/\bmats\s*=\s*\{/);
-      if (matsAt >= 0)
-        [...matchingBraces(lua, m.index + chunk.indexOf("{", matsAt)).matchAll(/name\s*=\s*"((?:[^"\\]|\\.)*)"\s*,\s*qty\s*=\s*([\d.]+)/g)]
-          .forEach(x => inputs.push({ name: unescape(x[1]), count: Number(x[2]) }));
-      const productMatch = chunk.match(/\bproduct\s*=\s*"((?:[^"\\]|\\.)*)"/);
-      const product = unescape(productMatch ? productMatch[1] : m[1]);
-      const mult = chunk.match(/\bmultiplier\s*=\s*([\d.\/\s]+)/);
-      const level = chunk.match(/\blevel\s*=\s*(\d+)/);
-      if (!inputs.length || inputs.some(x => x.name === product)) return;   // nothing goes in, or it uses itself up
-      out.push({ skill, product, qty: mult ? (number(mult[1]) || 1) : 1,
-                 level: level ? Number(level[1]) : 1, inputs });
-    });
-    return out;
-  }
-
-  // Given the position of a "{", returns everything up to its matching "}"
-  function matchingBraces(text, start) {
-    let depth = 0;
-    for (let i = start; i < text.length; i++) {
-      if (text[i] === "{") depth++;
-      else if (text[i] === "}" && --depth === 0) return text.slice(start, i + 1);
-    }
-    return text.slice(start);
-  }
-
-  document.getElementById("makeBtn").addEventListener("click", async () => {
-    const msg = document.getElementById("makeMsg"), list = document.getElementById("makeList");
-    if (!current) return;
-    list.innerHTML = "";
-    msg.className = "status";
-    msg.textContent = "Downloading recipes from the wiki…";
-    await loadRecipes();
-    // What you own (bank + backpack + metal bank together)
-    const own = {};
-    current.items.forEach(it => { own[it.name] = it.qty; });
-    const possible = recipes.filter(r => r.inputs.every(x => (own[x.name] || 0) >= x.count));
-    msg.textContent = "Checking prices…";
-    await getPrices(possible.flatMap(r => [r.product, ...r.inputs.map(x => x.name)]));
-    const priceOf = n => n in FIXED_PRICES ? FIXED_PRICES[n] : priceCache[n] ? priceCache[n].price : null;
-    const seen = new Set();
-    const results = [];
-    possible.forEach(r => {
-      const sell = priceOf(r.product);
-      if (sell === null) return;                    // can't be sold on the GE
-      const key = r.product + "|" + r.inputs.map(x => x.name).join("+");
-      if (seen.has(key)) return;                    // the same recipe listed twice
-      seen.add(key);
-      const cost = r.inputs.reduce((s, x) => s + (priceOf(x.name) || 0) * x.count, 0);
-      const each = sell * r.qty - cost;
-      const times = Math.floor(Math.min(...r.inputs.map(x => own[x.name] / x.count)));
-      if (each > 0 && times > 0) results.push({ r, each, times, total: each * times });
-    });
-    results.sort((a, b) => b.total - a.total);
-    msg.className = "status ok";
-    msg.textContent = results.length
-      ? "✓ " + results.length + " profitable recipe" + (results.length === 1 ? "" : "s") +
-        " you have everything for (best first). Each line is a separate choice — many use the same " +
-        "ingredients, so you can't do them all. Check you have the level, and any quest or tool it needs!"
-      : "✓ Nothing profitable you can make with only what's in your bank right now.";
-    results.slice(0, 15).forEach(x => {
-      const row = document.createElement("div");
-      row.className = "snap-row";
-      const left = document.createElement("span");
-      const title = document.createElement("b");
-      title.textContent = "Make " + gp(x.times * x.r.qty) + " × " + x.r.product;
-      const detail = document.createElement("div");
-      detail.className = "muted";
-      detail.style.fontSize = ".78rem";
-      detail.textContent = x.r.skill + " level " + x.r.level + " · uses " +
-        x.r.inputs.map(i => gp(Math.ceil(i.count * x.times)) + " " + i.name).join(", ") +
-        " · " + signedGp(x.each) + " each time" +
-        (x.r.inputs.some(i => metal[i.name] > 0) ? " · ⚒ takes from your metal bank (do it at a furnace or anvil)" : "");
-      left.append(title, detail);
-      // Warn when you'd make far more than the GE trades in a day (could be slow to sell)
-      const made = x.times * x.r.qty, vol = priceCache[x.r.product] && priceCache[x.r.product].volume;
-      if (typeof vol === "number" && made > vol) {
-        const warn = document.createElement("div");
-        warn.style.fontSize = ".78rem";
-        warn.style.color = "var(--orange)";
-        warn.textContent = "🐢 Only about " + gp(vol) + " are traded per day — selling " + gp(made) + " could take a while.";
-        left.appendChild(warn);
-      }
-      const right = document.createElement("span");
-      right.className = "up";
-      right.style.whiteSpace = "nowrap";
-      right.textContent = signedGp(x.total);
-      row.append(left, right);
-      list.appendChild(row);
-    });
-  });
 
   // ------------------------------------------------------------
   // Step 9: Skilling outfits
@@ -3409,116 +3022,6 @@
     if (best && best.d < PIECE_MATCH) slot.piece = best.p;
     return slot.piece;
   }
-
-  document.getElementById("outfitBtn").addEventListener("click", async () => {
-    const msg = document.getElementById("outfitMsg");
-    msg.className = "status";
-    msg.textContent = "Downloading the outfit list from the wiki…";
-    try { await loadOutfits(); } catch (e) {
-      msg.className = "status warn"; msg.textContent = "Couldn't reach the RuneScape Wiki — try again in a moment."; return;
-    }
-    await loadSpriteIndex();   // (sets up the colour learning used for matching)
-    const slots = seenBank.concat(lastPack);
-    let spotted = 0;
-    for (let i = 0; i < slots.length; i++) {
-      if (i % 50 === 0) { msg.textContent = "Looking for outfit pieces… " + i + " of " + slots.length; await new Promise(r => setTimeout(r, 0)); }
-      const p = outfitPieceOf(slots[i]);
-      if (p) { if (!outfitState.found[p]) spotted++; outfitState.found[p] = true; }
-    }
-    saveOutfitState();
-    msg.className = "status ok";
-    msg.textContent = slots.length
-      ? "✓ Checked " + slots.length + " slots" + (spotted ? " — found " + spotted + " new outfit piece" + (spotted === 1 ? "" : "s") : "") + "."
-      : "Scan your bank first to find outfit pieces automatically (you can still tick pieces yourself).";
-    showOutfits();
-  });
-
-  function showOutfits() {
-    const list = document.getElementById("outfitList");
-    list.innerHTML = "";
-    if (!outfits) return;
-    const rows = outfits.map(o => ({ o, have: o.pieces.filter(havePiece) }));
-    const complete = rows.filter(r => r.have.length === r.o.pieces.length);
-    const partial = rows.filter(r => r.have.length && r.have.length < r.o.pieces.length)
-                        .sort((a, b) => (a.o.pieces.length - a.have.length) - (b.o.pieces.length - b.have.length));
-    const none = rows.filter(r => !r.have.length);
-    const summary = document.createElement("div");
-    summary.className = "status";
-    summary.innerHTML = "✅ <b>" + complete.length + "</b> complete · 🧩 <b>" + partial.length + "</b> in progress · ⬜ <b>" +
-                        none.length + "</b> not started";
-    list.appendChild(summary);
-
-    const draw = (r, into) => {
-      const div = document.createElement("div");
-      div.className = "outfit";
-      const head = document.createElement("div");
-      head.className = "outfit-head";
-      const title = document.createElement("b");
-      title.textContent = r.o.name;
-      const meta = document.createElement("span");
-      meta.className = "muted";
-      meta.textContent = r.o.skill + (r.o.boost ? " · " + r.o.boost + " XP" : "") + " · " + r.have.length + "/" + r.o.pieces.length;
-      head.append(title, meta);
-      div.appendChild(head);
-      // The pieces: bright with a green edge if you have it; click to change
-      const pieces = document.createElement("div");
-      pieces.className = "pieces";
-      r.o.pieces.forEach(p => {
-        const b = document.createElement("button");
-        b.className = "piece" + (havePiece(p) ? " have" : "") + (p in outfitState.manual ? " manual" : "");
-        // If what you have is a stand-in (e.g. the modified helmet), show that one
-        const version = !(p in outfitState.manual) && ownedVersion(p);
-        const shown = version || p;
-        b.title = p + (havePiece(p) ? " — you have it" + (version && version !== p ? " (as " + version + ")" : "") : " — missing") +
-                  ((alternates[p] || []).length && !havePiece(p) ? " — " + alternates[p].join(" or ") + " also counts" : "") +
-                  " (click to change)";
-        const im = document.createElement("img");
-        im.src = wikiImage(shown); im.alt = shown;
-        b.appendChild(im);
-        b.addEventListener("click", () => {
-          const now = !havePiece(p);
-          // Back to automatic if that's what the scan says anyway
-          if (now === !!ownedVersion(p)) delete outfitState.manual[p]; else outfitState.manual[p] = now;
-          saveOutfitState();
-          showOutfits();
-        });
-        pieces.appendChild(b);
-      });
-      div.appendChild(pieces);
-      const missing = r.o.pieces.filter(p => !havePiece(p));
-      if (missing.length) {
-        const m = document.createElement("div");
-        m.textContent = "Missing: " + missing.map(p => (alternates[p] || []).length ? p + " (or " + alternates[p].join(" / ") + ")" : p).join(", ");
-        div.appendChild(m);
-        if (r.o.how.length) {
-          const how = document.createElement("div");
-          how.className = "muted";
-          how.textContent = "How to get it:";
-          const ul = document.createElement("ul");
-          r.o.how.forEach(h => { const li = document.createElement("li"); li.textContent = h; ul.appendChild(li); });
-          div.append(how, ul);
-        }
-      } else {
-        const ok = document.createElement("div");
-        ok.className = "up";
-        ok.textContent = "✓ Complete" + (r.o.boost ? " — " + r.o.boost + " " + r.o.skill + " XP when you wear it all" : "");
-        div.appendChild(ok);
-      }
-      into.appendChild(div);
-    };
-    partial.forEach(r => draw(r, list));
-    complete.forEach(r => draw(r, list));
-    if (none.length) {
-      const more = document.createElement("details");
-      more.className = "outfits-more";
-      more.innerHTML = "<summary>Not started (" + none.length + ")</summary>";
-      none.forEach(r => draw(r, more));
-      list.appendChild(more);
-    }
-  }
-  // If outfits were found before, show them straight away (needs the wiki list)
-  if (Object.keys(outfitState.found).length || Object.keys(outfitState.manual).length)
-    loadOutfits().then(showOutfits).catch(() => {});
 
   // --- Undo ---
   // Each naming choice is remembered (newest last) so ↶ Undo can take it
@@ -3672,12 +3175,8 @@
   // The value shown in the panel's heading
   async function showMetalTotal() {
     const el = document.getElementById("metalTotal");
-    const names = Object.keys(metal).filter(n => metal[n] > 0);
-    if (!names.length) { el.textContent = ""; return; }
-    await getPrices(names);
-    let total = 0, unpriced = 0;
-    names.forEach(n => { const p = priceCache[n]; if (p) total += p.price * metal[n]; else unpriced++; });
-    el.textContent = "— " + shortGp(total) + " gp" + (unpriced ? " (" + unpriced + " not on the GE)" : "");
+    const n = Object.keys(metal).filter(k => metal[k] > 0).length;
+    el.textContent = n ? "— " + n + " kind" + (n === 1 ? "" : "s") + " of ore and bar" : "";
   }
 
   clickTwice(document.getElementById("metalClear"), "Click again to clear the metal bank", () => {
