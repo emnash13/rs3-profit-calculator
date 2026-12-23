@@ -1046,6 +1046,7 @@
   .road-gainpick .goal-quick-on { border-color: var(--gold); color: var(--gold); }
   .road-table a { color: var(--text); }
   .goal-real { color: var(--muted); font-size: .85rem; }
+  .goal-check { font-size: .85rem; }
 </style>
 </head>
 
@@ -2771,6 +2772,7 @@
       <span class="goal-field"><label for="goalMaxLoss" title="Leave out methods that cost more than this per XP (e.g. 10). Empty = no limit.">Max cost per XP:</label>
       <input id="goalMaxLoss" type="text" inputmode="decimal" placeholder="no limit" style="width:6em"> gp</span>
       <label title="When you've finished and timed 📒 Production log batches of a method, plan with how fast you really made them instead of the table's speed"><input type="checkbox" id="goalUseReal"> Use my real speed from finished batches</label>
+      <label title="Routes leave out methods that need a quest you haven't done or another level you don't have. Tick to see them anyway (marked Locked)."><input type="checkbox" id="goalShowLocked"> Show methods I can't do yet</label>
     </div>
     <div id="goalOut"></div>
     <p class="footnote">Times count banking (your "seconds to bank" setting) and assume you keep at it, with no breaks. XP boosts, outfits, portables and
@@ -13104,6 +13106,17 @@
           if (n > 0) to.forEach(s => { xpHr[s] = (xpHr[s] || 0) + n; });
         });
         if (!Object.keys(xpHr).length) return;
+        // Quests it needs (required, not "recommended"), and items/gear it needs (checked against your bank scan)
+        const need = (field, kind) => {
+          const t = String(j[field] || ""), out = [];
+          [...t.matchAll(new RegExp('data-mmg-' + kind + '="([^"]*)"[^>]*?data-mmg-imp="([^"]*)"', 'g'))]
+            .forEach(x => { if (!x[2] || x[2] === "required") out.push(x[1]); });
+          // (a few guides just write the quest as a link or plain text)
+          if (kind === "quest" && !/data-mmg-quest/.test(t) && t && !/^(none|various|n\/a)$/i.test(t.trim()))
+            (t.match(/\[\[([^\]|]+)/g) ? t.match(/\[\[([^\]|]+)/g).map(x => x.slice(2)) : [t.trim()]).forEach(q => out.push(q));
+          return [...new Set(out)];
+        };
+        const questReqs = need("quest", "quest"), itemReqs = /mmg-req-or/.test(String(j.item || "")) ? [] : need("item", "item");
         const reqs = {};
         [...String(j.skill || "").matchAll(/data-mmg-skill="(\w+)" data-mmg-level="(\d+)" data-mmg-imp="([^"]*)"/g)]
           .filter(m => !m[3]).forEach(m => { const s = m[1].charAt(0).toUpperCase() + m[1].slice(1); reqs[s] = Math.max(reqs[s] || 0, Number(m[2])); });
@@ -13111,7 +13124,7 @@
         const fixed = x => { const f = typeof MMG_FIXES !== "undefined" && MMG_FIXES[b.page_name + "|" + j.version + "|" + x.name];
                              return f && Number(x.qty) === f[0] ? { ...x, qty: f[1] } : x; };
         const items = list => (list || []).map(fixed).map(x => ({ name: x.name, qty: perHour(x), wiki: Number(x.value) || 0 })).filter(x => x.name && x.qty > 0);
-        goalMmg.push({ page: b.page_name, name: mmgText(j.activity), version: mmgText(j.version), xpHr, reqs,
+        goalMmg.push({ page: b.page_name, name: mmgText(j.activity), version: mmgText(j.version), xpHr, reqs, questReqs, itemReqs,
                        members: !!j.members, combat: j.xp.some(x => /^(combat|melee)$/i.test(x.skill)),
                        outs: items(j.outputs), ins: items(j.inputs) });
       });
@@ -13209,7 +13222,7 @@
       const main = g.outs.slice().sort((a, b) => b.qty * (goalSell(b) || 0) - a.qty * (goalSell(a) || 0))[0];
       add({ name: g.name, how: g.version && !g.name.toLowerCase().includes(g.version.toLowerCase()) ? g.version : "",
             // No level given for this skill (e.g. Attack XP from a boss that needs 90 Magic): use the guide's highest requirement
-            level: g.reqs[skill] || Math.max(1, ...Object.values(g.reqs)), reqs: g.reqs, xpHr: g.xpHr[skill], gpHr: get - cost, combat: g.combat,
+            level: g.reqs[skill] || Math.max(1, ...Object.values(g.reqs)), reqs: g.reqs, questReqs: g.questReqs, itemReqs: g.itemReqs, xpHr: g.xpHr[skill], gpHr: get - cost, combat: g.combat,
             icon: main && main.name, vol: main && priceEntry(main.name) ? volume(main.name) : NaN, perHour: main ? main.qty : 0,
             log: { mmg: true, item: main ? main.name : g.name, outs: g.outs, ins: g.ins, title: g.name },
             src: "wiki money making guide", link: "https://runescape.wiki/w/" + encodeURI(g.page.replace(/ /g, "_")).replace(/\?/g, "%3F") });
@@ -13223,6 +13236,36 @@
     const known = Object.keys(accountLevels).length || Object.keys(accountXp).length;
     return Object.entries(m.reqs || {}).filter(([s, l]) => s !== skill && GOAL_SKILLS.includes(s) && lvl(s) < l && known)
       .map(([s, l]) => l + " " + s);
+  }
+  // Everything a method needs that you don't have (or that the page can't check):
+  //   block: other skill levels you're under, quests your RuneMetrics list says you haven't done
+  //   check: quests it can't check yet (no quest list, or a miniquest it doesn't list), items not in your bank scan
+  // "I have it" (the same unlocks the Potions and Smithing tables use) counts a quest as done.
+  function goalQuestState(q) {
+    if (unlocks[q]) return true;
+    if (!questsAt) return null;
+    const k = Object.keys(quests).find(t => t.toLowerCase() === q.toLowerCase());
+    if (k) return quests[k] === "COMPLETED";
+    return questsDone(q);   // null when the list doesn't have it
+  }
+  function goalNeeds(m, skill) {
+    const block = goalOtherNeeds(m, skill).map(t => ({ kind: "level", text: t }));
+    const check = [];
+    (m.questReqs || []).forEach(q => {
+      const st = goalQuestState(q);
+      if (st === false) block.push({ kind: "quest", text: q });
+      else if (st === null) check.push({ kind: "quest", text: q });
+    });
+    const inBank = n => typeof bank !== "undefined" && bank && bank.items && Object.keys(bank.items).some(k => k.toLowerCase() === n.toLowerCase() && bank.items[k] > 0);
+    (m.itemReqs || []).forEach(n => { if (!/^coins$/i.test(n) && !inBank(n)) check.push({ kind: "item", text: n }); });
+    return { block, check };
+  }
+  // 🔒 / ❔ lines for a route step or method
+  function goalNeedsHtml(n) {
+    const q = t => '<button class="link-btn" data-gunlock="' + esc(t) + '" title="Count this quest as done">I have it</button>';
+    return n.block.map(x => '<br><span class="low-volume">Locked: needs ' + (x.kind === "quest" ? 'quest: ' + esc(x.text) + ' ' + q(x.text) : esc(x.text)) + '</span>').join('') +
+      n.check.map(x => '<br><span class="muted goal-check">Check: ' + (x.kind === "quest" ? 'needs quest: ' + esc(x.text) + (questsAt ? ' (not in your quest list) ' : ' (press ↻ Update my levels &amp; quests to check) ') + q(x.text)
+        : 'needs ' + esc(x.text) + (bank ? ' (not in your bank scan)' : '')) + '</span>').join('');
   }
   // The bought ingredient whose GE buy limit an hour of this goes past most (or null)
   function goalLimitShort(m) {
@@ -13353,9 +13396,15 @@
     all = all.map(m => { const r = goalReal(m, skill); if (!r) return m;
       return goalSet.useReal ? { ...m, real: r, xpHr: r.xpHr, gpHr: m.gpHr * r.ratio, perHour: r.perHour } : { ...m, real: r }; });
     const maxLoss = parseGpAmount(goalSet.maxLoss);
-    const usable = all.filter(m => (!goalSet.noThin || !(m.vol < MIN_VOLUME)) && !goalOtherNeeds(m, skill).length &&
-      (isNaN(maxLoss) || goalPerXp(m) >= -maxLoss));
-    return { all, usable };
+    const lockedBy = {};   // quest → methods it keeps out
+    const usable = all.filter(m => {
+      if (goalSet.noThin && m.vol < MIN_VOLUME) return false;
+      if (!isNaN(maxLoss) && goalPerXp(m) < -maxLoss) return false;
+      const n = goalNeeds(m, skill);
+      if (n.block.length && !goalSet.showLocked) { n.block.filter(x => x.kind === "quest").forEach(x => { lockedBy[x.text] = (lockedBy[x.text] || 0) + 1; }); return false; }
+      return true;
+    });
+    return { all, usable, lockedBy };
   }
   function goalMethodName(m) {
     return (m.icon ? itemIcon(m.icon) : '') + (m.link ? '<a href="' + esc(m.link) + '" target="_blank" rel="noopener">' + esc(m.name) + '</a>' : esc(m.name)) +
@@ -13398,7 +13447,7 @@
       (r.gaps.length ? '<p class="status warn">Nothing here trains ' + esc(skill) + ' at level ' + r.gaps.map(g => g[0] + (g[1] > g[0] + 1 ? '–' + (g[1] - 1) : '')).join(', ') +
         ': that XP isn\'t counted.</p>' : '') +
       '<ol class="goal-steps">' + r.steps.map((s, i) => {
-        const other = goalOtherNeeds(s.m, skill);
+        const needs = goalNeeds(s.m, skill);
         const slow = goalSlow(s.m, s.hours), thin = slow.thin, lim = slow.lim;
         const alt = thin || slow.wait ? goalAlt(s, kind, skill, methods) : null;
         r.alts[i] = alt;
@@ -13411,7 +13460,7 @@
           (thin ? '<br><span class="low-volume">🐢 only ~' + gp(s.m.vol) + ' sell a day: selling ' + gp(s.m.perHour) + ' an hour will take longer</span>' : '') +
           (lim && Math.ceil(lim.n * s.hours / lim.lim) > 1 ? '<br><span class="low-volume">🛒 the GE only sells you ' + gp(lim.lim) + ' ' + esc(lim.name) + ' every 4 hours, and an hour needs ' + gp(Math.ceil(lim.n)) +
             ': buying it all takes ~' + hoursText(Math.max(0, Math.ceil(lim.n * s.hours / lim.lim) - 1) * 4) + ' of waiting for limits unless you have some</span>' : '') +
-          (other.length ? '<br><span class="low-volume">needs ' + esc(other.join(", ")) + '</span>' : '') + '</span>' +
+          goalNeedsHtml(needs) + '</span>' +
           (s.m.log ? '<button class="plain-btn goal-log" data-glog="' + kind + ':' + i + '" title="Adds this step to the 📒 Production log: what to make, how many, ingredients and the planned gp and time">📒 Start batch</button>' : '') +
           (thin || slow.wait ? '<div class="goal-alt">' + (alt
             ? '↪ <b>Instead, no wait:</b> ' + goalMethodName(alt.m) + '<span class="sub">' + (alt.count >= 1 ? '≈ ' + gp(alt.count) + ' made · ' : '') +
@@ -13452,6 +13501,7 @@
     document.querySelectorAll("#goalQuick button").forEach(b => b.classList.toggle("goal-quick-on", b.dataset.lv === target));
     document.getElementById("goalNoThin").checked = goalSet.noThin;
     const ur = document.getElementById("goalUseReal"); if (ur) ur.checked = !!goalSet.useReal;
+    const sl = document.getElementById("goalShowLocked"); if (sl) sl.checked = !!goalSet.showLocked;
     document.getElementById("goalMaxLoss").value = goalSet.maxLoss || "";
     const need = Math.max(0, toXp - startXp);
     const known = accountXp[skill] >= 0 && !String(goalSet.start || "").trim();
@@ -13464,7 +13514,7 @@
     if (!need) { out.innerHTML = head + '<p class="status ok">✓ You\'re already there.</p>'; return; }
     if (!Object.keys(prices).length) { out.innerHTML = head + '<p class="status">⏳ Waiting for today\'s prices…</p>'; return; }
     if (!goalMmg) { loadGoalMmg(); out.innerHTML = head + '<p class="status">⏳ Loading the wiki\'s training methods…</p>'; return; }
-    const { all, usable } = goalUsable(skill);
+    const { all, usable, lockedBy } = goalUsable(skill);
     if (!usable.length) {
       out.innerHTML = head + '<p class="status">None of the calculator\'s tables or the wiki\'s money making guides train ' + esc(skill) +
         (all.length ? ' within these settings.' : ' yet.') + ' The wiki\'s <a href="https://runescape.wiki/w/' + skill + '_training" target="_blank" rel="noopener">' +
@@ -13484,14 +13534,17 @@
       rows.map((m, i) => {
         const later = m.level > startLvl, hrs = need / m.xpHr;
         return '<tr' + (later ? ' class="locked-row" title="Unlocks at level ' + m.level + '"' : '') + '>' +
-          '<td style="white-space:normal;min-width:170px">' + goalMethodName(m) + '<span class="sub">' + esc(m.src) + (m.guess ? ' · ≈ time guessed' : '') + '</span></td>' +
+          '<td style="white-space:normal;min-width:170px">' + goalMethodName(m) + '<span class="sub">' + esc(m.src) + (m.guess ? ' · ≈ time guessed' : '') + goalNeedsHtml(goalNeeds(m, goalShown.skill)) + '</span></td>' +
           '<td>' + m.level + '</td><td>' + gp(m.xpHr) + (m.real ? '<span class="sub goal-real" title="' + esc(goalRealText(m.real).replace(/<[^>]+>/g, '')) + '">⏱ ' + (goalSet.useReal ? 'yours (plan ' + gp(Math.round(m.real.planXpHr)) + ')' : 'yours ' + gp(Math.round(m.real.xpHr))) + '</span>' : '') + '</td><td>' + profit(m.gpHr) + '</td>' +
           '<td>' + goalPerXpText(goalPerXp(m)) + '</td>' +
           '<td>' + (later ? '<span class="muted">from ' + m.level + '</span>' : hoursText(hrs) + '<span class="sub">' + goalGpText(hrs * m.gpHr) + ' gp</span>') + '</td>' +
           '<td>' + (!later && m.log ? '<button class="plain-btn goal-log" data-glog="row:' + i + '" title="Adds doing just this, from now to your target, to the 📒 Production log">📒 Start batch</button>' : '') + '</td></tr>';
       }).join('') + '</tbody></table></div>' +
       (all.length > usable.length ? '<p class="status">' + (all.length - usable.length) + ' more left out by the settings above' +
-        (goalSet.noThin ? ' (items that trade under ' + MIN_VOLUME + ' a day, or that need other levels you don\'t have)' : '') + '.</p>' : '');
+        ' (items that trade under ' + MIN_VOLUME + ' a day, or that need other levels or quests you don\'t have)' + '.' +
+        (Object.keys(lockedBy).length ? ' Quests that would open more: ' + Object.entries(lockedBy).sort((a, b) => b[1] - a[1]).slice(0, 6)
+          .map(([q, n]) => '<a href="https://runescape.wiki/w/' + encodeURI(q.replace(/ /g, "_")).replace(/\?/g, "%3F") + '" target="_blank" rel="noopener">' + esc(q) + '</a> (' + n + ')').join(', ') + '.' : '') + '</p>' : '') +
+      (!questsAt ? '<p class="status">Quests can\'t be checked yet: press ↻ Update my levels &amp; quests at the top (your RuneMetrics profile needs to be public).</p>' : '');
   }
   // --- 🛣 Road to 99 / 120 / 200M: every skill at once ---
   // For each skill: XP left to 99, 120 and 200M XP, and the ⚡ fastest and 💰 cheapest routes there
@@ -13553,7 +13606,8 @@
     if (Object.keys(prices).length && !goalMmg) loadGoalMmg();
     const ready = Object.keys(prices).length && goalMmg;
     const doneTimed = typeof batches !== "undefined" ? batches.filter(b => b.done && b.timeSecs > 0).map(b => b.id + ":" + b.timeSecs + ":" + b.qty).join() : "";
-    const key = JSON.stringify([goalSet.noThin, goalSet.maxLoss, goalSet.useReal, doneTimed, accountXp, accountLevels, Object.keys(prices).length, !!goalMmg, Math.floor(Date.now() / 3e5)]);
+    const key = JSON.stringify([goalSet.noThin, goalSet.maxLoss, goalSet.useReal, goalSet.showLocked, questsAt, Object.keys(quests).length, Object.keys(unlocks).length,
+      typeof bank !== "undefined" && bank ? bank.saved : "", doneTimed, accountXp, accountLevels, Object.keys(prices).length, !!goalMmg, Math.floor(Date.now() / 3e5)]);
     if (ready && key !== roadCache.key) roadCompute(key);
     const rows = roadCache.key === key ? roadCache.rows : {};
     let skills = GOAL_SKILLS.slice();
@@ -13633,6 +13687,13 @@
     });
     on("goalNoThin", "change", e => { goalSet.noThin = e.target.checked; saveGoalSet(); renderGoals(); });
     on("goalUseReal", "change", e => { goalSet.useReal = e.target.checked; saveGoalSet(); renderGoals(); });
+    on("goalShowLocked", "change", e => { goalSet.showLocked = e.target.checked; saveGoalSet(); renderGoals(); });
+    // "I have it" on a quest a route needs (saved with your settings, like the Potions table's)
+    document.getElementById("tabGoals").addEventListener("click", e => {
+      const u = e.target.closest("[data-gunlock]");
+      if (!u) return;
+      e.stopPropagation(); unlocks[u.dataset.gunlock] = true; saveSettings(); renderGoals();
+    }, true);
     on("goalMaxLoss", "change", e => { goalSet.maxLoss = e.target.value.trim(); saveGoalSet(); renderGoals(); });
     on("goalOut", "click", e => {
       const lb = e.target.closest("[data-glog]");
